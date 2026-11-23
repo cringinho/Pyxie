@@ -63,7 +63,7 @@ const COPY = {
     home: 'Home',
     tarot: 'Tarot',
     hub: 'All 78 cards',
-    cardTitle: '{name} Tarot Card Meaning: Upright & Reversed • Pyxie',
+    cardTitle: '{name} Tarot Meaning: Upright & Reversed • Pyxie',
     cardH1: '{name} tarot card meaning',
     cardIntro: '{name} is {position}. Keywords: {keywords}.',
     positionNumbered: 'card {num} {group}',

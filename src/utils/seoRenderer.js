@@ -17,7 +17,7 @@ const SEO_CONFIG = {
     canonical: 'https://pyxie.com.br/',
     pt: {
       title: 'Pyxie • Pyxie Devs, Cringelândia e o blog Hyperfokus',
-      description: 'A casa da Pyxie na internet: a Pyxie Devs, grupo de desenvolvimento de jogos no Roblox, e a Cringelândia, comunidade brasileira de autoajuda no Discord com o blog Hyperfokus.',
+      description: 'A casa da Pyxie: a Pyxie Devs, grupo de jogos no Roblox, e a Cringelândia, comunidade brasileira de autoajuda no Discord com o blog Hyperfokus.',
       ogTitle: 'Pyxie • Pyxie Devs, Cringelândia e o blog Hyperfokus',
       ogDesc: 'Jogos no Roblox com a Pyxie Devs; acolhimento na Cringelândia, comunidade brasileira de autoajuda no Discord, e textos no blog Hyperfokus.',
       locale: 'pt_BR'
@@ -35,7 +35,7 @@ const SEO_CONFIG = {
     file: 'cringelandia.html',
     canonical: 'https://pyxie.com.br/cringelandia',
     pt: {
-      title: 'Cringelândia • Comunidade Neurodivergente & Acolhimento no Discord',
+      title: 'Cringelândia • Comunidade Neurodivergente no Discord',
       description: 'O maior servidor neurodivergente do Discord brasileiro: acolhimento psicológico, triagem humanizada para autistas e PCDs, enciclopédia neurodivergente e guia CIPTEA.',
       ogTitle: 'Cringelândia • Comunidade Neurodivergente & Apoio Psicológico',
       ogDesc: 'Comunidade segura e acolhedora no Discord para autistas, TDAH, PCDs e mentes neurodivergentes com canais de apoio, enciclopédia e guia de direitos.',
@@ -55,7 +55,7 @@ const SEO_CONFIG = {
     canonical: 'https://pyxie.com.br/tarot',
     pt: {
       title: 'Tirar Carta de Tarot Online Grátis • Oráculo Mágico da Pyxie',
-      description: 'Tire sua Carta do Dia de Tarot online gratuitamente com a Pyxie. Conheça as mensagens dos 78 arcanos, conselhos místicos e compartilhe seu destino no Pinterest e redes sociais.',
+      description: 'Tire sua Carta do Dia de Tarot online e grátis com a Pyxie. Conheça a mensagem dos 78 arcanos, receba um conselho e compartilhe seu destino.',
       ogTitle: 'Tirar Carta de Tarot Online Grátis • Oráculo da Pyxie',
       ogDesc: 'Tire sua carta do dia no Tarot dos 78 arcanos com conselhos místicos e interpretação mágica personalizada.',
       locale: 'pt_BR'
@@ -163,9 +163,9 @@ const SEO_CONFIG = {
     file: 'terms.html',
     canonical: 'https://pyxie.com.br/termos',
     pt: {
-      title: 'Termos de Uso, Proteção a Menores & Segurança • Pyxie & Cringelândia',
-      description: 'Diretrizes regulatórias, proteção integral a menores (ECA e Lei 14.811/2024), termo de consentimento, canais protegidos e canais de acolhimento e suporte emocional da Cringelândia e Pyxie.',
-      ogTitle: 'Termos de Uso, Proteção a Menores & Segurança • Pyxie & Cringelândia',
+      title: 'Termos de Uso e Proteção a Menores • Pyxie & Cringelândia',
+      description: 'Regras de uso, proteção a menores (ECA e Lei 14.811/2024), consentimento e canais de acolhimento e apoio emocional da Cringelândia e da Pyxie.',
+      ogTitle: 'Termos de Uso e Proteção a Menores • Pyxie & Cringelândia',
       ogDesc: 'Nosso compromisso inegociável com a proteção de menores, acolhimento e suporte a pessoas em sofrimento psíquico, e licença de uso comunitário.',
       locale: 'pt_BR'
     },
@@ -200,14 +200,14 @@ const SEO_CONFIG = {
     canonical: 'https://pyxie.com.br/pais-e-profissionais',
     pt: {
       title: 'Para pais e profissionais • Cringelândia & Pyxie',
-      description: 'Como a Cringelândia cuida de adolescentes e adultos neurodivergentes: separação +18/-18, moderação, ECA, Estatuto da Pessoa com Deficiência, LGPD e contatos de ajuda real.',
+      description: 'Como a Cringelândia cuida de adolescentes e adultos neurodivergentes: separação +18/-18, moderação, ECA, LGPD e contatos de ajuda real.',
       ogTitle: 'Para pais, responsáveis e profissionais • Cringelândia',
       ogDesc: 'Regras, moderação, proteção de menores e leis que seguimos na comunidade neurodivergente da Pyxie.',
       locale: 'pt_BR'
     },
     en: {
       title: 'For parents and professionals • Cringelândia & Pyxie',
-      description: 'How Cringelândia looks after neurodivergent teens and adults: 18+/under-18 separation, moderation, child protection and disability laws, data protection and real help contacts.',
+      description: 'How Cringelândia looks after neurodivergent teens and adults: 18+/under-18 separation, moderation, child protection, privacy and real help contacts.',
       ogTitle: 'For parents, guardians and professionals • Cringelândia',
       ogDesc: 'Rules, moderation, protection of minors and the laws we follow in the Pyxie neurodivergent community.',
       locale: 'en_US'
