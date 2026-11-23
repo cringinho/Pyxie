@@ -83,6 +83,7 @@ for (const [group, def] of Object.entries(guildFeatures.FEATURE_GROUPS)) {
   for (const n of def.names) assert.ok(knownNames.has(n), `${group}: ${n} não é um comando`);
 }
 assert.equal(guildFeatures.getCommandGroup(moduleCommands.find((c) => c.name === 'py-loja')), 'mmo');
+assert.equal(guildFeatures.getCommandGroup(moduleCommands.find((c) => c.name === 'py-dungeon')), 'mmo', 'Catacumbas de volta no grupo do Mundo Pyxie');
 assert.equal(guildFeatures.getCommandGroup(moduleCommands.find((c) => c.name === 'py-home')), 'mmo');
 console.log('  ✅ 6. Grupos ligados a comandos reais.');
 

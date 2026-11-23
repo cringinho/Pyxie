@@ -2,7 +2,7 @@
   "generatedAt": "2026-10-31T16:42:55.898Z",
   "node": "v24.18.0",
   "platform": "win32 x64",
-  "totalMs": 81818,
+  "totalMs": 82078,
   "totalChecks": 643,
   "steps": [
     {
@@ -1846,20 +1846,20 @@
     {
       "index": 97,
       "file": "scripts/smoke_all_commands.js",
-      "ms": 2466,
+      "ms": 2726,
       "exitCode": 0,
       "timedOut": false,
       "checks": [
-        "resumo: 132 execuções: 132 ok, 0 avisos, 0 sem resposta, 0 erros de código."
+        "resumo: 134 execuções: 134 ok, 0 avisos, 0 sem resposta, 0 erros de código."
       ],
       "checkCount": 1,
       "failures": [],
-      "summary": "132 execuções: 132 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
+      "summary": "134 execuções: 134 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
       "summaryNumbers": {
-        "line": "132 execuções: 132 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
+        "line": "134 execuções: 134 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
         "numbers": [
-          132,
-          132,
+          134,
+          134,
           0,
           0,
           0
@@ -1941,7 +1941,7 @@
     "node tests/hyperfokus.test.js",
     "node scripts/smoke_all_commands.js"
   ],
-  "updatedAt": "2026-11-20T15:56:51.889Z",
+  "updatedAt": "2026-11-23T22:36:28.235Z",
   "wallClockMs": 73933,
   "cpusCount": 16
 }

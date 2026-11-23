@@ -179,7 +179,7 @@ function scanAllCommands(forceRefresh = false) {
         }
       } catch (_) {}
 
-      // Módulo aposentado (ex.: Dungeon Crawler) some da ajuda e do catálogo, mesmo com a pasta no lugar
+      // Módulo aposentado (retired: true no index.js) some da ajuda e do catálogo, mesmo com a pasta no lugar
       if (modExport?.retired) continue;
 
       const modInfo = {

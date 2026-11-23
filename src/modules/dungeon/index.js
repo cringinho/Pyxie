@@ -28,12 +28,11 @@ module.exports = {
   icon: '🕯️',
   version: '1.0.0',
   author: 'Pyxie Team',
-  // Aposentado em nov/2026 (decisão do dono): não sobe e não registra /py-dungeon. A pasta fica porque
-  // o Chefe Semanal (src/modules/guildBoss) reaproveita dungeonData e o calendário da semana.
-  retired: true,
-  defaultEnabled: false,
+  // Aposentado em nov/2026 e de volta no mesmo mês (decisão do dono), com a arte original.
+  // A chave grátis da Casinha não volta: casa só por moedinhas (py!loja).
+  defaultEnabled: true,
 
-  commands: [],
+  commands: [pyDungeon],
 
   async onLoad(ctx) {
     if (!ctx.client) return;
