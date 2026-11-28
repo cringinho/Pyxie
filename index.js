@@ -684,9 +684,13 @@ client.on(Events.MessageCreate, async (message) => {
     return;
   }
 
-  // Monitoramento de interação para novatos tímidos e desabafos (Sticky)
+  // Monitoramento de interação para novatos tímidos, desabafos (Sticky) e eventos de fim de ano (Cringelândia)
   onCheckinMessageCreate(message);
   await onVentMessageCreate(message).catch(() => null);
+  try {
+    const holidayEvents = require('./src/services/holidayEventsService');
+    await holidayEvents.onMessageCreate(message).catch(() => null);
+  } catch (_) {}
 
   const prefix = getPrefix();
   if (!message.content.startsWith(prefix)) return;
@@ -1093,6 +1097,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } finally {
       const durationMs = Date.now() - startTime;
       if (interaction.guild) growthFunnel.recordGuildCommand(interaction.guildId);
+      if (success && interaction.guildId && interaction.user?.id) {
+        try {
+          const cmdName = String(interaction.commandName || '').toLowerCase();
+          if (cmdName === 'py-daily' || cmdName === 'py-tarot') {
+            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+          } else if (cmdName === 'py-votar' || cmdName === 'py-vote') {
+            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'support');
+          }
+        } catch (_) {}
+      }
       recordCommand({
         name: interaction.commandName,
         type: 'slash',

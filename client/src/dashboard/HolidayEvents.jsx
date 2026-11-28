@@ -253,6 +253,45 @@ export default function HolidayEvents({ t, guildId }) {
                   />
                 </label>
               </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.announceChannel')}</span>
+                  <input
+                    value={xmas.announceChannelId || ''}
+                    onChange={(e) => setData({ ...data, christmas: { ...xmas, announceChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ christmas: { announceChannelId: xmas.announceChannelId } })}
+                    placeholder="Channel ID (chat principal)"
+                    className={field}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.recurringInterval')}</span>
+                  <input
+                    type="number"
+                    min={30}
+                    max={720}
+                    value={xmas.recurringIntervalMinutes ?? 180}
+                    onChange={(e) => setData({ ...data, christmas: { ...xmas, recurringIntervalMinutes: Number(e.target.value) } })}
+                    onBlur={() => saveConfig({ christmas: { recurringIntervalMinutes: xmas.recurringIntervalMinutes } })}
+                    className={field}
+                  />
+                </label>
+              </div>
+              <Toggle
+                label={t('holiday.recurringNotice')}
+                checked={xmas.recurringNoticeEnabled !== false}
+                onChange={(v) => saveConfig({ christmas: { recurringNoticeEnabled: v } })}
+              />
+              {data.peakHours && (
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/75">
+                  <div className="font-semibold text-white">
+                    📊 {t('holiday.peakHoursTitle')} ({data.peakHours.source === 'measured' ? `${data.peakHours.totalMessages} msgs` : t('holiday.peakFallback')})
+                  </div>
+                  <div className="mt-1 font-mono text-pyxie-glow">
+                    {(data.peakHours.hours || []).map((h) => `${String(h).padStart(2, '0')}h`).join(' · ')} (BRT)
+                  </div>
+                </div>
+              )}
             </div>
           </Card>
 
@@ -367,6 +406,27 @@ export default function HolidayEvents({ t, guildId }) {
                     value={ny.theme || ''}
                     onChange={(e) => setData({ ...data, newYear: { ...ny, theme: e.target.value } })}
                     onBlur={() => saveConfig({ newYear: { theme: ny.theme } })}
+                    className={field}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.prizeLabel')}</span>
+                  <input
+                    value={ny.prizeTitle || '1x Gift Card de R$ 25,00'}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, prizeTitle: e.target.value } })}
+                    onBlur={() => saveConfig({ newYear: { prizeTitle: ny.prizeTitle } })}
+                    className={field}
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.submissionChannel')}</span>
+                  <input
+                    value={ny.submissionChannelId || ''}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, submissionChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ newYear: { submissionChannelId: ny.submissionChannelId } })}
+                    placeholder="Channel ID (captura automática de artes)"
                     className={field}
                   />
                 </label>

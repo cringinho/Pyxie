@@ -2322,6 +2322,12 @@ export const DASH_I18N = {
     'holiday.nyDrawConfirm': "Sortear um participante entre todas as artes aprovadas?",
     'holiday.logTitle': "Histórico administrativo (controle total)",
     'holiday.logEmpty': "Nenhuma ação registrada ainda.",
+    'holiday.announceChannel': "Canal do aviso recorrente (ID)",
+    'holiday.recurringInterval': "Intervalo do aviso (minutos)",
+    'holiday.recurringNotice': "Aviso recorrente das quests em horário de movimento (apaga em 5 min)",
+    'holiday.peakHoursTitle': "Horários de movimento detectados",
+    'holiday.peakFallback': "padrão até acumular 30+ msgs",
+    'holiday.submissionChannel': "Canal de envios de arte (ID)",
   },
   en: {
     'app.title': 'Pyxie Dashboard',
@@ -4644,6 +4650,12 @@ export const DASH_I18N = {
     'holiday.nyDrawConfirm': "Draw a random winner among all approved submissions?",
     'holiday.logTitle': "Admin action log",
     'holiday.logEmpty': "No admin actions recorded yet.",
+    'holiday.announceChannel': "Recurring notice channel (ID)",
+    'holiday.recurringInterval': "Notice interval (minutes)",
+    'holiday.recurringNotice': "Recurring daily quests notice during peak chat hours (auto-deletes in 5 min)",
+    'holiday.peakHoursTitle': "Detected peak chat hours",
+    'holiday.peakFallback': "default until 30+ msgs collected",
+    'holiday.submissionChannel': "Artwork submissions channel (ID)",
   },
 };
 

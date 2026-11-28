@@ -125,6 +125,33 @@ async function run() {
   assert.strictEqual(nyDraw.draw.winnerId, u1);
   assert.ok(holidayEvents.buildChristmasAnnouncementEmbed().data.title.includes('<a:Pink_christmas_tree:'));
 
+  // 6. Quests diárias (chat anti-spam + ritual + support) + histograma de horários de pico + aviso 5 min
+  holidayEvents.updateConfig(hg, { christmas: { enabled: true, announceChannelId: '1453890869630603367', recurringNoticeEnabled: true } }, { actorId: u1 });
+  const baseTime = new Date('2026-12-10T22:00:00Z'); // 19h BRT (horário de pico padrão)
+  // Mensagem curta (< 15 chars) não deve contar
+  holidayEvents.recordChatMessage(hg, u1, 'oi', { now: baseTime });
+  assert.strictEqual(holidayEvents.getUserProgress(hg, u1, baseTime).daily.chatCount, 0);
+  // 5 mensagens reais espaçadas em >= 20s completam a quest de chat (+1 cupom)
+  for (let i = 0; i < 5; i++) {
+    holidayEvents.recordChatMessage(hg, u1, `Mensagem real numero ${i} sobre a Cringelandia!`, {
+      now: new Date(baseTime.getTime() + (i + 1) * 25000),
+    });
+  }
+  const progAfterChat = holidayEvents.getUserProgress(hg, u1, baseTime);
+  assert.strictEqual(progAfterChat.daily.quests.chat, true);
+  assert.strictEqual(progAfterChat.daily.earnedToday, 1);
+  // Ritual (/py-daily) + apoio (/bump) somam até o teto de 3/dia
+  assert.strictEqual(holidayEvents.recordQuestAction(hg, u1, 'ritual', { now: baseTime }).credited, true);
+  assert.strictEqual(holidayEvents.recordQuestAction(hg, u1, 'ritual', { now: baseTime }).credited, false);
+  assert.strictEqual(holidayEvents.recordQuestAction(hg, u1, 'support', { now: baseTime }).credited, true);
+  assert.strictEqual(holidayEvents.getUserProgress(hg, u1, baseTime).daily.earnedToday, 3);
+  // Aviso recorrente deve disparar em horário de pico e respeitar cooldown logo em seguida
+  const noticeCheck = holidayEvents.shouldSendRecurringNotice(hg, { now: new Date(baseTime.getTime() + 180000) });
+  assert.strictEqual(noticeCheck.send, true);
+  assert.strictEqual(holidayEvents.NOTICE_AUTO_DELETE_MS, 5 * 60 * 1000);
+  // Outra guilda que não seja a Cringelândia nunca recebe quest/aviso
+  assert.strictEqual(holidayEvents.recordQuestAction('1564375898851909653', u1, 'ritual', { now: baseTime }).credited, false);
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');
 }
