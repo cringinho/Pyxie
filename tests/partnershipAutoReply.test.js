@@ -79,7 +79,7 @@ async function run() {
     { id: 'q2', pt: { question: 'Pergunta gerada só na VM?' } },
   ]));
   fs.writeFileSync(fileB, JSON.stringify([
-    { id: 'q1-dup', pt: { question: '  qual é a capital do brasil? ' } },
+    { id: 'q1', pt: { question: 'Qual é a capital do Brasil (repo)?' } },
     { id: 'q3', pt: { question: 'Pergunta nova do repo?' } },
   ]));
   const merged = mergeQuizQuestions(fileA, fileB, out);

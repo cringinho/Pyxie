@@ -34,17 +34,14 @@ function mergeQuizQuestions(fileA, fileB, outputFile) {
   const merged = [];
 
   // Prioriza listA (geradas na VM), depois listB (vindas do repositório)
+  // Usa item.id como chave primária para preservar todas as 600 entradas indexadas por id.
   for (const item of [...listA, ...listB]) {
     if (!item || typeof item !== 'object') continue;
-    const rawKey =
-      item.pt?.question ||
-      item.en?.question ||
-      item.question ||
-      item.id ||
-      '';
-    const key = String(rawKey).trim().toLowerCase();
-    if (key && !seen.has(key)) {
-      seen.add(key);
+    const rawKey = item.id
+      ? `id:${String(item.id).trim().toLowerCase()}`
+      : `q:${String(item.pt?.question || item.en?.question || item.question || '').trim().toLowerCase()}`;
+    if (rawKey.length > 3 && !seen.has(rawKey)) {
+      seen.add(rawKey);
       merged.push(item);
     }
   }
