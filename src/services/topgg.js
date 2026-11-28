@@ -3,8 +3,10 @@ const path = require('node:path');
 const { registerUserVote, hasActiveVote, updateUserAccount, getUserAccount, VOTE_VALIDITY_MS } = require('./economy');
 const { addLog } = require('./logging');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
+const { getGuildSettings } = require('./database');
 
 const DEFAULT_BOT_ID = '1543650200718155897';
+const CRINGELANDIA_GUILD_ID = process.env.CRINGELANDIA_GUILD_ID || '1453890868980482090';
 
 /**
  * Recompensa por voto no Top.gg (autorizada pelo Criador): feijões mágicos, nunca moedinhas.
@@ -17,11 +19,33 @@ const DUPLICATE_VOTE_WINDOW_MS = 11 * 60 * 60 * 1000;
 const USER_ID_PATTERN = /^[\w-]{1,64}$/;
 
 /**
- * Retorna o link oficial de votação no Top.gg para a Pyxie.
+ * Retorna o link de votação no Top.gg para um servidor/comunidade cadastrado.
+ * O bot é privado; o Top.gg é usado apenas para divulgar comunidades onde a Pyxie está.
  */
-function getVoteUrl(botId = DEFAULT_BOT_ID) {
+function getServerVoteUrl(guildId) {
+  if (!guildId) return null;
+  const settings = getGuildSettings(guildId) || {};
+  const custom = typeof settings.topggServerUrl === 'string' ? settings.topggServerUrl.trim() : '';
+  if (custom && /^https:\/\/top\.gg\/servers\//i.test(custom)) {
+    return custom;
+  }
+  if (settings.topggServerEnabled === true) {
+    return `https://top.gg/servers/${guildId}/vote`;
+  }
+  if (String(guildId) === String(CRINGELANDIA_GUILD_ID) && process.env.TOPGG_SERVER_VOTE_URL) {
+    return process.env.TOPGG_SERVER_VOTE_URL;
+  }
+  return null;
+}
+
+/**
+ * Compatibilidade: retorna o link de votação de comunidade no Top.gg (não mais perfil privado do bot).
+ */
+function getVoteUrl(guildOrBotId = null) {
+  const serverUrl = getServerVoteUrl(guildOrBotId);
+  if (serverUrl) return serverUrl;
   if (process.env.TOPGG_VOTE_URL) return process.env.TOPGG_VOTE_URL;
-  return `https://top.gg/bot/${botId || DEFAULT_BOT_ID}/vote`;
+  return `https://top.gg/servers/${CRINGELANDIA_GUILD_ID}/vote`;
 }
 
 /**
@@ -182,6 +206,7 @@ module.exports = {
   VOTE_BEANS,
   WEEKEND_VOTE_BEANS,
   getVoteUrl,
+  getServerVoteUrl,
   verifyWebhookAuth,
   verifyWebhookSignature,
   verifyWebhookRequest,

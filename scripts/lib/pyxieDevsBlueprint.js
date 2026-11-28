@@ -33,6 +33,8 @@ const ROLES = [
   // Avisos opt-in: ninguém precisa de @everyone, só quem quer é chamado
   { key: 'pingUpdates', name: 'Updates Ping', color: 0x64748b, hoist: false, mentionable: true, permissions: [] },
   { key: 'pingEvents', name: 'Events Ping', color: 0x64748b, hoist: false, mentionable: true, permissions: [] },
+  { key: 'pingGiveaways', name: 'Giveaways Ping', color: 0xec4899, hoist: false, mentionable: true, permissions: [] },
+  { key: 'pingBump', name: 'Bump Squad', color: 0xa855f7, hoist: false, mentionable: true, permissions: [] },
 ];
 
 // Quem pode ver/escrever. `readonly`: todos leem, só a equipe escreve. `staff`: só a equipe vê.
@@ -114,7 +116,8 @@ const CATEGORIES = [
       { name: 'anuncios-pt-br', type: 'announcement', access: ACCESS.readonly, topic: 'Novidades oficiais (Português BR)' },
       { name: 'game-updates', type: 'announcement', access: ACCESS.readonly, topic: 'Patch notes and releases · Notas de versión · Notas de atualização' },
       { name: 'devlog', access: ACCESS.readonly, topic: 'Behind the scenes of our games · Detrás de cámaras · Bastidores' },
-      { name: 'events', access: ACCESS.readonly, topic: 'Events, codes and giveaways · Eventos y códigos · Eventos e códigos' },
+      { name: 'events', access: ACCESS.readonly, topic: 'Events and codes · Eventos y códigos · Eventos e códigos' },
+      { name: 'giveaways', access: ACCESS.readonly, topic: 'In-game giveaways and drops · Sorteos in-game · Sorteios in-game' },
     ],
   },
   {
@@ -126,6 +129,7 @@ const CATEGORIES = [
       { name: 'showcase', access: ACCESS.open, topic: 'Share screenshots, builds and fan art · Comparte capturas y arte · Compartilhe prints e artes' },
       { name: 'looking-for-group', access: ACCESS.open, topic: 'Find people to play with · Busca equipo · Procure galera para jogar' },
       { name: 'off-topic', access: ACCESS.open, topic: 'Everything else, kept friendly · Todo lo demás · Todo o resto' },
+      { name: 'bump', access: ACCESS.open, topic: 'Support the server with /bump · Apoya el servidor · Apoie o servidor' },
     ],
   },
   {
@@ -146,6 +150,7 @@ const CATEGORIES = [
   {
     name: 'VOICE',
     channels: [
+      { name: '➕ Create Voice', type: 'voice', access: ACCESS.open },
       { name: 'Lounge EN', type: 'voice', access: ACCESS.open },
       { name: 'Lounge ES', type: 'voice', access: ACCESS.open },
       { name: 'Lounge PT-BR', type: 'voice', access: ACCESS.open },
@@ -190,7 +195,9 @@ const ONBOARDING = {
       singleSelect: false,
       options: [
         { title: 'Game updates', description: 'New versions and patch notes', emoji: '🛠️', roles: ['pingUpdates'], channels: ['game-updates'] },
-        { title: 'Events & codes', description: 'Events, codes and giveaways', emoji: '🎉', roles: ['pingEvents'], channels: ['events'] },
+        { title: 'Events & codes', description: 'Events and codes', emoji: '🎉', roles: ['pingEvents'], channels: ['events'] },
+        { title: 'In-game giveaways', description: 'In-game drops and giveaways', emoji: '🎁', roles: ['pingGiveaways'], channels: ['giveaways'] },
+        { title: 'Bump Squad', description: 'Reminders to /bump the server', emoji: '📣', roles: ['pingBump'], channels: ['bump'] },
       ],
     },
   ],

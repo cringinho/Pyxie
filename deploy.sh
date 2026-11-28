@@ -60,7 +60,7 @@ cp -a data "${BACKUP_DIR}/"
 [ -f .env ] && cp -a .env "${BACKUP_DIR}/"
 [ -f prefix.json ] && cp -a prefix.json "${BACKUP_DIR}/"
 
-for dynamic_file in generated_work_minigames.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
+for dynamic_file in generated_work_minigames.json quiz_questions.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
   if [ -f "src/data/${dynamic_file}" ]; then
     cp -a "src/data/${dynamic_file}" "${BACKUP_DIR}/src_data/"
   fi
@@ -69,6 +69,11 @@ done
 TEMP_MINIGAMES="/tmp/live_minigames_$(date +%s).json"
 if [ -f "src/data/generated_work_minigames.json" ]; then
   cp "src/data/generated_work_minigames.json" "${TEMP_MINIGAMES}"
+fi
+
+TEMP_QUIZ="/tmp/live_quiz_$(date +%s).json"
+if [ -f "src/data/quiz_questions.json" ]; then
+  cp "src/data/quiz_questions.json" "${TEMP_QUIZ}"
 fi
 
 git reset HEAD 2>/dev/null || true
@@ -80,6 +85,11 @@ git pull --ff-only origin main
 if [ -f "${TEMP_MINIGAMES}" ] && [ -f "scripts/merge_minigames.js" ]; then
   node scripts/merge_minigames.js "${TEMP_MINIGAMES}" "src/data/generated_work_minigames.json" "src/data/generated_work_minigames.json" || true
   rm -f "${TEMP_MINIGAMES}"
+fi
+
+if [ -f "${TEMP_QUIZ}" ] && [ -f "scripts/merge_quiz.js" ]; then
+  node scripts/merge_quiz.js "${TEMP_QUIZ}" "src/data/quiz_questions.json" "src/data/quiz_questions.json" || true
+  rm -f "${TEMP_QUIZ}"
 fi
 
 [ -f "${BACKUP_DIR}/.env" ] && cp -a "${BACKUP_DIR}/.env" .env
@@ -155,7 +165,7 @@ if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
   cp -a "${BACKUP_DIR}/data/." data/
   [ -f "${BACKUP_DIR}/.env" ] && cp -a "${BACKUP_DIR}/.env" .env
   [ -f "${BACKUP_DIR}/prefix.json" ] && cp -a "${BACKUP_DIR}/prefix.json" prefix.json
-  for dynamic_file in generated_work_minigames.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
+  for dynamic_file in generated_work_minigames.json quiz_questions.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
     if [ -f "${BACKUP_DIR}/src_data/${dynamic_file}" ]; then
       cp -a "${BACKUP_DIR}/src_data/${dynamic_file}" "src/data/${dynamic_file}"
     fi

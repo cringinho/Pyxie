@@ -1,25 +1,64 @@
 const { getGuildSettings, setGuildSettings } = require('../services/database');
+const { readJson, writeJsonAtomic } = require('./atomicJson');
+const { dataPath } = require('./dataDir');
+const { ES_TRANSLATIONS } = require('./i18nEs');
 
 const CRINGELANDIA_GUILD_ID = '1453890868980482090';
+const SUPPORTED_LANGS = new Set(['pt', 'en', 'es']);
+
+function userLangFile() {
+  return dataPath('userLanguages.json');
+}
+
+function normalizeLang(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const v = raw.trim().toLowerCase();
+  if (v === 'pt' || v === 'pt-br' || v.startsWith('pt-')) return 'pt';
+  if (v === 'es' || v === 'es-es' || v === 'es-419' || v.startsWith('es-')) return 'es';
+  if (v === 'en' || v === 'en-us' || v === 'en-gb' || v.startsWith('en-')) return 'en';
+  return null;
+}
+
+function getUserLanguage(userId) {
+  if (!userId) return null;
+  const map = readJson(userLangFile(), {});
+  const saved = map[String(userId)];
+  return SUPPORTED_LANGS.has(saved) ? saved : null;
+}
+
+function setUserLanguage(userId, lang) {
+  if (!userId) return null;
+  const map = readJson(userLangFile(), {});
+  if (!lang || lang === 'auto' || lang === 'default') {
+    delete map[String(userId)];
+    writeJsonAtomic(userLangFile(), map);
+    return null;
+  }
+  const normalized = normalizeLang(lang) || 'en';
+  map[String(userId)] = normalized;
+  writeJsonAtomic(userLangFile(), map);
+  return normalized;
+}
 
 /**
  * Obtém o idioma ativo para um servidor/contexto.
  * Prioridade:
- * 1. Configuração explícita do servidor salva no banco de dados -> lang configurada (pt ou en).
- * 2. Servidor Cringelândia -> 'pt' por padrão se não houver configuração salva.
- * 3. Locale do usuário/interação (se interaction.locale for pt / pt-BR) -> 'pt', (se en) -> 'en'.
- * 4. Padrão para todos os outros servidores/usuários -> 'en' (Inglês).
+ * 1. Preferência pessoal salva do usuário (userLanguages.json) -> pt, en ou es.
+ * 2. Configuração explícita do servidor salva no banco de dados -> lang configurada (pt, en ou es).
+ * 3. Servidor Cringelândia -> 'pt' por padrão se não houver configuração salva.
+ * 4. User App fora de servidor / DM -> segue o locale do usuário (pt, es ou en).
+ * 5. Padrão para todos os outros servidores/usuários -> 'en' (Inglês).
  */
 function getLanguage(source) {
   if (!source) return 'en';
 
   if (typeof source === 'string') {
-    if (source === 'pt' || source === 'pt-BR') return 'pt';
-    if (source === 'en' || source === 'en-US' || source === 'en-GB') return 'en';
+    const direct = normalizeLang(source);
+    if (direct) return direct;
 
     // 1. Verificação de configuração explícita salva no banco
     const settings = getGuildSettings(source);
-    if (settings && settings.lang) return settings.lang;
+    if (settings && settings.lang) return normalizeLang(settings.lang) || 'en';
 
     // 2. Servidor Cringelândia é PT por padrão
     if (source === CRINGELANDIA_GUILD_ID) return 'pt';
@@ -29,8 +68,15 @@ function getLanguage(source) {
   }
 
   if (source && typeof source === 'object' && source.lang) {
-    if (source.lang === 'pt' || source.lang === 'pt-BR') return 'pt';
-    if (source.lang === 'en' || source.lang === 'en-US' || source.lang === 'en-GB') return 'en';
+    const direct = normalizeLang(source.lang);
+    if (direct) return direct;
+  }
+
+  // 0. Preferência pessoal do usuário (sobrescreve o idioma do servidor para esse usuário)
+  const userId = source?.user?.id || source?.author?.id || null;
+  if (userId) {
+    const personal = getUserLanguage(userId);
+    if (personal) return personal;
   }
 
   const guildId =
@@ -38,11 +84,11 @@ function getLanguage(source) {
     source?.guildId ||
     (source?.id && typeof source.id === 'string' && source.id.length >= 17 ? source.id : null);
 
-  // 1. Verificação de configuração explícita salva no servidor (prioridade máxima)
+  // 1. Verificação de configuração explícita salva no servidor
   if (guildId) {
     const settings = getGuildSettings(guildId);
     if (settings && settings.lang) {
-      return settings.lang;
+      return normalizeLang(settings.lang) || 'en';
     }
 
     // 2. Cringelândia é PT por padrão se não houver escolha explícita do admin
@@ -54,7 +100,7 @@ function getLanguage(source) {
     const isUserAppInForeignGuild =
       typeof source === 'object' && 'guild' in source && !source.guild && typeof source.locale === 'string';
     if (isUserAppInForeignGuild) {
-      return source.locale.toLowerCase().startsWith('pt') ? 'pt' : 'en';
+      return normalizeLang(source.locale) || 'en';
     }
 
     // 3. REGRA MANDATÓRIA: Qualquer outro servidor do Discord é ESTRITAMENTE 'en' por padrão!
@@ -64,8 +110,8 @@ function getLanguage(source) {
   // 4. Detecção automática para mensagens diretas (DMs, fora de servidores)
   const locale = source?.locale;
   if (locale && typeof locale === 'string') {
-    if (locale.toLowerCase().startsWith('pt')) return 'pt';
-    if (locale.toLowerCase().startsWith('en')) return 'en';
+    const loc = normalizeLang(locale);
+    if (loc) return loc;
   }
 
   // 5. Padrão internacional para servidores e DMs externos
@@ -76,7 +122,7 @@ function getLanguage(source) {
  * Define o idioma oficial do servidor.
  */
 function setGuildLanguage(guildId, lang) {
-  const normalized = lang === 'pt' || lang === 'pt-BR' ? 'pt' : 'en';
+  const normalized = normalizeLang(lang) || 'en';
   setGuildSettings(guildId, { lang: normalized });
   return normalized;
 }
@@ -1282,7 +1328,11 @@ const TRANSLATIONS = {
       "bump_wait": "Aguarde mais {hours}h para promover este projeto.",
       "bump_ok": "Projeto promovido com sucesso!",
       "rate_limited": "Muitas tentativas. Tente novamente em alguns minutos.",
-      "unauthorized": "Acesso não autorizado."
+      "unauthorized": "Acesso não autorizado.",
+      "autoReplyTitle": "🤝 Quer fechar parceria?",
+      "autoReplyBody": "### Tsc, presta atenção que eu só explico uma vez!\n\n> Use `/py-partner` (ou `py!parceria`) aqui no servidor para abrir o formulário de parceria e enviar seu servidor, canal, loja ou projeto.\n\n{channelLine}Depois que você enviar, a equipe analisa o pedido e, se aprovar, o projeto entra no canal oficial e no [Mural de Parcerias](https://pyxie.com.br/parcerias) com bump a cada `24h`.\n\n-# Esta mensagem some sozinha em `3` minutos para não poluir o chat.",
+      "autoReplyChannelLine": "> Ou vá direto ao canal {channel} e clique no botão do painel.\n\n",
+      "autoReplyFooter": "Pyxie • Central de Parcerias"
     },
     "common": {
       "footer": "Pyxie",
@@ -1315,8 +1365,8 @@ const TRANSLATIONS = {
       "apiLatency": "• **Tempo pra te responder:** `{latency}ms`"
     },
     "vote": {
-      "title": "🌱 Vote na Pyxie no Top.gg",
-      "desc": "Cada voto no **Top.gg** ajuda a Pyxie a ser encontrada por novos servidores. E-eu não preciso disso, tá? Mas aceito.",
+      "title": "🗳️ Apoie {server} no Top.gg",
+      "desc": "Cada voto no **Top.gg** ajuda **{server}** a aparecer para mais gente. E-eu não preciso disso, tá? Mas ajuda a comunidade.",
       "rewardsTitle": "### 🌱 Recompensa por voto",
       "rewardLine": "• **Por voto:** `{beans}` feijão mágico, a cada `12h`.",
       "weekendLine": "• **Fim de semana:** `{beans}` feijões por voto (sexta a domingo).",
@@ -1324,9 +1374,10 @@ const TRANSLATIONS = {
       "statusCooldown": "> ⏳ **Você já votou.** Próximo voto em `{time}`.",
       "totalLine": "-# 🌱 Você já ganhou `{beans}` feijões com `{votes}` votos. Obrigada!",
       "cta": "-# Os feijões caem na sua conta poucos segundos depois do voto.",
-      "btnLabel": "Votar no Top.gg",
-      "footerText": "Obrigada por apoiar a Pyxie",
-      "dailyReminder": "-# 🌱 Votar no Top.gg rende `{beans}` feijão mágico: {voteCmd}"
+      "btnLabel": "Votar em {server}",
+      "footerText": "Apoie a comunidade no Top.gg",
+      "notConfigured": "### Tsc, este servidor ainda não cadastrou um link do Top.gg.\n\n> A Pyxie é um bot privado — o voto no Top.gg serve apenas para divulgar a comunidade de **{server}** quando o servidor tiver cadastro ativo.",
+      "dailyReminder": "-# 🌱 Votar na comunidade no Top.gg rende `{beans}` feijão mágico: {voteCmd}"
     },
     "daily": {
       "titleFirst": "☀️ Oi… você veio hoje",
@@ -4647,7 +4698,11 @@ const TRANSLATIONS = {
       "bump_wait": "Wait {hours} more hour(s) to promote this project.",
       "bump_ok": "Project promoted successfully!",
       "rate_limited": "Too many attempts. Please try again in a few minutes.",
-      "unauthorized": "Unauthorized access."
+      "unauthorized": "Unauthorized access.",
+      "autoReplyTitle": "🤝 Looking for a partnership?",
+      "autoReplyBody": "### Tsk, pay attention because I only explain this once!\n\n> Run `/py-partner` (or `py!partner`) right here to open the partnership form and submit your server, channel, shop, or project.\n\n{channelLine}Once submitted, the staff reviews it and, if approved, your project goes live in the official channel and on the [Partnerships Board](https://pyxie.com.br/parcerias?lang=en) with bumps every `24h`.\n\n-# This message vanishes on its own in `3` minutes to keep chat clean.",
+      "autoReplyChannelLine": "> Or head straight to {channel} and click the panel button.\n\n",
+      "autoReplyFooter": "Pyxie • Partnership Hub"
     },
     "common": {
       "footer": "Pyxie",
@@ -4680,8 +4735,8 @@ const TRANSLATIONS = {
       "apiLatency": "• **Time to answer you:** `{latency}ms`"
     },
     "vote": {
-      "title": "🌱 Vote for Pyxie on Top.gg",
-      "desc": "Every vote on **Top.gg** helps new servers find Pyxie. I-I don't need it, okay? But I'll take it.",
+      "title": "🗳️ Support {server} on Top.gg",
+      "desc": "Every vote on **Top.gg** helps more people discover **{server}**. I-I don't care that much, okay? But it helps the community.",
       "rewardsTitle": "### 🌱 Vote reward",
       "rewardLine": "• **Per vote:** `{beans}` magic bean, every `12h`.",
       "weekendLine": "• **Weekends:** `{beans}` beans per vote (Friday to Sunday).",
@@ -4689,9 +4744,10 @@ const TRANSLATIONS = {
       "statusCooldown": "> ⏳ **You already voted.** Next vote in `{time}`.",
       "totalLine": "-# 🌱 You have earned `{beans}` beans from `{votes}` votes. Thank you!",
       "cta": "-# Beans land in your account a few seconds after you vote.",
-      "btnLabel": "Vote on Top.gg",
-      "footerText": "Thanks for supporting Pyxie",
-      "dailyReminder": "-# 🌱 Voting on Top.gg gives `{beans}` magic bean: {voteCmd}"
+      "btnLabel": "Vote for {server}",
+      "footerText": "Support the community on Top.gg",
+      "notConfigured": "### Tsk, this server hasn't linked a Top.gg listing yet.\n\n> Pyxie is a private bot — Top.gg voting is used exclusively to promote **{server}** once the community registers its server page.",
+      "dailyReminder": "-# 🌱 Voting for the community on Top.gg gives `{beans}` magic bean: {voteCmd}"
     },
     "daily": {
       "titleFirst": "☀️ Oh… you came today",
@@ -6899,44 +6955,30 @@ const TRANSLATIONS = {
   }
 };
 
+function resolveKey(dict, keys) {
+  let current = dict;
+  for (const k of keys) {
+    if (current && typeof current === 'object' && k in current) {
+      current = current[k];
+    } else {
+      return null;
+    }
+  }
+  return typeof current === 'string' ? current : null;
+}
+
 /**
- * Traduz uma chave para o idioma do contexto/servidor.
+ * Traduz uma chave para o idioma do contexto/servidor/usuário (pt, en ou es).
  */
 function t(pathKey, source = null, replacements = {}) {
   const lang = getLanguage(source);
   const keys = pathKey.split('.');
 
-  let current = TRANSLATIONS[lang] || TRANSLATIONS.en;
-  let resolved = true;
-  for (const k of keys) {
-    if (current && typeof current === 'object' && k in current) {
-      current = current[k];
-    } else {
-      resolved = false;
-      break;
-    }
-  }
-
-  // Fallback bidirecional inteligente: se faltar no idioma ativo, busca no outro (PT <-> EN)
-  if (!resolved || typeof current !== 'string') {
-    const fallbackLang = lang === 'pt' ? 'en' : 'pt';
-    let fallback = TRANSLATIONS[fallbackLang];
-    let fallbackResolved = true;
-    for (const fk of keys) {
-      if (fallback && typeof fallback === 'object' && fk in fallback) {
-        fallback = fallback[fk];
-      } else {
-        fallbackResolved = false;
-        break;
-      }
-    }
-
-    if (fallbackResolved && typeof fallback === 'string') {
-      current = fallback;
-    } else {
-      return pathKey;
-    }
-  }
+  let current =
+    lang === 'es'
+      ? resolveKey(ES_TRANSLATIONS, keys) || resolveKey(TRANSLATIONS.en, keys) || resolveKey(TRANSLATIONS.pt, keys)
+      : resolveKey(TRANSLATIONS[lang] || TRANSLATIONS.en, keys) ||
+        resolveKey(TRANSLATIONS[lang === 'pt' ? 'en' : 'pt'], keys);
 
   if (typeof current !== 'string') return pathKey;
 
@@ -6951,11 +6993,14 @@ module.exports = {
   CRINGELANDIA_GUILD_ID,
   getLanguage,
   setGuildLanguage,
+  getUserLanguage,
+  setUserLanguage,
   t,
   formatCoins,
   formatRemaining,
   getCanvasStrings,
   CANVAS_STRINGS,
   TRANSLATIONS,
+  ES_TRANSLATIONS,
   RARITY_NAMES,
 };

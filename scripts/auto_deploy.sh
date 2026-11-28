@@ -82,8 +82,8 @@ cp -a data "${BACKUP_DIR}/"
 [ -f .env ] && cp -a .env "${BACKUP_DIR}/"
 [ -f prefix.json ] && cp -a prefix.json "${BACKUP_DIR}/"
 
-# Salva arquivos dinâmicos gerados em produção (minigames da IA Groq, cliques Shopee, emojis)
-for dynamic_file in generated_work_minigames.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
+# Salva arquivos dinâmicos gerados em produção (minigames/quiz da IA Groq, cliques Shopee, emojis)
+for dynamic_file in generated_work_minigames.json quiz_questions.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
   if [ -f "src/data/${dynamic_file}" ]; then
     cp -a "src/data/${dynamic_file}" "${BACKUP_DIR}/src_data/"
   fi
@@ -91,10 +91,15 @@ done
 
 log "✅ Backup completo criado em: ${BACKUP_DIR}"
 
-# 5. Guarda o arquivo de minigames gerados pela IA na VM em local temporário para merge
+# 5. Guarda arquivos gerados pela IA na VM em local temporário para merge
 TEMP_MINIGAMES="/tmp/live_minigames_$(date +%s).json"
 if [ -f "src/data/generated_work_minigames.json" ]; then
   cp "src/data/generated_work_minigames.json" "${TEMP_MINIGAMES}"
+fi
+
+TEMP_QUIZ="/tmp/live_quiz_$(date +%s).json"
+if [ -f "src/data/quiz_questions.json" ]; then
+  cp "src/data/quiz_questions.json" "${TEMP_QUIZ}"
 fi
 
 # 6. Prepara árvore de trabalho para Fast-Forward seguro
@@ -106,21 +111,28 @@ git checkout -- src/data/ public/ package.json package-lock.json 2>/dev/null || 
 if ! git pull --ff-only origin main; then
   log "❌ ERRO: 'git pull --ff-only origin main' falhou. Restaurando estado anterior..."
   [ -f "${TEMP_MINIGAMES}" ] && rm -f "${TEMP_MINIGAMES}"
+  [ -f "${TEMP_QUIZ}" ] && rm -f "${TEMP_QUIZ}"
   # Rollback imediato de todos os arquivos dinâmicos e bancos
   [ -f "${BACKUP_DIR}/src_data/shopee.json" ] && cp -a "${BACKUP_DIR}/src_data/shopee.json" src/data/shopee.json
   [ -f "${BACKUP_DIR}/src_data/emojis.json" ] && cp -a "${BACKUP_DIR}/src_data/emojis.json" src/data/emojis.json
   [ -f "${BACKUP_DIR}/src_data/themeEmojis.json" ] && cp -a "${BACKUP_DIR}/src_data/themeEmojis.json" src/data/themeEmojis.json
   [ -f "${BACKUP_DIR}/src_data/discordAppEmojis.json" ] && cp -a "${BACKUP_DIR}/src_data/discordAppEmojis.json" src/data/discordAppEmojis.json
-[ -f "${BACKUP_DIR}/src_data/embedTheme.json" ] && cp -a "${BACKUP_DIR}/src_data/embedTheme.json" src/data/embedTheme.json
+  [ -f "${BACKUP_DIR}/src_data/embedTheme.json" ] && cp -a "${BACKUP_DIR}/src_data/embedTheme.json" src/data/embedTheme.json
   [ -f "${BACKUP_DIR}/src_data/generated_work_minigames.json" ] && cp -a "${BACKUP_DIR}/src_data/generated_work_minigames.json" src/data/generated_work_minigames.json
+  [ -f "${BACKUP_DIR}/src_data/quiz_questions.json" ] && cp -a "${BACKUP_DIR}/src_data/quiz_questions.json" src/data/quiz_questions.json
   cp -a "${BACKUP_DIR}/data/." data/
   exit 1
 fi
 
-# 8. Mescla de forma inteligente os cenários gerados pela IA (sem perder nada)
+# 8. Mescla de forma inteligente os cenários e perguntas gerados pela IA (sem perder nada)
 if [ -f "${TEMP_MINIGAMES}" ] && [ -f "scripts/merge_minigames.js" ]; then
   node scripts/merge_minigames.js "${TEMP_MINIGAMES}" "src/data/generated_work_minigames.json" "src/data/generated_work_minigames.json" || true
   rm -f "${TEMP_MINIGAMES}"
+fi
+
+if [ -f "${TEMP_QUIZ}" ] && [ -f "scripts/merge_quiz.js" ]; then
+  node scripts/merge_quiz.js "${TEMP_QUIZ}" "src/data/quiz_questions.json" "src/data/quiz_questions.json" || true
+  rm -f "${TEMP_QUIZ}"
 fi
 
 # 9. Restaura arquivos de configuração e estado vivo da VM
@@ -268,7 +280,7 @@ if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
   cp -a "${BACKUP_DIR}/data/." data/
   [ -f "${BACKUP_DIR}/.env" ] && cp -a "${BACKUP_DIR}/.env" .env
   [ -f "${BACKUP_DIR}/prefix.json" ] && cp -a "${BACKUP_DIR}/prefix.json" prefix.json
-  for dynamic_file in generated_work_minigames.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
+  for dynamic_file in generated_work_minigames.json quiz_questions.json shopee.json emojis.json discordAppEmojis.json themeEmojis.json embedTheme.json; do
     if [ -f "${BACKUP_DIR}/src_data/${dynamic_file}" ]; then
       cp -a "${BACKUP_DIR}/src_data/${dynamic_file}" "src/data/${dynamic_file}"
     fi
@@ -290,11 +302,20 @@ else
   log "⚡ Dependências inalteradas. Pulando npm ci."
 fi
 
-# 13. Registro de comandos slash (apenas se comandos mudaram)
-if git diff "${LOCAL_REV}" "${REMOTE_REV}" --name-only | grep -qE '^(src/commands|src/registerSlashCommands\.js)'; then
-  log "📜 Novos comandos ou alterações detectadas. Registrando Slash Commands..."
-  node src/registerSlashCommands.js || log "⚠️ Aviso: Falha não-fatal ao registrar slash commands."
+# 12.1. Compila o frontend React/Vite quando client/ mudar
+if [ -d "client" ] && [ -f "client/package.json" ]; then
+  if [ "${FORCE_DEPLOY}" = true ] || git diff "${LOCAL_REV}" "${REMOTE_REV}" --name-only | grep -qE '^client/'; then
+    log "⚛️ Compilando frontend React/Vite..."
+    if [ ! -d "client/node_modules" ] || git diff "${LOCAL_REV}" "${REMOTE_REV}" --name-only | grep -qE '^client/package(-lock)?\.json$'; then
+      (cd client && npm install --silent)
+    fi
+    (cd client && npm run build) || log "⚠️ Aviso: falha não-fatal ao compilar frontend (mantendo dist anterior)."
+  fi
 fi
+
+# 13. Registro de comandos slash (sempre compara hash e só envia se mudou)
+log "📜 Verificando slash commands novos ou alterados..."
+node src/registerSlashCommands.js || log "⚠️ Aviso: Falha não-fatal ao registrar slash commands."
 
 # 14. Reinício gracioso do processo no PM2
 log "🔄 Reiniciando Pyxie via PM2 (reload gracioso)..."

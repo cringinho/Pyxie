@@ -2174,6 +2174,55 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     return res.json({ success: true, moduleId: id, enabled });
   });
 
+  // Calls Dinâmicas (Join-to-Create) por servidor
+  router.get('/api/dashboard/guilds/:guildId/dynamic-voice', requireSession, requireGuild, (req, res) => {
+    const dynamicVoice = require('../modules/dynamic-voice');
+    return res.json({ success: true, config: dynamicVoice.getGuildDynamicVoiceConfig(req.params.guildId) });
+  });
+
+  router.put('/api/dashboard/guilds/:guildId/dynamic-voice', requireSession, requireGuild, (req, res) => {
+    const dynamicVoice = require('../modules/dynamic-voice');
+    const config = dynamicVoice.setGuildDynamicVoiceConfig(req.params.guildId, req.body || {});
+    return res.json({ success: true, config });
+  });
+
+  // Top.gg por servidor (comunidade, não perfil privado do bot)
+  router.get('/api/dashboard/guilds/:guildId/topgg-server', requireSession, requireGuild, (req, res) => {
+    const { getGuildSettings } = require('../services/database');
+    const { getServerVoteUrl } = require('../services/topgg');
+    const settings = getGuildSettings(req.params.guildId) || {};
+    return res.json({
+      success: true,
+      topggServerEnabled: Boolean(settings.topggServerEnabled),
+      topggServerUrl: settings.topggServerUrl || '',
+      resolvedVoteUrl: getServerVoteUrl(req.params.guildId),
+    });
+  });
+
+  router.put('/api/dashboard/guilds/:guildId/topgg-server', requireSession, requireGuild, (req, res) => {
+    const { setGuildSettings } = require('../services/database');
+    const { getServerVoteUrl } = require('../services/topgg');
+    const url = typeof req.body?.topggServerUrl === 'string' ? req.body.topggServerUrl.trim() : '';
+    if (url && !/^https:\/\/top\.gg\/servers\//i.test(url)) {
+      return res.status(400).json({ success: false, error: 'invalid_topgg_server_url' });
+    }
+    const enabled = Boolean(req.body?.topggServerEnabled);
+    setGuildSettings(req.params.guildId, { topggServerEnabled: enabled, topggServerUrl: url });
+    return res.json({
+      success: true,
+      topggServerEnabled: enabled,
+      topggServerUrl: url,
+      resolvedVoteUrl: getServerVoteUrl(req.params.guildId),
+    });
+  });
+
+  // Sorteios in-game globais por servidor (listagem real do módulo giveaways)
+  router.get('/api/dashboard/guilds/:guildId/giveaways', requireSession, requireGuild, (req, res) => {
+    const { getGuildGiveaways } = require('../modules/giveaways/giveawayManager');
+    const items = typeof getGuildGiveaways === 'function' ? getGuildGiveaways(req.params.guildId) : [];
+    return res.json({ success: true, giveaways: items });
+  });
+
   return router;
 }
 

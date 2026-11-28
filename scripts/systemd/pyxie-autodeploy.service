@@ -4,10 +4,10 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=ubuntu
-WorkingDirectory=/home/ubuntu/kuromi
-Environment=HOME=/home/ubuntu
+User=pyxie
+WorkingDirectory=/home/pyxie/kuromi
+Environment=HOME=/home/pyxie
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ExecStart=/bin/bash /home/ubuntu/kuromi/scripts/auto_deploy.sh
+ExecStart=/bin/bash /home/pyxie/kuromi/scripts/auto_deploy.sh
 StandardOutput=journal
 StandardError=journal

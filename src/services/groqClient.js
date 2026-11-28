@@ -14,9 +14,10 @@ try {
 const CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODELS_URL = 'https://api.groq.com/openai/v1/models';
 
-const MIN_INTERVAL_MS = Number(process.env.GROQ_MIN_INTERVAL_MS) || 12000;
+const MIN_INTERVAL_MS = Number(process.env.GROQ_MIN_INTERVAL_MS) || 20000;
 const DEFAULT_MAX_RETRIES = 4;
-const FALLBACK_BACKOFF_MS = 15000;
+const FALLBACK_BACKOFF_MS = 20000;
+const POST_429_COOLDOWN_MS = 5000;
 // Esperas maiores que isso indicam cota diária esgotada: pausa a fila em vez de bloquear o processo.
 const MAX_INLINE_WAIT_MS = 5 * 60 * 1000;
 
@@ -116,7 +117,8 @@ function chatCompletion(body, { label = 'Groq', maxRetries = DEFAULT_MAX_RETRIES
         }
 
         console.log(`[Groq] ${label}: limite por minuto (429). Aguardando ${Math.ceil(waitMs / 1000)}s (tentativa ${attempt + 1}/${maxRetries}).`);
-        await sleep(waitMs);
+        await sleep(waitMs + POST_429_COOLDOWN_MS);
+        lastRequestAt = Date.now();
         continue;
       }
 

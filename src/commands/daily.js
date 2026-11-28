@@ -10,7 +10,7 @@ const { claimDaily, playDailyCups, canPlayDailyCups, getUserAccount, DAILY_CUPS_
 const { createBonusSession } = require('../services/bonusTimer');
 const { t, getLanguage, formatRemaining } = require('../utils/i18n');
 const { DAILY, VOTE } = require('./commandNames');
-const { getUserVoteStatus, getVoteUrl, VOTE_BEANS } = require('../services/topgg');
+const { getUserVoteStatus, getServerVoteUrl, VOTE_BEANS } = require('../services/topgg');
 const { PYXIE_COLORS } = require('../utils/pyxieVoice');
 const { getEmoji } = require('../utils/appEmojis');
 const pyxieDaily = require('../data/pyxieDaily');
@@ -101,9 +101,10 @@ function buildDailyView(userId, guildOrSource = null, clientId = null, now = Dat
 
   const next = pyxieDaily.getNextMilestone(result.streak);
   if (next) parts.push(t('daily.nextMilestone', lang, { left: next - result.streak, target: next }));
-  if (getUserVoteStatus(userId).canVote) {
+  const serverVoteUrl = getServerVoteUrl(guildId);
+  if (serverVoteUrl && getUserVoteStatus(userId).canVote) {
     parts.push(
-      t('vote.dailyReminder', lang, { beans: VOTE_BEANS, voteCmd: `[\`/${VOTE || 'py-vote'}\`](${getVoteUrl(clientId)})` }).replace('🌱', beanIcon())
+      t('vote.dailyReminder', lang, { beans: VOTE_BEANS, voteCmd: `[\`/${VOTE || 'py-vote'}\`](${serverVoteUrl})` }).replace('🌱', beanIcon())
     );
   }
 

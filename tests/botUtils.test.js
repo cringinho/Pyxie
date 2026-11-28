@@ -91,8 +91,8 @@ try {
     'Interação com locale pt-BR em servidor externo sem config DEVE retornar en.'
   );
 
-  assert.ok(t('vote.title', 'pt').includes('Vote na Pyxie'), 'Tradução pt deve funcionar');
-  assert.ok(t('vote.title', 'en').includes('Vote for Pyxie'), 'Tradução en deve funcionar');
+  assert.ok(t('vote.title', 'pt', { server: 'Cringelândia' }).includes('Apoie Cringelândia'), 'Tradução pt deve funcionar');
+  assert.ok(t('vote.title', 'en', { server: 'Pyxie Devs' }).includes('Support Pyxie Devs'), 'Tradução en deve funcionar');
   assert.ok(getCanvasStrings('pt').ship.person1);
   assert.ok(getCanvasStrings('en').ship.person1);
 
@@ -191,8 +191,8 @@ try {
 
   const votePt = votarCmd.buildVoteView('pt');
   const voteEn = votarCmd.buildVoteView('en');
-  assert.ok(votePt.embeds[0].data.title.includes('Vote na Pyxie'), 'Vote PT ok');
-  assert.ok(voteEn.embeds[0].data.title.includes('Vote for Pyxie'), 'Vote EN ok');
+  assert.ok(votePt.embeds[0].data.title.includes('Top.gg'), 'Vote PT ok');
+  assert.ok(voteEn.embeds[0].data.title.includes('Top.gg'), 'Vote EN ok');
 
   // 7. Agenda
   const agendaEmbedPt = agendaCmd.buildAgendaEmbed(null, Date.now(), 'pt');

@@ -7,7 +7,7 @@
 //   nada de política, religião, sexualidade ou saúde; nunca em acolhimento (não é chamada lá).
 const fs = require('node:fs');
 const path = require('node:path');
-const { t, TRANSLATIONS } = require('../utils/i18n');
+const { t, TRANSLATIONS, ES_TRANSLATIONS } = require('../utils/i18n');
 const deck = require('../utils/phraseDeck');
 
 const DAILY_CAP = 300;
@@ -69,18 +69,21 @@ function takeQuota(now = Date.now()) {
 
 // Fala pronta do banco (voiceSeederService dinâmico ou i18n), sem repetir a recente para a pessoa.
 function fallbackLine(event, lang, vars = {}, user = null) {
-  try {
-    const seeder = require('./voiceSeederService');
-    if (Math.random() < 0.5) {
-      const seederLine = seeder.getRandomLine(event, lang, user);
-      if (seederLine) return seederLine.replace(/{name}/g, vars.name || '');
-    }
-  } catch (_) {}
+  if (lang !== 'es') {
+    try {
+      const seeder = require('./voiceSeederService');
+      if (Math.random() < 0.5) {
+        const seederLine = seeder.getRandomLine(event, lang, user);
+        if (seederLine) return seederLine.replace(/{name}/g, vars.name || '');
+      }
+    } catch (_) {}
+  }
 
-  const code = TRANSLATIONS[lang]?.pyxieVoice?.[event] ? lang : 'pt';
-  const keys = Object.keys(TRANSLATIONS[code]?.pyxieVoice?.[event] || {});
+  const dict = lang === 'es' ? ES_TRANSLATIONS : (TRANSLATIONS[lang]?.pyxieVoice?.[event] ? TRANSLATIONS[lang] : TRANSLATIONS.pt);
+  const code = lang === 'es' ? 'es' : (TRANSLATIONS[lang]?.pyxieVoice?.[event] ? lang : 'pt');
+  const keys = Object.keys(dict?.pyxieVoice?.[event] || {});
   if (!keys.length) return '';
-  const texts = keys.map((k) => t(`pyxieVoice.${event}.${k}`, lang, vars));
+  const texts = keys.map((k) => t(`pyxieVoice.${event}.${k}`, code, vars));
   return deck.pick(texts, { key: `voice:${event}:${code}`, user }) || '';
 }
 
@@ -109,7 +112,7 @@ function buildPrompt(event, ctx, lang) {
     {
       role: 'system',
       content:
-        `Você é a Pyxie, uma fada tsundere de um servidor do Discord. Escreva UMA frase curta (até 140 caracteres) em ${lang === 'en' ? 'inglês' : 'português do Brasil'}, ` +
+        `Você é a Pyxie, uma fada tsundere de um servidor do Discord. Escreva UMA frase curta (até 140 caracteres) em ${lang === 'en' ? 'inglês' : lang === 'es' ? 'espanhol' : 'português do Brasil'}, ` +
         'presunçosa, dramática e debochada, como quem finge não se importar. Zoe a situação ou a escolha, nunca traços da pessoa ' +
         '(aparência, inteligência, lentidão, deficiência, identidade). Proibido: política, religião, sexualidade, saúde, menções, links, emojis demais. ' +
         'Não comece com "Plot twist", "Tô passada", "Slk", "Hmpf" nem "A fada tá". Varie a estrutura: pergunta, ordem, fofoca, ameaça teatral, comparação absurda. ' +

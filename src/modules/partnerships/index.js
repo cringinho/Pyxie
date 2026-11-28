@@ -1,5 +1,6 @@
 const partnershipManager = require('./partnershipManager');
 const pyParceriaCmd = require('./commands/pyParceria');
+const { handlePartnershipQuestion, clearCooldowns } = require('./partnershipAutoReply');
 
 /**
  * Módulo Solicitações de Parcerias (Cog Pattern)
@@ -25,11 +26,19 @@ module.exports = {
 
   async onLoad(ctx) {
     partnershipManager.init(ctx.client || null, ctx);
+    if (ctx && typeof ctx.registerListener === 'function') {
+      ctx.registerListener('messageCreate', (message) => {
+        handlePartnershipQuestion(message, {
+          getConfig: () => partnershipManager.getConfig(),
+        }).catch(() => {});
+      });
+    }
   },
 
   async onUnload() {
     partnershipManager.client = null;
     partnershipManager.bumpHits.clear();
+    clearCooldowns();
   },
 
   setupWebRoutes(app, ctx) {
