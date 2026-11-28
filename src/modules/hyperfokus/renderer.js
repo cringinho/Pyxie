@@ -664,6 +664,7 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   <link rel="canonical" href="${escapeHtml(seo.canonical)}">
   ${seo.hreflangs.map((h) => `<link rel="alternate" hreflang="${h.lang}" href="${escapeHtml(h.href)}">`).join('\n  ')}
   <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="pinterest-rich-pin" content="true">
 
   <!-- OpenGraph & Twitter -->
   <meta property="og:title" content="${escapeHtml(seo.title)}">
@@ -877,6 +878,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   <link rel="canonical" href="${escapeHtml(seo.canonical)}">
   ${seo.hreflangs.map((h) => `<link rel="alternate" hreflang="${h.lang}" href="${escapeHtml(h.href)}">`).join('\n  ')}
   <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="pinterest-rich-pin" content="true">
 
   <!-- OpenGraph & Twitter -->
   <meta property="og:title" content="${escapeHtml(seo.title)}">
@@ -988,6 +990,9 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         <a href="https://api.whatsapp.com/send?text=${encodeURIComponent(`${article.title} - ${seo.canonical}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
           WhatsApp
         </a>
+        <a href="https://pinterest.com/pin/create/button/?url=${encodeURIComponent(seo.canonical)}&media=${encodeURIComponent(seo.coverImage)}&description=${encodeURIComponent(article.title)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
+          📌 Pinterest
+        </a>
         <a href="/api/hyperfokus/share-image/${article.id}" download="hiperfoco-${article.slug}.webp" class="btn btn-outline" style="font-size:0.75rem;">
           📥 Baixar Card
         </a>
@@ -1011,6 +1016,21 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         </div>
       </section>
     ` : ''}
+
+    <!-- Ligação Editorial com o Oráculo de Tarot + Nota Humana -->
+    <section style="margin: 2rem 0; padding: 1.25rem 1.5rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">
+      <div>
+        <h3 style="font-size:1rem; font-weight:800; color:#fff; margin-bottom:0.25rem;">
+          🔮 ${isEn ? 'Explore the 78-Card Tarot Guide' : 'Explore o Guia das 78 Cartas do Tarot'}
+        </h3>
+        <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+          ${isEn ? 'Original meanings for love, career, reversed cards, and yes/no reflections published by Pyxie.' : 'Significados originais no amor, trabalho, cartas invertidas e perguntas de Sim/Não no portal da Pyxie.'}
+        </p>
+      </div>
+      <a href="${isEn ? '/en/tarot/cartas' : '/tarot/cartas'}" class="btn btn-outline" style="font-size:0.8rem;">
+        ${isEn ? 'Open Tarot Guide' : 'Abrir Guia de Tarot'}
+      </a>
+    </section>
 
     <!-- Seção de Comentários -->
     <section style="margin-top: 3rem;">
@@ -2474,6 +2494,7 @@ function renderAuthorPage({ author, articles = [], lang = 'pt', user = null } = 
   <link rel="canonical" href="${escapeHtml(seo.canonical)}">
   ${seo.hreflangs.map((h) => `<link rel="alternate" hreflang="${h.lang}" href="${escapeHtml(h.href)}">`).join('\n  ')}
   <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="pinterest-rich-pin" content="true">
   <meta property="og:title" content="${escapeHtml(seo.title)}">
   <meta property="og:description" content="${escapeHtml(seo.description)}">
   <meta property="og:url" content="${escapeHtml(seo.canonical)}">

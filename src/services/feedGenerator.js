@@ -148,7 +148,27 @@ function getFeedItems(lang = 'pt') {
     }
   } catch (_) {}
 
-  // 4. Guia & Wiki Oficial
+  // 4. Artigos Publicados do Blog Hyperfokus (SEO + Pinterest)
+  try {
+    const articleStore = require('../modules/hyperfokus/articleStore');
+    const published = articleStore.listArticles({ status: 'PUBLISHED', limit: 3 });
+    const fixtureRe = /^(jornada-|cogumelos-brilhantes-|topico-de-teste|artigo-incompleto|meu-hiperfoco-)/i;
+    for (const art of published.items || []) {
+      if (!art?.slug || fixtureRe.test(art.slug)) continue;
+      const summary = sanitizeDiscordText(art.metaDescription || art.contentMarkdown || '').slice(0, 220);
+      items.push({
+        title: `✨ ${art.title} • Pyxie Hyperfokus`,
+        link: `${SITE_URL}/hyperfokus/${encodeURIComponent(art.slug)}?utm_source=rss_hyperfokus`,
+        guid: `hyperfokus-${art.id}`,
+        pubDate: new Date(art.publishedAt || art.updatedAt || Date.now()).toUTCString(),
+        description: summary || art.title,
+        imageUrl: art.coverImage || `${SITE_URL}/api/hyperfokus/share-image/${encodeURIComponent(art.id)}`,
+        category: 'Hyperfokus',
+      });
+    }
+  } catch (_) {}
+
+  // 5. Guia & Wiki Oficial
   items.push({
     title: isEn
       ? '📖 Complete Guide: 22 Interactive Careers & Living Economy in Pyxie'

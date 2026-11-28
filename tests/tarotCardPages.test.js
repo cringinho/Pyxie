@@ -78,6 +78,10 @@ for (const card of TAROT_CATALOG) {
     const localized = localizeCard(card, lang);
     assert.ok(html.includes(localized.upright.replace(/'/g, '&#39;')), `${label}: significado em pé no idioma certo.`);
     assert.ok(html.includes('/invite?ref=tarot-card'), `${label}: CTA de convite com origem.`);
+    assert.ok(html.includes('"@type":"FAQPage"'), `${label}: schema FAQPage presente.`);
+    assert.ok(html.includes('pinterest.com/pin/create/button/'), `${label}: botão Pinterest presente.`);
+    const plainWords = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').trim().split(/\s+/).length;
+    assert.ok(plainWords >= 350, `${label}: profundidade editorial >= 350 palavras (atual: ${plainWords}).`);
   }
 }
 const ptHtml = pages.renderCardPage(TAROT_CATALOG[0], 'pt');
