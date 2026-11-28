@@ -265,11 +265,14 @@ if git diff --name-only "${LOCAL_REV}" "${REMOTE_REV}" 2>/dev/null | grep -E '^p
   npm install --no-audit --no-fund || true
 fi
 
-# 11. Quality Gate: Executa os testes automatizados antes de reiniciar o bot
-# data/ já foi copiado para ${BACKUP_DIR} acima e é restaurado logo depois: o runner não
-# deve isolar o diretório por conta própria (o bot está online e precisa dele).
+# 11. Quality Gate: Executa os testes automatizados em diretório isolado (nunca toca no data/ em produção)
 log "🧪 Executando bateria de testes automatizados (npm test)..."
-if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
+TEST_DATA_DIR=$(mktemp -d /tmp/pyxie_deploy_test_XXXXXX)
+PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_CI_FIXTURES=1 node scripts/seed_ci_fixtures.js >/dev/null || true
+if ! DISCORD_TOKEN= GROQ_API_KEY= DATABASE_URL= \
+  PANEL_SECRET= API_SECRET_TOKEN= MARY_STUDIO_SECRET= \
+  PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_TESTS_EXTERNAL_DATA=1 PYXIE_CI_FIXTURES=1 npm test; then
+  rm -rf "${TEST_DATA_DIR}"
   log "❌ ERRO: Testes automatizados falharam no commit ${REMOTE_REV:0:7}!"
   log "Executando rollback imediato para proteger o bot em produção..."
 
@@ -289,6 +292,7 @@ if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
   log "🛡️ Rollback concluído. O bot permanece online na versão estável anterior."
   exit 1
 fi
+rm -rf "${TEST_DATA_DIR}"
 log "✅ Quality Gate aprovado: 100% dos testes passaram."
 
 # 11.1. Proteção Absoluta de Produção: Restaura snapshot de data/ pós-testes para garantia de zero efeitos colaterais

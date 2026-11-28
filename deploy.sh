@@ -157,9 +157,12 @@ if [ -f data/inventory.json ]; then
 fi
 
 echo "🧪 Executando Quality Gate (npm test)..."
-# O deploy já faz backup e restore de data/ ao redor dos testes, então o runner NÃO deve
-# isolar o diretório por conta própria: em produção o bot está rodando e precisa do data/.
-if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
+TEST_DATA_DIR=$(mktemp -d /tmp/pyxie_deploy_test_XXXXXX)
+PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_CI_FIXTURES=1 node scripts/seed_ci_fixtures.js >/dev/null || true
+if ! DISCORD_TOKEN= GROQ_API_KEY= DATABASE_URL= \
+  PANEL_SECRET= API_SECRET_TOKEN= MARY_STUDIO_SECRET= \
+  PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_TESTS_EXTERNAL_DATA=1 PYXIE_CI_FIXTURES=1 npm test; then
+  rm -rf "${TEST_DATA_DIR}"
   echo "❌ ERRO: Testes falharam após a atualização! Revertendo..."
   git reset --hard "${LOCAL_REV}"
   cp -a "${BACKUP_DIR}/data/." data/
@@ -173,6 +176,8 @@ if ! PYXIE_TESTS_EXTERNAL_DATA=1 npm test; then
   echo "🛡️ Rollback finalizado. O bot continua operacional na versão estável."
   exit 1
 fi
+
+rm -rf "${TEST_DATA_DIR}"
 
 # Proteção Absoluta de Produção: Restaura snapshot de data/ pós-testes para garantia de zero efeitos colaterais
 cp -a "${BACKUP_DIR}/data/." data/

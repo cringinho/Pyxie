@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const OWNER_SNOWFLAKE = '214153735281180673';
-const dataDir = path.join(__dirname, '..', 'data');
+const dataDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', 'data');
 const economyFile = path.join(dataDir, 'economy.json');
 
 fs.mkdirSync(dataDir, { recursive: true });

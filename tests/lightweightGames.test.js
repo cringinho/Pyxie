@@ -5,7 +5,7 @@ const { getCookieStatus, claimCookie, grantExtraCookie, COOKIE_WISDOMS } = requi
 const { createBonusSession, verifyAndClaimBonus, BONUS_SECRET } = require('../src/services/bonusTimer');
 const { getBalance, addCoins, spendCoins, setUserBalance } = require('../src/services/economy');
 
-const economyFile = path.join(__dirname, '..', 'data', 'economy.json');
+const economyFile = path.join(process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', 'data'), 'economy.json');
 const originalEconomy = fs.existsSync(economyFile) ? fs.readFileSync(economyFile, 'utf8') : '{}';
 
 try {

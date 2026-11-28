@@ -405,6 +405,9 @@ function buildPinterestArtTitle(cleanDesc, author, tags = [], lang = 'pt') {
   return rawTitle.length > 95 ? `${rawTitle.slice(0, 92).trimEnd()}...` : rawTitle;
 }
 
+const PINTEREST_MAX_MUSEUM_ITEMS = 5;
+const PINTEREST_ART_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
 /**
  * Gera Feed RSS 2.0 dedicado e otimizado para o Pinterest com as artes do Museu da Comunidade
  * + Carta do Dia do Tarot (arte vertical 2:3 de alta busca) + pins liberados do Hyperfokus.
@@ -422,14 +425,17 @@ function generatePinterestRssXml(lang = 'pt') {
 
   const rawArts = museumManager.getAllArts(50) || [];
   const seenMsgIds = new Set();
+  const minCreatedAt = Date.now() - PINTEREST_ART_MAX_AGE_MS;
   const allArts = [];
   for (const art of rawArts) {
     if (!art) continue;
+    const ts = Number(art.createdAt || art.submittedAt || 0);
+    if (ts > 0 && ts < minCreatedAt) continue;
     const dedupeKey = art.messageId || art.id;
     if (seenMsgIds.has(dedupeKey)) continue;
     seenMsgIds.add(dedupeKey);
     allArts.push(art);
-    if (allArts.length >= 25) break;
+    if (allArts.length >= PINTEREST_MAX_MUSEUM_ITEMS) break;
   }
 
   let itemsXml = '';
@@ -534,12 +540,13 @@ function generatePinterestRssXml(lang = 'pt') {
       const artLink = `${SITE_URL}/museu?art=${encodeURIComponent(art.id)}&utm_source=pinterest_rss&utm_medium=social&utm_campaign=museum_art${isEn ? '&lang=en' : ''}`;
       const imageUrl = `${SITE_URL}/api/museum/art-image/${encodeURIComponent(art.id)}.jpg`;
       const pubDate = new Date(art.createdAt || art.submittedAt || Date.now()).toUTCString();
+      const artGuid = art.messageId ? `museum-msg-${art.messageId}` : `museum-art-${art.id}`;
 
       return `
     <item>
       <title>${escapeXml(artTitle)}</title>
       <link>${escapeXml(artLink)}</link>
-      <guid isPermaLink="false">museum-art-${escapeXml(art.id)}</guid>
+      <guid isPermaLink="false">${escapeXml(artGuid)}</guid>
       <pubDate>${pubDate}</pubDate>
       <dc:creator>${escapeXml(author)}</dc:creator>
       <category>${escapeXml(isEn ? 'Digital Art' : 'Arte Digital')}</category>
