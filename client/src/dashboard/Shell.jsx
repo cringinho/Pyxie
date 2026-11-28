@@ -98,6 +98,7 @@ export const SECTION_META = {
   periodic: { icon: Repeat, group: 'messages' },
   welcome: { icon: DoorOpen, group: 'messages' },
   logs: { icon: Activity, group: 'safety' },
+  holidayEvents: { icon: PartyPopper, group: 'more' },
 };
 
 const GROUP_ORDER = ['core', 'mary', 'messages', 'config', 'safety', 'system', 'content', 'more'];

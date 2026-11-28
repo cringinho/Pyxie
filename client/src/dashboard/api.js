@@ -213,4 +213,11 @@ export const api = {
   groqLogs: (guildId, limit = 50) => request(`/api/dashboard/guilds/${guildId}/groq-logs?limit=${limit}`),
   sanctumSync: (guildId) => request(`/api/dashboard/guilds/${guildId}/sanctum-sync`),
   saveSanctumSync: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/sanctum-sync`, { method: 'PUT', body }),
+  holidayEvents: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events`),
+  saveHolidayConfig: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/config`, { method: 'PUT', body }),
+  adjustHolidayBalance: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/christmas/balance`, { method: 'POST', body }),
+  drawChristmasWinner: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/christmas/draw`, { method: 'POST', body: {} }),
+  addNewYearSubmission: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions`, { method: 'POST', body }),
+  updateNewYearSubmission: (guildId, subId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions/${encodeURIComponent(subId)}`, { method: 'PATCH', body }),
+  drawNewYearParticipant: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/draw`, { method: 'POST', body: {} }),
 };

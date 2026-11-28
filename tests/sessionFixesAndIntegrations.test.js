@@ -11,6 +11,7 @@ const dashboardAuditLog = require('../src/services/dashboardAuditLog');
 const groqClient = require('../src/services/groqClient');
 const robloxSanctumSync = require('../src/services/robloxSanctumSync');
 const homologation = require('../src/utils/homologationPreviewDispatcher');
+const holidayEvents = require('../src/services/holidayEventsService');
 
 async function run() {
   console.log('Testando auditoria do dashboard, logs Groq, Sanctum 1 msg/dia e trava de preview...');
@@ -100,6 +101,29 @@ async function run() {
     content: 'hello',
   });
   assert.strictEqual(skipped.skipped, true);
+
+  // 5. Holiday Events: controle total de saldo (add/remove/set/disqualify) + sorteio ponderado + concurso Ano Novo
+  const hg = '1453890868980482090';
+  const u1 = '214153735281180673';
+  const u2 = '111111111111111111';
+  holidayEvents.adjustChristmasParticipant(hg, u1, { mode: 'add', amount: 15, reason: 'teste' }, { actorId: u1, actorName: 'dono' });
+  holidayEvents.adjustChristmasParticipant(hg, u1, { mode: 'remove', amount: 5, reason: 'ajuste' }, { actorId: u1, actorName: 'dono' });
+  holidayEvents.adjustChristmasParticipant(hg, u2, { mode: 'set', amount: 25, reason: 'bonus' }, { actorId: u1, actorName: 'dono' });
+  holidayEvents.adjustChristmasParticipant(hg, u2, { mode: 'disqualify' }, { actorId: u1, actorName: 'dono' });
+  const hState = holidayEvents.serializeGuildState(hg);
+  const p1 = hState.christmas.participantsList.find((p) => p.userId === u1);
+  const p2 = hState.christmas.participantsList.find((p) => p.userId === u2);
+  assert.strictEqual(p1.coupons, 10);
+  assert.strictEqual(p1.tickets, 1);
+  assert.strictEqual(p2.tickets, 0, 'desclassificado deve ter 0 bilhetes');
+  const drawRes = holidayEvents.drawChristmasWinner(hg, { actorId: u1, actorName: 'dono' });
+  assert.strictEqual(drawRes.draw.winnerId, u1, 'único elegível deve vencer o sorteio');
+
+  const nyState = holidayEvents.addNewYearSubmission(hg, { userId: u1, username: 'dono', title: 'Cringelândia Estrelada' }, { actorId: u1, actorName: 'dono' });
+  assert.strictEqual(nyState.newYear.submissions.length, 1);
+  const nyDraw = holidayEvents.drawNewYearParticipant(hg, { actorId: u1, actorName: 'dono' });
+  assert.strictEqual(nyDraw.draw.winnerId, u1);
+  assert.ok(holidayEvents.buildChristmasAnnouncementEmbed().data.title.includes('<a:Pink_christmas_tree:'));
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');

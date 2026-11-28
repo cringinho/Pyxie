@@ -41,6 +41,8 @@ for (const id of ['maryStore', 'maryTools', 'maryProfile']) {
   registerDashboardSection({ id, zones: ['mary'], addon: 'lojinha' });
 }
 registerDashboardSection({ id: 'hyperfokus', zones: ['cringelandia'], roles: ['owner'] });
+// Controle temporário de Natal & Ano Novo na Cringelândia (dono + admins).
+registerDashboardSection({ id: 'holidayEvents', zones: ['cringelandia'], roles: ['owner', 'admin'] });
 // Módulos que antes só se configuravam pelo Discord: tela e API para todo servidor.
 ['agenda', 'periodic', 'welcome'].forEach((id) => registerDashboardSection({ id }));
 
@@ -2298,6 +2300,82 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
       return res.status(status).json({ success: Boolean(result?.ok), ...result });
     } catch (err) {
       return res.status(503).json({ success: false, error: err.code || err.message || 'bot_offline' });
+    }
+  });
+
+  // Controle totalitário temporário dos eventos de Natal & Ano Novo (Cringelândia: dono + admins)
+  function requireCringelandiaAdmin(req, res, next) {
+    if (req.guildAccess?.zone !== 'cringelandia' || !['owner', 'admin'].includes(req.guildAccess?.role)) {
+      return res.status(403).json({ success: false, error: 'cringelandia_admin_only' });
+    }
+    return next();
+  }
+
+  function actorFromReq(req) {
+    return {
+      actorId: req.panelSession?.userId || '',
+      actorName: req.panelSession?.username || req.panelSession?.globalName || req.panelSession?.userId || 'admin',
+    };
+  }
+
+  router.get('/api/dashboard/guilds/:guildId/holiday-events', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    return res.json({ success: true, data: svc.serializeGuildState(req.params.guildId) });
+  });
+
+  router.put('/api/dashboard/guilds/:guildId/holiday-events/config', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    return res.json({ success: true, data: svc.updateConfig(req.params.guildId, req.body || {}, actorFromReq(req)) });
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/christmas/balance', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const { userId, mode, amount, reason } = req.body || {};
+      const data = svc.adjustChristmasParticipant(req.params.guildId, userId, { mode, amount, reason }, actorFromReq(req));
+      return res.json({ success: true, data });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || 'invalid_request' });
+    }
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/christmas/draw', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const result = svc.drawChristmasWinner(req.params.guildId, actorFromReq(req));
+      return res.json({ success: true, draw: result.draw, data: result.state });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || 'draw_failed' });
+    }
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/submissions', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const data = svc.addNewYearSubmission(req.params.guildId, req.body || {}, actorFromReq(req));
+      return res.json({ success: true, data });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || 'invalid_request' });
+    }
+  });
+
+  router.patch('/api/dashboard/guilds/:guildId/holiday-events/newyear/submissions/:subId', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const data = svc.updateNewYearSubmission(req.params.guildId, String(req.params.subId), req.body || {}, actorFromReq(req));
+      return res.json({ success: true, data });
+    } catch (err) {
+      return res.status(404).json({ success: false, error: err.code || 'submission_not_found' });
+    }
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/draw', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const result = svc.drawNewYearParticipant(req.params.guildId, actorFromReq(req));
+      return res.json({ success: true, draw: result.draw, data: result.state });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || 'draw_failed' });
     }
   });
 
