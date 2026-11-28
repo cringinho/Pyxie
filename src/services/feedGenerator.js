@@ -388,12 +388,26 @@ function renderHashtagCategories(tags) {
   return tags.map((t) => `<category>${escapeXml(t)}</category>`).join('\n      ');
 }
 
+const PINTEREST_CHAT_NOISE_RE = /^(assim\??|voltei|oi+|ol[aá]|teste|aff|desenhos?\s+meu\s+antigo|n[aã]o\s+desenhei|rabisco|sem\s+t[ií]tulo)/i;
+
+function buildPinterestArtTitle(cleanDesc, author, tags = [], lang = 'pt') {
+  const isEn = lang === 'en';
+  const styleTag = tags.find((t) => !['Pyxie', 'Cringelandia', 'ArteDigital', 'DigitalArt', 'Ilustracao', 'Illustration', 'ArteComunitaria', 'CommunityArt', 'Fanart'].includes(t) && !t.startsWith('ArteDe') && !t.startsWith('ArtBy'));
+  const baseLabel = isEn
+    ? (styleTag ? `${styleTag} Illustration` : 'Original Digital Art & OC')
+    : (styleTag ? `Ilustração ${styleTag}` : 'Arte Digital & Desenho Original');
+
+  const descOk = cleanDesc && cleanDesc.length >= 18 && !PINTEREST_CHAT_NOISE_RE.test(cleanDesc);
+  const rawTitle = descOk
+    ? `${cleanDesc.slice(0, 58)} • ${baseLabel} (${author})`
+    : `${baseLabel} ${isEn ? 'by' : 'por'} ${author} • ${cleanDesc ? `${cleanDesc.slice(0, 28)} • ` : ''}${isEn ? 'Pyxie Community' : 'Comunidade Pyxie'}`;
+
+  return rawTitle.length > 95 ? `${rawTitle.slice(0, 92).trimEnd()}...` : rawTitle;
+}
+
 /**
  * Gera Feed RSS 2.0 dedicado e otimizado para o Pinterest com as artes do Museu da Comunidade
- * Inclui namespaces de rich media (<enclosure>, <media:content>, <content:encoded>, <dc:creator>)
- * e URLs com marca d'água persistente queimada em disco (.webp).
- * Cada item recebe hashtags bilíngues (marca + temáticas detectadas + artista) na descrição,
- * em <category> individuais e em <media:keywords>.
+ * + Carta do Dia do Tarot (arte vertical 2:3 de alta busca) + pins liberados do Hyperfokus.
  */
 function generatePinterestRssXml(lang = 'pt') {
   const isEn = lang === 'en';
@@ -406,10 +420,66 @@ function generatePinterestRssXml(lang = 'pt') {
   const feedUrl = `${SITE_URL}/rss-pinterest.xml${isEn ? '?lang=en' : ''}`;
   const siteUrl = `${SITE_URL}/museu${isEn ? '?lang=en' : ''}`;
 
-  const allArts = museumManager.getAllArts(100);
+  const rawArts = museumManager.getAllArts(50) || [];
+  const seenMsgIds = new Set();
+  const allArts = [];
+  for (const art of rawArts) {
+    if (!art) continue;
+    const dedupeKey = art.messageId || art.id;
+    if (seenMsgIds.has(dedupeKey)) continue;
+    seenMsgIds.add(dedupeKey);
+    allArts.push(art);
+    if (allArts.length >= 25) break;
+  }
+
   let itemsXml = '';
 
-  if (!allArts || allArts.length === 0) {
+  // Carta do Dia do Tarot (vertical 600x1024 2:3 + alto volume de busca no Pinterest)
+  try {
+    const daily = getDailyTarotCard();
+    const tCard = localizeCard(daily.card, lang);
+    const catalogCard = getCardById(daily.card.id);
+    const isRev = daily.orientation === 'REVERSED';
+    const cardTitle = isEn
+      ? `${tCard.name} Tarot Card Meaning: Love, Career & Yes/No`
+      : `${tCard.name} no Tarot: Amor, Trabalho, Invertida e Sim/Não`;
+    const cardLink = catalogCard
+      ? `${cardUrl(catalogCard, lang)}?utm_source=pinterest_rss&utm_medium=social&utm_campaign=daily_tarot`
+      : `${SITE_URL}/tarot?utm_source=pinterest_rss&utm_medium=social&utm_campaign=daily_tarot`;
+    const cardImg = `${SITE_URL}/api/tarot/card-image?id=${tCard.id}&pos=${isRev ? 'reversed' : 'upright'}&lang=${lang}`;
+    const cardTags = isEn
+      ? ['Tarot', 'TarotCardMeaning', 'TarotReading', 'DailyTarot', 'Spirituality', 'Pyxie']
+      : ['Tarot', 'SignificadoTarot', 'CartaDoDia', 'TarotDoAmor', 'Autoconhecimento', 'Pyxie'];
+    const cardBody = isEn
+      ? `${tCard.name} (${tCard.arcana}) — Keywords: ${(tCard.keywords || []).join(', ')}. ${isRev ? tCard.reversed : tCard.upright}`
+      : `${tCard.name} (${tCard.arcana}) — Palavras-chave: ${(tCard.keywords || []).join(', ')}. ${isRev ? tCard.reversed : tCard.upright}`;
+    const cardPinDesc = withHashtags(cardBody, cardTags);
+    itemsXml += `
+    <item>
+      <title>${escapeXml(cardTitle)}</title>
+      <link>${escapeXml(cardLink)}</link>
+      <guid isPermaLink="false">pinterest-tarot-${escapeXml(daily.dateStr)}-${escapeXml(tCard.id)}</guid>
+      <pubDate>${new Date().toUTCString()}</pubDate>
+      <dc:creator>Pyxie Oracle</dc:creator>
+      <category>${escapeXml(isEn ? 'Tarot' : 'Tarot')}</category>
+      ${renderHashtagCategories(cardTags)}
+      <description><![CDATA[${cardPinDesc}]]></description>
+      <content:encoded><![CDATA[
+        <p><img src="${escapeXml(cardImg)}" alt="${escapeXml(cardTitle)}" /></p>
+        <p>${escapeXml(cardBody)}</p>
+        <p>${escapeXml(formatHashtags(cardTags))}</p>
+        <p><a href="${escapeXml(cardLink)}">${isEn ? 'Read complete Tarot guide' : 'Ler guia completo da carta'}</a></p>
+      ]]></content:encoded>
+      <enclosure url="${escapeXml(cardImg)}" type="image/png" length="180000" />
+      <media:content url="${escapeXml(cardImg)}" medium="image" type="image/png" width="600" height="1024">
+        <media:title>${escapeXml(cardTitle)}</media:title>
+        <media:description>${escapeXml(cardPinDesc)}</media:description>
+        <media:keywords>${escapeXml(cardTags.join(', '))}</media:keywords>
+      </media:content>
+    </item>`;
+  } catch (_) {}
+
+  if (allArts.length === 0) {
     const welcomeTitle = isEn
       ? '🎨 Pyxie Community Museum • Creative Showcase'
       : '🎨 Museu da Comunidade Pyxie • Galeria Criativa';
@@ -420,7 +490,7 @@ function generatePinterestRssXml(lang = 'pt') {
     const welcomeTags = buildPinterestHashtags({ description: 'discord', author: '' }, lang);
     const welcomeDesc = withHashtags(welcomeBody, welcomeTags);
 
-    itemsXml = `
+    itemsXml += `
     <item>
       <title>${escapeXml(welcomeTitle)}</title>
       <link>${escapeXml(siteUrl)}</link>
@@ -445,12 +515,11 @@ function generatePinterestRssXml(lang = 'pt') {
       </media:content>
     </item>`;
   } else {
-    itemsXml = allArts.map((art) => {
+    itemsXml += allArts.map((art) => {
       const author = art.author || (isEn ? 'Community Artist' : 'Artista da Comunidade');
       const cleanDesc = sanitizeDiscordText(art.description);
-      const artTitle = cleanDesc.length >= 3
-        ? (isEn ? `🎨 ${cleanDesc.slice(0, 65)} — by ${author} • Pyxie Gallery` : `🎨 ${cleanDesc.slice(0, 65)} — por ${author} • Museu Pyxie`)
-        : (isEn ? `🎨 Artwork by ${author} • Pyxie Community Museum` : `🎨 Obra de ${author} • Museu da Comunidade Pyxie`);
+      const hashtags = buildPinterestHashtags({ description: cleanDesc, author: art.author || '' }, lang);
+      const artTitle = buildPinterestArtTitle(cleanDesc, author, hashtags, lang);
 
       const pinBody = cleanDesc.length >= 3
         ? (isEn
@@ -460,7 +529,6 @@ function generatePinterestRssXml(lang = 'pt') {
           ? `Original artwork created by ${author} in the Pyxie community. Discover the full Community Museum gallery at https://pyxie.com.br/museu.`
           : `Ilustração original criada por ${author} na comunidade da Pyxie. Descubra o acervo completo da galeria em https://pyxie.com.br/museu.`);
 
-      const hashtags = buildPinterestHashtags({ description: cleanDesc, author: art.author || '' }, lang);
       const pinDesc = withHashtags(pinBody, hashtags);
 
       const artLink = `${SITE_URL}/museu?art=${encodeURIComponent(art.id)}&utm_source=pinterest_rss&utm_medium=social&utm_campaign=museum_art${isEn ? '&lang=en' : ''}`;

@@ -249,6 +249,7 @@ class MuseumManager {
 
       const img = message.attachments.find((att) => att.contentType?.startsWith('image/'));
       if (!img) return;
+      if (this.data.arts.some((a) => a.messageId === message.id)) return;
 
       this.data.arts.unshift({
         id: `art_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
@@ -263,7 +264,7 @@ class MuseumManager {
       });
       this.saveData();
       if (typeof global.broadcastLiveEvent === 'function') {
-        global.broadcastLiveEvent('MUSEUM_UPDATE', { count: this.data.artworks.length });
+        global.broadcastLiveEvent('MUSEUM_UPDATE', { count: this.data.arts.length });
       }
       try {
         const { submitIndexNowUrls } = require('../../services/indexNowService');
