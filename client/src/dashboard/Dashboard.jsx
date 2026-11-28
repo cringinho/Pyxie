@@ -28,6 +28,7 @@ import Founder from './Founder';
 import Welcome from './Welcome';
 import Injections from './Injections';
 import Automations from './Automations';
+import Logs from './Logs';
 import BotPermissions from './Permissions';
 import Tickets from './Tickets';
 import { MaryProfile, MaryStore, MaryTools } from './Mary';
@@ -742,6 +743,7 @@ function GuildView({ shell, guildId, section, item }) {
         {current === 'periodic' && <Periodic t={t} lang={lang} guildId={guildId} />}
         {current === 'planos' && <Plans t={t} lang={lang} guildId={guildId} />}
         {current === 'welcome' && <Welcome t={t} guildId={guildId} />}
+        {current === 'logs' && <Logs t={t} guildId={guildId} />}
           </>
         )}
         </ErrorBoundary>

@@ -149,8 +149,25 @@ async function restAttachments(files = []) {
 
 // Prévia de homologação é opt-in: por padrão NADA é enviado ao canal.
 // Ligue com `PYXIE_PREVIEWS=on` (ou passe `force: true`) só quando o dono pedir.
+// IMPORTANTE: prévias/embeds de teste devem SEMPRE usar o bot de teste (.env.testing / DISCORD_TEST_TOKEN),
+// nunca o bot principal de produção.
 const PREVIEW_ENV = 'PYXIE_PREVIEWS';
 const PREVIEW_ON = ['on', '1', 'true', 'yes'];
+
+function resolveTestBotToken() {
+  if (process.env.DISCORD_TEST_TOKEN) return String(process.env.DISCORD_TEST_TOKEN).trim();
+  try {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const envTestPath = path.join(__dirname, '..', '..', '.env.testing');
+    if (fs.existsSync(envTestPath)) {
+      const raw = fs.readFileSync(envTestPath, 'utf8');
+      const m = raw.match(/^\s*DISCORD_TOKEN\s*=\s*(.+)\s*$/m);
+      if (m) return m[1].trim().replace(/^['"]|['"]$/g, '');
+    }
+  } catch (_) {}
+  return '';
+}
 
 function previewsEnabled(options = {}) {
   if (options.force === true) return true;
@@ -218,8 +235,12 @@ async function dispatchHomologationPreview({
     };
   }
 
-  // 4. Estratégia A: Envio direto via cliente Discord ativo na memória
-  if (client && client.channels && typeof client.channels.fetch === 'function') {
+  // 4. Estratégia A: Envio direto via cliente Discord ativo (bloqueia o bot principal de produção;
+  // prévias/embeds de teste devem usar o bot de teste `.env.testing` / `DISCORD_TEST_TOKEN`).
+  const MAIN_PROD_BOT_ID = process.env.PYXIE_MAIN_BOT_ID || '1543650200718155897';
+  const testToken = resolveTestBotToken();
+  const isMainProdClient = Boolean(client?.user?.id && client.user.id === MAIN_PROD_BOT_ID);
+  if (client && client.channels && typeof client.channels.fetch === 'function' && (!isMainProdClient || process.env.PYXIE_ALLOW_MAIN_BOT_PREVIEW === '1')) {
     try {
       const channel = await client.channels.fetch(channelId).catch(() => null);
       if (channel && channel.isTextBased()) {
@@ -230,10 +251,13 @@ async function dispatchHomologationPreview({
     } catch (err) {
       console.warn(`[HomologationPreview] Falha ao enviar via client: ${err.message}. Tentando REST fallback...`);
     }
+  } else if (isMainProdClient && !testToken) {
+    console.warn('[HomologationPreview] 🛡️ Envio de embed teste bloqueado no bot principal: configure .env.testing / DISCORD_TEST_TOKEN.');
+    return { success: false, blocked: true, error: 'test_bot_token_required', channelId };
   }
 
-  // 5. Estratégia B: Envio autônomo via Discord REST API (Node 18+ fetch)
-  const botToken = process.env.DISCORD_TOKEN;
+  // 5. Estratégia B: Envio autônomo via Discord REST API — usa SOMENTE o bot de teste (.env.testing / DISCORD_TEST_TOKEN)
+  const botToken = testToken || (process.env.PYXIE_ALLOW_MAIN_BOT_PREVIEW === '1' ? process.env.DISCORD_TOKEN : '');
   if (botToken && typeof globalThis.fetch === 'function') {
     try {
       const restPayload = {

@@ -455,7 +455,7 @@ export default function Automations({ t, guildId }) {
     setStatus(null);
     try {
       const res = await api.saveAutomation(guildId, open, draft);
-      setData({ ...data, configs: { ...data.configs, [open]: res.config } });
+      setData((prev) => (prev ? { ...prev, configs: { ...prev.configs, [open]: res.config } } : prev));
       setDraft({ ...res.config });
       setStatus('ok');
     } catch (e) {
@@ -464,6 +464,28 @@ export default function Automations({ t, guildId }) {
       setSaving(false);
     }
   };
+
+  // Salvamento automático com debounce (850ms) ao alterar opções no card aberto,
+  // evitando que mudanças voltem ao estado anterior ao trocar de tela.
+  useEffect(() => {
+    if (!open || !draft || !data?.configs?.[open]) return;
+    const baseline = JSON.stringify(data.configs[open]);
+    const current = JSON.stringify(draft);
+    if (baseline === current) return;
+    const timer = setTimeout(async () => {
+      setSaving(true);
+      try {
+        const res = await api.saveAutomation(guildId, open, draft);
+        setData((prev) => (prev ? { ...prev, configs: { ...prev.configs, [open]: res.config } } : prev));
+        setStatus('ok');
+      } catch (e) {
+        setStatus(e.code || 'generic');
+      } finally {
+        setSaving(false);
+      }
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [guildId, open, draft]);
 
   const def = open && data.schema[open];
   const preview = open && PREVIEWS[open]?.(t, draft, sample);

@@ -1,0 +1,112 @@
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Isola dados em diretório temporário para não tocar em data/ real
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-fixes-test-'));
+process.env.PYXIE_DATA_DIR = tmpDir;
+
+const dashboardAuditLog = require('../src/services/dashboardAuditLog');
+const groqClient = require('../src/services/groqClient');
+const robloxSanctumSync = require('../src/services/robloxSanctumSync');
+const homologation = require('../src/utils/homologationPreviewDispatcher');
+
+async function run() {
+  console.log('Testando auditoria do dashboard, logs Groq, Sanctum 1 msg/dia e trava de preview...');
+
+  // 1. Dashboard Audit Log: grava por servidor, respeita limite e omite segredos no resumo
+  const g1 = '1564375898851909653';
+  const g2 = '1453890868980482090';
+  dashboardAuditLog.recordChange({
+    guildId: g1,
+    userId: '214153735281180673',
+    username: 'leand',
+    method: 'PUT',
+    path: '/welcome',
+    summary: dashboardAuditLog.summarizeBody({ enabled: true, token: 'SECRET_SHOULD_HIDE', channelId: '123' }),
+  });
+  dashboardAuditLog.recordChange({
+    guildId: g2,
+    userId: '214153735281180673',
+    username: 'leand',
+    method: 'POST',
+    path: '/automations/bumpReminder',
+    summary: 'enabled=true',
+  });
+  const logsG1 = dashboardAuditLog.getGuildLogs(g1, { limit: 10 });
+  assert.strictEqual(logsG1.length, 1);
+  assert.strictEqual(logsG1[0].section, 'welcome');
+  assert.ok(!logsG1[0].summary.includes('SECRET_SHOULD_HIDE'), 'segredo não deve aparecer no resumo');
+  assert.strictEqual(dashboardAuditLog.getGuildLogs(g2, { limit: 10 }).length, 1);
+
+  // 2. Groq Message Logs: ring buffer de no máximo 50
+  for (let i = 0; i < 60; i++) {
+    groqClient.recordGroqLog({ label: `test-${i}`, model: 'llama-test', ok: true, status: 200, preview: `Msg #${i}` });
+  }
+  const groqLogs = groqClient.getGroqMessageLogs({ limit: 50 });
+  assert.strictEqual(groqLogs.length, 50, 'Groq logs devem manter no máximo 50 itens');
+  assert.strictEqual(groqLogs[0].label, 'test-59', 'Item mais recente deve ficar primeiro');
+
+  // 3. Sanctum Roblox Sync: trava rígida de 1 mensagem por dia
+  const sentPayloads = [];
+  const fakeClient = {
+    channels: {
+      fetch: async () => ({
+        send: async (p) => {
+          sentPayloads.push(p);
+          return { id: `msg-${sentPayloads.length}` };
+        },
+      }),
+    },
+  };
+  const day1 = new Date('2026-12-01T15:00:00Z');
+  const first = await robloxSanctumSync.publishSanctumUpdate(
+    { title: 'Sanctum v1.2', version: '1.2.0', summary: 'New dungeon floor!' },
+    { client: fakeClient, now: day1, source: 'webhook' }
+  );
+  assert.strictEqual(first.ok, true);
+  assert.strictEqual(sentPayloads.length, 1);
+
+  // Segunda tentativa no MESMO dia deve ser bloqueada pela regra 1 msg/dia
+  const secondSameDay = await robloxSanctumSync.publishSanctumUpdate(
+    { title: 'Sanctum v1.2.1', version: '1.2.1', summary: 'Hotfix' },
+    { client: fakeClient, now: new Date('2026-12-01T18:30:00Z'), source: 'webhook' }
+  );
+  assert.strictEqual(secondSameDay.ok, false);
+  assert.strictEqual(secondSameDay.reason, 'daily_cap_reached');
+  assert.strictEqual(sentPayloads.length, 1);
+
+  // No dia seguinte, mesma versão ainda é barrada por deduplicação; versão nova passa!
+  const day2 = new Date('2026-12-02T15:00:00Z');
+  const dupNextDay = await robloxSanctumSync.publishSanctumUpdate(
+    { title: 'Sanctum v1.2', version: '1.2.0', summary: 'Duplicate' },
+    { client: fakeClient, now: day2, source: 'webhook' }
+  );
+  assert.strictEqual(dupNextDay.ok, false);
+  assert.strictEqual(dupNextDay.reason, 'duplicate_version');
+
+  const okNextDay = await robloxSanctumSync.publishSanctumUpdate(
+    { title: 'Sanctum v1.3', version: '1.3.0', summary: 'Boss update!' },
+    { client: fakeClient, now: day2, source: 'webhook' }
+  );
+  assert.strictEqual(okNextDay.ok, true);
+  assert.strictEqual(sentPayloads.length, 2);
+
+  // 4. Homologation preview dispatcher não envia nada por padrão
+  const skipped = await homologation.dispatchHomologationPreview({
+    commandName: '/test',
+    context: 'unit-test',
+    content: 'hello',
+  });
+  assert.strictEqual(skipped.skipped, true);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');
+}
+
+run().catch((err) => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+  console.error(err);
+  process.exit(1);
+});

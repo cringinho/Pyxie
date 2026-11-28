@@ -466,6 +466,12 @@ client.once(Events.ClientReady, async () => {
   await sendStartupAnnouncement();
   await syncApplicationEmojis(client).catch(() => null);
   startTarotScheduler();
+  try {
+    const sanctumSync = require('./src/services/robloxSanctumSync');
+    sanctumSync.startSanctumPoller(client);
+  } catch (err) {
+    console.warn('[SanctumSync] Não foi possível iniciar poller:', err.message);
+  }
   setInterval(() => {
     checkAndDispatchBatch(client).catch((err) => console.error('[welcomeCheckin] Erro no agendador:', err.message));
   }, 15 * 60 * 1000);

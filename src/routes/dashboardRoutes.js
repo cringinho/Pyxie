@@ -45,7 +45,7 @@ registerDashboardSection({ id: 'hyperfokus', zones: ['cringelandia'], roles: ['o
 ['agenda', 'periodic', 'welcome'].forEach((id) => registerDashboardSection({ id }));
 
 function getSections(guildAccess, guildId = '') {
-  const base = ['overview', 'commands', 'studio', 'features', 'automations', 'injections', 'security', 'channels', 'roles', 'emojiUsage', 'planos'];
+  const base = ['overview', 'commands', 'studio', 'features', 'automations', 'injections', 'security', 'channels', 'roles', 'emojiUsage', 'logs', 'planos'];
   if (guildAccess.canManageAccess) base.push('access');
   if (guildAccess.zone === 'cringelandia' && guildAccess.role === 'owner') base.push('embeds', 'moderation', 'community', 'seasonal', 'partnerships');
   // Uma seção entra por zona, ou pelo extra contratado — mas só quando o extra está
@@ -172,6 +172,27 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
           currentPlan: plan,
         });
       }
+    }
+
+    // Auditoria automática de alterações feitas no dashboard do servidor acessado.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      const auditLog = require('../services/dashboardAuditLog');
+      res.on('finish', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            auditLog.recordChange({
+              guildId,
+              userId: req.panelSession?.userId,
+              username: req.panelSession?.username || req.panelSession?.globalName || req.panelSession?.userId,
+              method: req.method,
+              path: afterGuild,
+              section: auditLog.extractSection(afterGuild),
+              summary: auditLog.summarizeBody(req.body),
+              statusCode: res.statusCode,
+            });
+          } catch (_) {}
+        }
+      });
     }
 
     return next();
@@ -2221,6 +2242,63 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     const { getGuildGiveaways } = require('../modules/giveaways/giveawayManager');
     const items = typeof getGuildGiveaways === 'function' ? getGuildGiveaways(req.params.guildId) : [];
     return res.json({ success: true, giveaways: items });
+  });
+
+  // Logs recentes de alterações feitas diretamente no dashboard deste servidor
+  router.get('/api/dashboard/guilds/:guildId/audit-logs', requireSession, requireGuild, (req, res) => {
+    const auditLog = require('../services/dashboardAuditLog');
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    return res.json({ success: true, logs: auditLog.getGuildLogs(req.params.guildId, { limit }) });
+  });
+
+  // Últimas 30-50 mensagens/chamadas geradas pelo Groq
+  router.get('/api/dashboard/guilds/:guildId/groq-logs', requireSession, requireGuild, (req, res) => {
+    const groqClient = require('../services/groqClient');
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 50));
+    return res.json({
+      success: true,
+      logs: groqClient.getGroqMessageLogs({ limit }),
+      queue: groqClient.getQueueStatus(),
+    });
+  });
+
+  // Integração Sanctum (Roblox) -> Pyxie Devs (#game-updates) com trava rígida de 1 msg/dia
+  router.get('/api/dashboard/guilds/:guildId/sanctum-sync', requireSession, requireGuild, (req, res) => {
+    const sanctum = require('../services/robloxSanctumSync');
+    const state = sanctum.loadState();
+    return res.json({
+      success: true,
+      state,
+      canPostToday: sanctum.canPostToday(state),
+      today: sanctum.getTodayKey(),
+    });
+  });
+
+  router.put('/api/dashboard/guilds/:guildId/sanctum-sync', requireSession, requireGuild, (req, res) => {
+    const sanctum = require('../services/robloxSanctumSync');
+    const state = sanctum.updateConfig(req.body || {});
+    return res.json({
+      success: true,
+      state,
+      canPostToday: sanctum.canPostToday(state),
+      today: sanctum.getTodayKey(),
+    });
+  });
+
+  // Webhook externo (Roblox/CI/Script) para publicar update do Sanctum com trava 1 msg/dia
+  router.post('/api/integrations/sanctum/update', async (req, res) => {
+    const expected = String(process.env.SANCTUM_WEBHOOK_SECRET || '').trim();
+    const provided = String(req.get('X-Sanctum-Secret') || '').trim();
+    if (!expected || !provided || provided.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected))) {
+      return res.status(401).json({ success: false, error: 'invalid_sanctum_secret' });
+    }
+    try {
+      const result = await bridge.request('SANCTUM_PUBLISH_UPDATE', { payload: req.body || {} }, { timeoutMs: 15000 });
+      const status = result?.ok ? 200 : result?.reason === 'daily_cap_reached' ? 429 : 400;
+      return res.status(status).json({ success: Boolean(result?.ok), ...result });
+    } catch (err) {
+      return res.status(503).json({ success: false, error: err.code || err.message || 'bot_offline' });
+    }
   });
 
   return router;

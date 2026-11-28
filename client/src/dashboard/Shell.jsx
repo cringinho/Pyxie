@@ -97,6 +97,7 @@ export const SECTION_META = {
   planos: { icon: CreditCard, group: 'config' },
   periodic: { icon: Repeat, group: 'messages' },
   welcome: { icon: DoorOpen, group: 'messages' },
+  logs: { icon: Activity, group: 'safety' },
 };
 
 const GROUP_ORDER = ['core', 'mary', 'messages', 'config', 'safety', 'system', 'content', 'more'];

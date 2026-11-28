@@ -196,6 +196,10 @@ const handlers = {
     const sent = await channel.send(payload);
     return { messageId: sent.id, channelId: channel.id };
   },
+  async SANCTUM_PUBLISH_UPDATE(client, { payload = {} } = {}) {
+    const sanctum = require('./robloxSanctumSync');
+    return sanctum.publishSanctumUpdate(payload, { client, source: 'webhook' });
+  },
 };
 
 function registerBridgeHandler(type, fn) {

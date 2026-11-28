@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DoorOpen, Flower2, HeartHandshake } from 'lucide-react';
 import { api } from './api';
 import { Button, Card, Notice, Spinner, Toggle } from './ui';
@@ -38,27 +38,64 @@ export default function Welcome({ t, guildId }) {
   const [channels, setChannels] = useState([]);
   const [roles, setRoles] = useState([]);
   const [status, setStatus] = useState(null);
+  const lastSavedRef = useRef({ cfg: '', wb: '' });
   useEffect(() => {
-    api.welcome(guildId).then((d) => setCfg(d.welcome)).catch((e) => setStatus(e.code || 'generic'));
-    api.wellbeing(guildId).then((d) => setWb(d.wellbeing)).catch(() => {});
+    api.welcome(guildId).then((d) => {
+      lastSavedRef.current.cfg = JSON.stringify(d.welcome);
+      setCfg(d.welcome);
+    }).catch((e) => setStatus(e.code || 'generic'));
+    api.wellbeing(guildId).then((d) => {
+      lastSavedRef.current.wb = JSON.stringify(d.wellbeing);
+      setWb(d.wellbeing);
+    }).catch(() => {});
     api.channels(guildId).then((d) => setChannels(d.channels.filter((c) => [0, 5].includes(c.type)))).catch(() => {});
     api.roles(guildId).then((d) => setRoles(d.roles.filter((r) => !r.managed))).catch(() => {});
   }, [guildId]);
+
+  const bdayHourOk = !wb || wb.birthdayHour === '' || wb.birthdayHour === undefined || (Number.isInteger(Number(wb.birthdayHour)) && Number(wb.birthdayHour) >= 0 && Number(wb.birthdayHour) <= 23);
+
+  // Salvamento automático com debounce (850ms) para opções de boas-vindas e bem-estar.
+  useEffect(() => {
+    if (!cfg || !bdayHourOk) return;
+    const cfgJson = JSON.stringify(cfg);
+    const wbJson = wb ? JSON.stringify(wb) : '';
+    const cfgChanged = cfgJson !== lastSavedRef.current.cfg;
+    const wbChanged = Boolean(wb) && wbJson !== lastSavedRef.current.wb;
+    if (!cfgChanged && !wbChanged) return;
+    const timer = setTimeout(async () => {
+      try {
+        if (cfgChanged) {
+          const res = await api.saveWelcome(guildId, cfg);
+          lastSavedRef.current.cfg = JSON.stringify(res.welcome);
+        }
+        if (wbChanged) {
+          const wRes = await api.saveWellbeing(guildId, wb);
+          lastSavedRef.current.wb = JSON.stringify(wRes.wellbeing);
+        }
+        setStatus('ok');
+      } catch (e) {
+        setStatus(e.code || 'generic');
+      }
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [guildId, cfg, wb, bdayHourOk]);
+
   if (!cfg) return status ? <Notice tone="error">{errorText(t, status)}</Notice> : <Spinner label={t('app.loading')} />;
 
   const set = (patch) => setCfg({ ...cfg, ...patch });
   const setCheckin = (patch) => setCfg({ ...cfg, checkin: { ...cfg.checkin, ...patch } });
   const none = t('welcome.none');
   const channelPicker = (key) => <Picker value={cfg[key]} onChange={(v) => set({ [key]: v })} items={channels} prefix="#" empty={none} />;
-  const bdayHourOk = !wb || wb.birthdayHour === '' || wb.birthdayHour === undefined || (Number.isInteger(Number(wb.birthdayHour)) && Number(wb.birthdayHour) >= 0 && Number(wb.birthdayHour) <= 23);
   const save = async () => {
     setStatus(null);
     if (!bdayHourOk) return;
     try {
       const res = await api.saveWelcome(guildId, cfg);
+      lastSavedRef.current.cfg = JSON.stringify(res.welcome);
       setCfg(res.welcome);
       if (wb) {
         const wRes = await api.saveWellbeing(guildId, wb);
+        lastSavedRef.current.wb = JSON.stringify(wRes.wellbeing);
         setWb(wRes.wellbeing);
       }
       setStatus('ok');

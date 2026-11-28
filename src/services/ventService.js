@@ -124,6 +124,12 @@ async function onMessageCreate(message) {
   const ventChannelId = getVentChannelId(message.guild.id);
   if (!ventChannelId || message.channel.id !== ventChannelId) return;
 
+  // Resposta a um desabafo (reply) não é um novo desabafo: não perguntar se quer que respondam.
+  if (message.reference?.messageId || message.type === 19) {
+    scheduleStickyReposition(message.guild, message.channel);
+    return;
+  }
+
   // Se o usuário digitou no canal, envia a pergunta de preferência vinculada
   const lang = message.guild.id;
   try {

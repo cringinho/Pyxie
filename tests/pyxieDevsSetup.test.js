@@ -7,20 +7,21 @@ console.log('Verificando a planta do servidor Pyxie Devs...');
 // Idioma padrão: inglês, com ES e PT-BR cobertos por cargos e canais.
 assert.strictEqual(bp.GUILD_SETTINGS.preferredLocale, 'en-US');
 const names = bp.allChannelNames();
-for (const required of ['welcome', 'rules', 'announcements', 'anuncios-es', 'anuncios-pt-br', 'game-updates', 'general', 'comunidad-es', 'comunidade-pt-br']) {
+for (const required of ['🎀┃welcome', '📜┃rules', '📢┃announcements', '🇪🇸┃anuncios-es', '🇧🇷┃anuncios-pt-br', '🛠️┃game-updates', '💬┃general', '🇪🇸┃comunidad-es', '🇧🇷┃comunidade-pt-br']) {
   assert.ok(names.includes(required), `canal ausente: ${required}`);
 }
 assert.strictEqual(new Set(names).size, names.length, 'nomes de canal duplicados');
 for (const cat of bp.CATEGORIES) {
   for (const ch of cat.channels) {
     const voice = ch.type === 'voice' || ch.type === 'stage';
-    if (!voice) assert.match(ch.name, /^[a-z0-9-]{1,100}$/, `nome inválido para canal de texto: ${ch.name}`);
+    if (!voice) assert.ok(ch.name.includes('┃') && !/\s/.test(ch.name), `nome estilizado inválido para canal de texto: ${ch.name}`);
     if (voice) assert.ok(!ch.topic, `canal de voz não leva tópico: ${ch.name}`);
     assert.ok(ch.name.length <= 100);
   }
 }
-for (const v of ['Lounge EN', 'Lounge ES', 'Lounge PT-BR', 'Game Party', 'Dev Talks']) assert.ok(names.includes(v), `canal de voz ausente: ${v}`);
-for (const k of ['report-an-issue', 'safety', 'rules', 'bug-reports']) assert.ok(names.includes(k), `canal de segurança ausente: ${k}`);
+for (const v of ['➕┃Create Voice', '🎧┃Game Party']) assert.ok(names.includes(v), `canal de voz ausente: ${v}`);
+assert.ok(!names.some((n) => /dev talks/i.test(n)), 'Dev Talks não deve existir na planta enxuta');
+for (const k of ['🚨┃report-an-issue', '🛡️┃safety', '📜┃rules', '🐞┃bug-reports']) assert.ok(names.includes(k), `canal de segurança ausente: ${k}`);
 assert.ok(bp.RULES_TEXT.includes('13+'), 'regras devem citar a idade mínima do Discord');
 for (const key of ['en', 'es', 'pt']) assert.ok(bp.ROLES.some((r) => r.key === key), `cargo de idioma ausente: ${key}`);
 

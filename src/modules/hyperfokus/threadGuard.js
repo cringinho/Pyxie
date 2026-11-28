@@ -101,10 +101,18 @@ function scheduleStickyDebounce(thread, client) {
   if (stickyTimers.has(thread.id)) {
     clearTimeout(stickyTimers.get(thread.id));
   }
+  // Tira o sticky antigo da frente imediatamente enquanto o autor continua postando blocos de 2000 chars
+  const draft = draftStore.getDraft(thread.id);
+  if (draft?.stickyMessageId && thread.messages?.fetch) {
+    const oldId = draft.stickyMessageId;
+    draftStore.setStickyMessageId(thread.id, null);
+    thread.messages.fetch(oldId).then((m) => m?.delete?.().catch(() => {})).catch(() => {});
+  }
   const timer = setTimeout(() => {
     stickyTimers.delete(thread.id);
     sendOrRefreshSticky(thread, client).catch(() => {});
-  }, 3000); // 3 segundos de debounce
+  }, 5000); // 5 segundos de debounce após o último bloco
+  if (typeof timer.unref === 'function') timer.unref();
   stickyTimers.set(thread.id, timer);
 }
 
@@ -133,16 +141,19 @@ async function onMessageCreate(message, client) {
   // Se a própria Pyxie ou qualquer outro bot postar, não trata como intrusão
   if (message.author.bot) return false;
 
-  // Isenção da staff (quem tem ManageThreads ou ManageMessages pode moderar/ajudar)
+  // Checa primeiro se quem digitou é autor ou coautor (mesmo que seja staff!):
+  // garante que o sticky pule para o final ao escrever blocos seguidos de 2000 chars.
+  const isAuthorized = draftStore.isAuthorOrCollaborator(thread.id, message.author.id);
+  if (isAuthorized) {
+    scheduleStickyDebounce(thread, client);
+    return false;
+  }
+
+  // Isenção da staff (quem tem ManageThreads ou ManageMessages pode moderar/ajudar sem apagar)
   const member = message.member || (await message.guild?.members?.fetch(message.author.id).catch(() => null));
   const isStaff = member?.permissions?.has(PermissionsBitField.Flags.ManageThreads) ||
                   member?.permissions?.has(PermissionsBitField.Flags.ManageMessages);
-  if (isStaff) return false;
-
-  // Checa se quem digitou é autor ou coautor
-  const isAuthorized = draftStore.isAuthorOrCollaborator(thread.id, message.author.id);
-  if (isAuthorized) {
-    // Autor/coautor postou conteúdo do artigo -> reagenda o sticky no final
+  if (isStaff) {
     scheduleStickyDebounce(thread, client);
     return false;
   }

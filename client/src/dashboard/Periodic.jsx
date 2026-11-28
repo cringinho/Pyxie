@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, Moon, Rocket } from 'lucide-react';
 import { api } from './api';
 import { Button, Card, Notice, Spinner, Toggle } from './ui';
@@ -30,8 +30,12 @@ export default function Periodic({ t, guildId, lang }) {
   const [roles, setRoles] = useState([]);
   const [rolesState, setRolesState] = useState('loading');
   const [status, setStatus] = useState(null);
+  const lastSavedRef = useRef('');
   useEffect(() => {
-    api.periodic(guildId).then((d) => setCfg(d.periodic)).catch((e) => setStatus(e.code || 'generic'));
+    api.periodic(guildId).then((d) => {
+      lastSavedRef.current = JSON.stringify({ bumpGuide: d.periodic.bumpGuide, tarot: d.periodic.tarot, tarotChannelId: d.periodic.tarotChannelId });
+      setCfg(d.periodic);
+    }).catch((e) => setStatus(e.code || 'generic'));
     api.channels(guildId).then((d) => setChannels(d.channels.filter((c) => [0, 5].includes(c.type)))).catch(() => {});
     api
       .roles(guildId)
@@ -41,18 +45,39 @@ export default function Periodic({ t, guildId, lang }) {
       })
       .catch(() => setRolesState('error'));
   }, [guildId]);
+
+  const intervalOk = !cfg || cfg.bumpGuide.intervalHours === '' || (Number.isInteger(Number(cfg.bumpGuide.intervalHours)) && Number(cfg.bumpGuide.intervalHours) >= 2 && Number(cfg.bumpGuide.intervalHours) <= 72);
+  const hourOk = !cfg || cfg.tarot.hour === '' || (Number.isInteger(Number(cfg.tarot.hour)) && Number(cfg.tarot.hour) >= 0 && Number(cfg.tarot.hour) <= 23);
+
+  // Salvamento automático com debounce (850ms) ao alterar mensagens periódicas.
+  useEffect(() => {
+    if (!cfg || !intervalOk || !hourOk) return;
+    const payload = { bumpGuide: cfg.bumpGuide, tarot: cfg.tarot, tarotChannelId: cfg.tarotChannelId };
+    const snap = JSON.stringify(payload);
+    if (snap === lastSavedRef.current) return;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.savePeriodic(guildId, payload);
+        lastSavedRef.current = JSON.stringify({ bumpGuide: res.periodic.bumpGuide, tarot: res.periodic.tarot, tarotChannelId: res.periodic.tarotChannelId });
+        setStatus('ok');
+      } catch (e) {
+        setStatus(e.code || 'generic');
+      }
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [guildId, cfg, intervalOk, hourOk]);
+
   if (!cfg) return status ? <Notice tone="error">{errorText(t, status)}</Notice> : <Spinner label={t('app.loading')} />;
 
   const bump = (patch) => setCfg({ ...cfg, bumpGuide: { ...cfg.bumpGuide, ...patch } });
   const tarot = (patch) => setCfg({ ...cfg, tarot: { ...cfg.tarot, ...patch } });
   const toggleSite = (s) => bump({ sites: cfg.bumpGuide.sites.includes(s) ? cfg.bumpGuide.sites.filter((x) => x !== s) : [...cfg.bumpGuide.sites, s] });
-  const intervalOk = cfg.bumpGuide.intervalHours === '' || (Number.isInteger(Number(cfg.bumpGuide.intervalHours)) && Number(cfg.bumpGuide.intervalHours) >= 2 && Number(cfg.bumpGuide.intervalHours) <= 72);
-  const hourOk = cfg.tarot.hour === '' || (Number.isInteger(Number(cfg.tarot.hour)) && Number(cfg.tarot.hour) >= 0 && Number(cfg.tarot.hour) <= 23);
   const save = async () => {
     setStatus(null);
     if (!intervalOk || !hourOk) return;
     try {
       const res = await api.savePeriodic(guildId, { bumpGuide: cfg.bumpGuide, tarot: cfg.tarot, tarotChannelId: cfg.tarotChannelId });
+      lastSavedRef.current = JSON.stringify({ bumpGuide: res.periodic.bumpGuide, tarot: res.periodic.tarot, tarotChannelId: res.periodic.tarotChannelId });
       setCfg(res.periodic);
       setStatus('ok');
     } catch (e) {

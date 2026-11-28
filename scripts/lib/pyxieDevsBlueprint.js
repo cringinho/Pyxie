@@ -97,73 +97,61 @@ const FAQ_TEXT = [
 ].join('\n');
 
 // Categorias e canais, na ordem em que aparecem. `post` marca o texto fixado ao criar.
-// Canais de voz/palco ficam sem `topic`. Todos os nomes de texto: minúsculas e hífen.
+// Estilização com fontes Unicode (estilo discord-fonts.com) nas categorias e prefixo `emoji┃nome` nos canais.
 const CATEGORIES = [
   {
-    name: 'START HERE',
+    name: '✦ 𝐒𝐓𝐀𝐑𝐓 𝐇𝐄𝐑𝐄 ✦',
     channels: [
-      { name: 'welcome', access: ACCESS.readonly, topic: 'Welcome · Bienvenido · Bem-vindo', post: WELCOME_TEXT },
-      { name: 'rules', access: ACCESS.readonly, topic: 'Server rules · Reglas · Regras', post: RULES_TEXT },
-      { name: 'safety', access: ACCESS.readonly, topic: 'Stay safe · Seguridad · Segurança', post: SAFETY_TEXT },
-      { name: 'faq', access: ACCESS.readonly, topic: 'Quick answers · Respuestas rápidas · Respostas rápidas', post: FAQ_TEXT },
+      { name: '🎀┃welcome', access: ACCESS.readonly, topic: '✦ Welcome · Bienvenido · Bem-vindo ✦', post: WELCOME_TEXT },
+      { name: '📜┃rules', access: ACCESS.readonly, topic: '✦ Server rules · Reglas · Regras ✦', post: RULES_TEXT },
+      { name: '🛡️┃safety', access: ACCESS.readonly, topic: '✦ Stay safe · Seguridad · Segurança ✦', post: SAFETY_TEXT },
+      { name: '❓┃faq', access: ACCESS.readonly, topic: '✦ Quick answers · Respuestas rápidas · Respostas rápidas ✦', post: FAQ_TEXT },
     ],
   },
   {
-    name: 'ANNOUNCEMENTS',
+    name: '✦ 𝐀𝐍𝐍𝐎𝐔𝐍𝐂𝐄𝐌𝐄𝐍𝐓𝐒 ✦',
     channels: [
-      { name: 'announcements', type: 'announcement', access: ACCESS.readonly, topic: 'Official news (English)' },
-      { name: 'anuncios-es', type: 'announcement', access: ACCESS.readonly, topic: 'Noticias oficiales (Español)' },
-      { name: 'anuncios-pt-br', type: 'announcement', access: ACCESS.readonly, topic: 'Novidades oficiais (Português BR)' },
-      { name: 'game-updates', type: 'announcement', access: ACCESS.readonly, topic: 'Patch notes and releases · Notas de versión · Notas de atualização' },
-      { name: 'devlog', access: ACCESS.readonly, topic: 'Behind the scenes of our games · Detrás de cámaras · Bastidores' },
-      { name: 'events', access: ACCESS.readonly, topic: 'Events and codes · Eventos y códigos · Eventos e códigos' },
-      { name: 'giveaways', access: ACCESS.readonly, topic: 'In-game giveaways and drops · Sorteos in-game · Sorteios in-game' },
+      { name: '📢┃announcements', type: 'announcement', access: ACCESS.readonly, topic: 'Official news & studio drops (English)' },
+      { name: '🇪🇸┃anuncios-es', type: 'announcement', access: ACCESS.readonly, topic: 'Noticias oficiales (Español)' },
+      { name: '🇧🇷┃anuncios-pt-br', type: 'announcement', access: ACCESS.readonly, topic: 'Novidades oficiais (Português BR)' },
+      { name: '🛠️┃game-updates', type: 'announcement', access: ACCESS.readonly, topic: 'Sanctum & Roblox patch notes · Notas de atualização' },
+      { name: '🧪┃devlog', access: ACCESS.readonly, topic: 'Behind the scenes & WIP screenshots · Bastidores' },
+      { name: '🎁┃giveaways', access: ACCESS.readonly, topic: 'In-game giveaways & drops · Sorteios in-game' },
     ],
   },
   {
-    name: 'COMMUNITY',
+    name: '✦ 𝐂𝐎𝐌𝐌𝐔𝐍𝐈𝐓𝐘 ✦',
     channels: [
-      { name: 'general', access: ACCESS.open, topic: 'Chat in English' },
-      { name: 'comunidad-es', access: ACCESS.open, topic: 'Charla en Español' },
-      { name: 'comunidade-pt-br', access: ACCESS.open, topic: 'Bate-papo em Português (BR)' },
-      { name: 'showcase', access: ACCESS.open, topic: 'Share screenshots, builds and fan art · Comparte capturas y arte · Compartilhe prints e artes' },
-      { name: 'looking-for-group', access: ACCESS.open, topic: 'Find people to play with · Busca equipo · Procure galera para jogar' },
-      { name: 'off-topic', access: ACCESS.open, topic: 'Everything else, kept friendly · Todo lo demás · Todo o resto' },
-      { name: 'bump', access: ACCESS.open, topic: 'Support the server with /bump · Apoya el servidor · Apoie o servidor' },
+      { name: '💬┃general', access: ACCESS.open, topic: 'Chat in English · Say hi & hang out' },
+      { name: '🇪🇸┃comunidad-es', access: ACCESS.open, topic: 'Charla en Español' },
+      { name: '🇧🇷┃comunidade-pt-br', access: ACCESS.open, topic: 'Bate-papo em Português (BR)' },
+      { name: '🖼️┃showcase', access: ACCESS.open, topic: 'Share screenshots, builds & fan art · Compartilhe prints e artes' },
+      { name: '🎮┃looking-for-group', access: ACCESS.open, topic: 'Find people to play with · Procure galera para jogar' },
+      { name: '📣┃bump', access: ACCESS.open, topic: 'Support the server with /bump · Apoie o servidor' },
     ],
   },
   {
-    name: 'CREATORS',
+    name: '✦ 𝐇𝐄𝐋𝐏 & 𝐅𝐄𝐄𝐃𝐁𝐀𝐂𝐊 ✦',
     channels: [
-      { name: 'creators-corner', access: ACCESS.open, topic: 'Scripting, building and Roblox Studio help · Ayuda de Studio · Ajuda com Studio' },
+      { name: '💡┃support', access: ACCESS.open, topic: 'Questions about our games · Dúvidas sobre os jogos' },
+      { name: '🐞┃bug-reports', access: ACCESS.open, topic: 'Found a bug? Tell us what happened · Reporte bugs' },
+      { name: '✨┃suggestions', access: ACCESS.open, topic: 'Ideas for our games · Ideias' },
+      { name: '🚨┃report-an-issue', access: ACCESS.open, topic: 'Report a user or safety concern · Denúncias' },
     ],
   },
   {
-    name: 'HELP & FEEDBACK',
+    name: '✦ 𝐕𝐎𝐈𝐂𝐄 ✦',
     channels: [
-      { name: 'support', access: ACCESS.open, topic: 'Questions about our games · Preguntas · Dúvidas sobre os jogos' },
-      { name: 'bug-reports', access: ACCESS.open, topic: 'Found a bug? Tell us what happened and where · Reporta errores · Reporte bugs' },
-      { name: 'suggestions', access: ACCESS.open, topic: 'Ideas for our games · Ideas · Ideias' },
-      { name: 'report-an-issue', access: ACCESS.open, topic: 'Report a user or a safety concern to the team · Reportes · Denúncias' },
+      { name: '➕┃Create Voice', type: 'voice', access: ACCESS.open },
+      { name: '🎧┃Game Party', type: 'voice', access: ACCESS.open },
     ],
   },
   {
-    name: 'VOICE',
+    name: '✦ 𝐒𝐓𝐀𝐅𝐅 ✦',
     channels: [
-      { name: '➕ Create Voice', type: 'voice', access: ACCESS.open },
-      { name: 'Lounge EN', type: 'voice', access: ACCESS.open },
-      { name: 'Lounge ES', type: 'voice', access: ACCESS.open },
-      { name: 'Lounge PT-BR', type: 'voice', access: ACCESS.open },
-      { name: 'Game Party', type: 'voice', access: ACCESS.open },
-      { name: 'Dev Talks', type: 'stage', access: ACCESS.readonly },
-    ],
-  },
-  {
-    name: 'STAFF',
-    channels: [
-      { name: 'staff-chat', access: ACCESS.staff, topic: 'Team only' },
-      { name: 'mod-log', access: ACCESS.staff, topic: 'Moderation log' },
-      { name: 'reports-inbox', access: ACCESS.staff, topic: 'Reports to review' },
+      { name: '🔒┃staff-chat', access: ACCESS.staff, topic: 'Team only' },
+      { name: '📋┃mod-log', access: ACCESS.staff, topic: 'Moderation log' },
+      { name: '📥┃reports-inbox', access: ACCESS.staff, topic: 'Reports to review' },
     ],
   },
 ];
@@ -175,8 +163,8 @@ const CATEGORIES = [
  */
 const ONBOARDING = {
   defaultChannels: [
-    'welcome', 'rules', 'safety', 'faq', 'announcements', 'game-updates', 'devlog', 'events',
-    'showcase', 'looking-for-group', 'off-topic', 'creators-corner', 'support', 'bug-reports', 'suggestions', 'report-an-issue',
+    '🎀┃welcome', '📜┃rules', '🛡️┃safety', '❓┃faq', '📢┃announcements', '🛠️┃game-updates', '🧪┃devlog',
+    '🖼️┃showcase', '🎮┃looking-for-group', '💡┃support', '🐞┃bug-reports', '✨┃suggestions', '🚨┃report-an-issue',
   ],
   prompts: [
     {
@@ -184,9 +172,9 @@ const ONBOARDING = {
       required: true,
       singleSelect: false,
       options: [
-        { title: 'English', description: 'Chat and news in English', emoji: '🇬🇧', roles: ['en'], channels: ['general', 'announcements', 'Lounge EN'] },
-        { title: 'Español', description: 'Charla y noticias en español', emoji: '🇪🇸', roles: ['es'], channels: ['comunidad-es', 'anuncios-es', 'Lounge ES'] },
-        { title: 'Português (BR)', description: 'Conversa e novidades em português', emoji: '🇧🇷', roles: ['pt'], channels: ['comunidade-pt-br', 'anuncios-pt-br', 'Lounge PT-BR'] },
+        { title: 'English', description: 'Chat and news in English', emoji: '🇬🇧', roles: ['en'], channels: ['💬┃general', '📢┃announcements'] },
+        { title: 'Español', description: 'Charla y noticias en español', emoji: '🇪🇸', roles: ['es'], channels: ['🇪🇸┃comunidad-es', '🇪🇸┃anuncios-es'] },
+        { title: 'Português (BR)', description: 'Conversa e novidades em português', emoji: '🇧🇷', roles: ['pt'], channels: ['🇧🇷┃comunidade-pt-br', '🇧🇷┃anuncios-pt-br'] },
       ],
     },
     {
@@ -194,10 +182,9 @@ const ONBOARDING = {
       required: false,
       singleSelect: false,
       options: [
-        { title: 'Game updates', description: 'New versions and patch notes', emoji: '🛠️', roles: ['pingUpdates'], channels: ['game-updates'] },
-        { title: 'Events & codes', description: 'Events and codes', emoji: '🎉', roles: ['pingEvents'], channels: ['events'] },
-        { title: 'In-game giveaways', description: 'In-game drops and giveaways', emoji: '🎁', roles: ['pingGiveaways'], channels: ['giveaways'] },
-        { title: 'Bump Squad', description: 'Reminders to /bump the server', emoji: '📣', roles: ['pingBump'], channels: ['bump'] },
+        { title: 'Game updates', description: 'New versions and patch notes', emoji: '🛠️', roles: ['pingUpdates'], channels: ['🛠️┃game-updates'] },
+        { title: 'In-game giveaways', description: 'In-game drops and giveaways', emoji: '🎁', roles: ['pingGiveaways'], channels: ['🎁┃giveaways'] },
+        { title: 'Bump Squad', description: 'Reminders to /bump the server', emoji: '📣', roles: ['pingBump'], channels: ['📣┃bump'] },
       ],
     },
   ],
@@ -208,7 +195,7 @@ const ONBOARDING = {
  * daquele tipo (ou cria), manda alertas para #mod-log e isenta a equipe.
  * Tipos: 1 palavras-chave, 3 spam, 4 listas prontas, 5 menção em massa.
  */
-const AUTOMOD_ALERT_CHANNEL = 'mod-log';
+const AUTOMOD_ALERT_CHANNEL = '📋┃mod-log';
 const AUTOMOD_MESSAGE = 'Pyxie Devs blocked this message to keep the server safe. Questions? Ask a Moderator.';
 const AUTOMOD = [
   { triggerType: 4, name: 'Pyxie Devs • Slurs and sexual content', triggerMetadata: { presets: [2, 3], allow_list: [] } },
@@ -225,7 +212,7 @@ const AUTOMOD = [
 ];
 
 /** Canais que o Discord Community usa (regras e avisos oficiais). */
-const COMMUNITY_CHANNELS = { rules: 'rules', publicUpdates: 'announcements', system: 'welcome' };
+const COMMUNITY_CHANNELS = { rules: '📜┃rules', publicUpdates: '📢┃announcements', system: '🎀┃welcome' };
 
 function allChannelNames() {
   return CATEGORIES.flatMap((c) => c.channels.map((ch) => ch.name));

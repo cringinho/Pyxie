@@ -22,6 +22,41 @@ const POST_429_COOLDOWN_MS = 5000;
 const MAX_INLINE_WAIT_MS = 5 * 60 * 1000;
 
 const STATE_FILE = path.join(__dirname, '../../data/groqSchedulerState.json');
+const MAX_GROQ_LOGS = 50;
+
+function getGroqLogsFile() {
+  const dir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '../../data');
+  return path.join(dir, 'groqMessageLogs.json');
+}
+
+function recordGroqLog({ label, model, ok, status, error, rateLimited, preview }) {
+  try {
+    const file = getGroqLogsFile();
+    const list = readJson(file, []);
+    const arr = Array.isArray(list) ? list : [];
+    arr.unshift({
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      at: new Date().toISOString(),
+      label: String(label || 'Groq').slice(0, 64),
+      model: String(model || '').slice(0, 80),
+      ok: Boolean(ok),
+      status: status || null,
+      rateLimited: Boolean(rateLimited),
+      error: error ? String(error).slice(0, 120) : null,
+      preview: preview ? String(preview).replace(/\s+/g, ' ').trim().slice(0, 320) : '',
+    });
+    if (arr.length > MAX_GROQ_LOGS) arr.length = MAX_GROQ_LOGS;
+    writeJsonAtomic(file, arr);
+  } catch (_) {}
+}
+
+function getGroqMessageLogs({ limit = 50 } = {}) {
+  const file = getGroqLogsFile();
+  const list = readJson(file, []);
+  const arr = Array.isArray(list) ? list : [];
+  const capped = Math.max(1, Math.min(MAX_GROQ_LOGS, Number(limit) || 50));
+  return arr.slice(0, capped);
+}
 
 let queueTail = Promise.resolve();
 let lastRequestAt = 0;
@@ -125,12 +160,17 @@ function chatCompletion(body, { label = 'Groq', maxRetries = DEFAULT_MAX_RETRIES
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         console.warn(`[Groq] ${label}: erro HTTP ${response.status}: ${errText.slice(0, 120)}`);
+        recordGroqLog({ label, model: body?.model, ok: false, status: response.status, error: `http_${response.status}` });
         return { ok: false, status: response.status, error: 'http_error' };
       }
 
       try {
-        return { ok: true, status: response.status, data: await response.json() };
+        const data = await response.json();
+        const preview = data?.choices?.[0]?.message?.content || '';
+        recordGroqLog({ label, model: body?.model || data?.model, ok: true, status: response.status, preview });
+        return { ok: true, status: response.status, data };
       } catch (err) {
+        recordGroqLog({ label, model: body?.model, ok: false, status: response.status, error: 'invalid_json' });
         return { ok: false, status: response.status, error: 'invalid_json' };
       }
     }
@@ -156,15 +196,21 @@ async function chatCompletionNow(body, { label = 'Groq' } = {}) {
       const errJson = await response.json().catch(() => ({}));
       const retryAfterMs = parseRetryDelayMs(response.headers.get('retry-after'), errJson.error?.message) ?? FALLBACK_BACKOFF_MS;
       console.log(`[Groq] ${label}: limite (429), tentar de novo em ${Math.ceil(retryAfterMs / 1000)}s.`);
+      recordGroqLog({ label, model: body?.model, ok: false, status: 429, rateLimited: true, error: 'rate_limit' });
       return { ok: false, rateLimited: true, retryAfterMs };
     }
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
       console.warn(`[Groq] ${label}: erro HTTP ${response.status}: ${errText.slice(0, 120)}`);
+      recordGroqLog({ label, model: body?.model, ok: false, status: response.status, error: `http_${response.status}` });
       return { ok: false, status: response.status, error: 'http_error' };
     }
-    return { ok: true, data: await response.json() };
+    const data = await response.json();
+    const preview = data?.choices?.[0]?.message?.content || '';
+    recordGroqLog({ label, model: body?.model || data?.model, ok: true, status: response.status, preview });
+    return { ok: true, data };
   } catch (err) {
+    recordGroqLog({ label, model: body?.model, ok: false, error: err.message });
     return { ok: false, error: err.message };
   }
 }
@@ -221,4 +267,6 @@ module.exports = {
   getLastRun,
   markRun,
   getQueueStatus,
+  getGroqMessageLogs,
+  recordGroqLog,
 };

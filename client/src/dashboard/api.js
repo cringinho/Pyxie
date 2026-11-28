@@ -209,4 +209,8 @@ export const api = {
   hyperfokusTogglePin: (guildId, id) => request(`/api/dashboard/guilds/${guildId}/hyperfokus/pins/${encodeURIComponent(id)}/toggle`, { method: 'POST' }),
   hyperfokusDeletePin: (guildId, id) => request(`/api/dashboard/guilds/${guildId}/hyperfokus/pins/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   hyperfokusAnalytics: (guildId, days = 30, articleId = '') => request(`/api/dashboard/guilds/${guildId}/hyperfokus/analytics?days=${days}${articleId ? `&articleId=${encodeURIComponent(articleId)}` : ''}`),
+  auditLogs: (guildId, limit = 50) => request(`/api/dashboard/guilds/${guildId}/audit-logs?limit=${limit}`),
+  groqLogs: (guildId, limit = 50) => request(`/api/dashboard/guilds/${guildId}/groq-logs?limit=${limit}`),
+  sanctumSync: (guildId) => request(`/api/dashboard/guilds/${guildId}/sanctum-sync`),
+  saveSanctumSync: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/sanctum-sync`, { method: 'PUT', body }),
 };
