@@ -17,16 +17,17 @@ const MAX_ADMIN_LOG = 100;
 const HOLIDAY_EMOJIS = {
   pinkTree: '<a:Pink_christmas_tree:1548443758155145256>',
   tree: '<a:86035christmastree:1552115027513704549>',
-  cat: '<a:christmascatmeow:1548443874631098439>',
+  festiveSnowman: '<a:snowman:1548444246389035098>',
   sleigh: '<a:santasleigh:1548444224524124170>',
   snowglobe: '<a:snowglobe18:1548444243888963594>',
   snowman: '<a:807237snowingsnowman:1552115241440116838>',
   gingerbread: '<a:17375gingerbreadhouse:1552114838438813737>',
-  bouncingGift: '<a:380114bouncingpresent:1551744121163481229>',
+  gifts: '<a:qbgifts48:1548444204202459136>',
   purpleGift: '<a:625725purplepresent:1552115193012817940>',
   pinkGift: '<a:864409hotpinkpresent:1552115258368327721>',
   candyCane: '<a:6495purplecandycane:1551355896460742706>',
-  kuromiSparkles: '<a:5802kuromisparkles:1551355784124825731>',
+  pinkSparkles: '<a:3679pinksparkles:1551355526271729766>',
+  purpleSparkles: '<a:purplesparkles:1548444202621214840>',
   firework: '<a:47509rainbowfirework:1551356459818684507>',
   shootingStars: '<a:8881shootingstars:1551356176346783925>',
   pinkStars: '<a:620166pinkhangingstars:1551356656057847859>',
@@ -345,12 +346,12 @@ function buildChristmasAnnouncementEmbed(cfg = defaultGuildState().christmas) {
     .setTitle(`${E.pinkTree} ${cfg.title || 'Passaporte de Natal da Cringelândia'}`)
     .setDescription(
       [
-        `${E.sleigh} Tsc... achou mesmo que eu ia deixar dezembro passar em branco? Até parece. Preparei o **Passaporte de Natal** pra quem realmente vive a Cringelândia — sem spam chato e no seu ritmo! ${E.cat}`,
+        `${E.sleigh} Tsc... achou mesmo que eu ia deixar dezembro passar em branco? Até parece. Preparei o **Passaporte de Natal** pra quem realmente vive a Cringelândia — sem spam chato e no seu ritmo! ${E.festiveSnowman}`,
         '',
-        `### ${E.bouncingGift} Como juntar Cupons (até \`${cfg.dailyCap}/dia\`)`,
+        `### ${E.gifts} Como juntar Cupons (até \`${cfg.dailyCap}/dia\`)`,
         `${E.candyCane} **Conversar no chat** — \`5\` mensagens reais no dia (\`+1\` cupom)`,
         `${E.snowglobe} **Ritual diário** — usar \`/py-daily\` ou \`/py-tarot\` (\`+1\` cupom)`,
-        `${E.kuromiSparkles} **Apoiar a Cringelândia** — usar \`/bump\` ou \`/py-votar\` (\`+1\` cupom)`,
+        `${E.pinkSparkles} **Apoiar a Cringelândia** — usar \`/bump\` ou \`/py-votar\` (\`+1\` cupom)`,
         '',
         `### ${E.purpleGift} Premiação Exclusiva`,
         `${E.pinkStars} **1º Lugar (Sorteio Principal):** ${cfg.prizeTitle || 'Prêmio Principal'} + ${roleText}`,
@@ -375,14 +376,14 @@ function buildChristmasPassportPreviewEmbed({ coupons = 15, cfg = defaultGuildSt
     .setTitle(`${E.snowglobe} Seu Passaporte de Natal`)
     .setDescription(
       [
-        `${E.purpleStars} Olha só, não é que você apareceu mesmo? Toma aí o seu progresso — e não vai se achando! ${E.kuromiSparkles}`,
+        `${E.purpleStars} Olha só, não é que você apareceu mesmo? Toma aí o seu progresso — e não vai se achando! ${E.purpleSparkles}`,
         '',
         `### ${E.pinkGift} Progresso Atual`,
         `${E.candyCane} **Cupons acumulados:** \`${coupons}\` · **Bilhetes no sorteio:** \`${tickets}/${cfg.maxTickets}\``,
         `${E.tree} **Meta da Insígnia (\`${cfg.minCoupons}\`):** \`[${bar}]\` \`${progress}/${cfg.minCoupons}\``,
         `${E.purpleRibbon} **Insígnia:** ${coupons >= cfg.minCoupons ? `Desbloqueada (**${cfg.badgeLabel || '🎄 Natal 2026'}**)` : `Faltam \`${cfg.minCoupons - coupons}\` cupons`}`,
         '',
-        `-# ${E.cat} Teto diário: \`${cfg.dailyCap}\` cupons/dia · Controle auditado pela equipe`,
+        `-# ${E.festiveSnowman} Teto diário: \`${cfg.dailyCap}\` cupons/dia · Controle auditado pela equipe`,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Passaporte Natalino • Cringelândia' });
@@ -397,10 +398,10 @@ function buildNewYearContestEmbed(cfg = defaultGuildState().newYear) {
       [
         `${E.shootingStars} Virada de ano chegando e eu quero ver a Cringelândia pelos olhos de vocês! Digital, papel/caderno, pixel art, colagem ou tirinha — **todo traço é bem-vindo**. ${E.pinkStars}`,
         '',
-        `### ${E.kuromiSparkles} Tema Oficial`,
+        `### ${E.pinkSparkles} Tema Oficial`,
         `> **"${cfg.theme || 'Como você vê a Cringelândia?'}"**`,
         '',
-        `### ${E.bouncingGift} Como funciona a premiação`,
+        `### ${E.gifts} Como funciona a premiação`,
         `${E.pinkTree} **Escolha da Comunidade** — arte mais votada na galeria`,
         `${E.purpleRibbon} **Destaque Criatividade (Staff)** — valoriza ideia, carinho e história (não só técnica!)`,
         `${E.purpleGift} **Sorteio entre Participantes** — toda arte humana válida concorre automaticamente`,
