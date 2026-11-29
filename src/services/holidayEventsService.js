@@ -643,29 +643,31 @@ function drawNewYearParticipant(guildId, actor = {}) {
 
 /**
  * Embeds decorados com os emojis animados de Natal & Ano Novo aprovados pelo dono.
+ * Emojis espaçados entre blocos (nunca empilhados linha a linha colados verticalmente).
  */
 function buildChristmasAnnouncementEmbed(cfg = defaultGuildState().christmas) {
   const E = HOLIDAY_EMOJIS;
   const roleText = cfg.uniqueRoleId ? `<@&${cfg.uniqueRoleId}>` : '**✦ Estrela de Natal 2026** *(cargo único exclusivo)*';
   return new EmbedBuilder()
     .setColor(0xe60067)
-    .setTitle(`${E.pinkTree} ${cfg.title || 'Passaporte de Natal da Cringelândia'}`)
+    .setTitle(`${E.pinkTree}  ${cfg.title || 'Passaporte de Natal da Cringelândia'}`)
     .setDescription(
       [
-        `${E.sleigh} Tsc... achou mesmo que eu ia deixar dezembro passar em branco? Até parece. Preparei o **Passaporte de Natal** pra quem realmente vive a Cringelândia — sem spam chato e no seu ritmo! ${E.festiveSnowman}`,
+        `Tsc... achou mesmo que eu ia deixar dezembro passar em branco? Até parece. ${E.sleigh}`,
+        `Preparei o **Passaporte de Natal** pra quem realmente vive a Cringelândia — sem spam chato e no seu ritmo!`,
         '',
-        `### ${E.gifts} Quests Diárias (+1 Cupom cada · teto \`${cfg.dailyCap}/dia\`)`,
-        `${E.candyCane} **Conversar no chat** — \`5\` mensagens reais no dia (\`+1\` cupom)`,
-        `${E.snowglobe} **Ritual diário** — usar \`/py-daily\` ou \`/py-tarot\` (\`+1\` cupom)`,
-        `${E.pinkSparkles} **Apoiar a Cringelândia** — usar \`/bump\` ou \`/py-votar\` (\`+1\` cupom)`,
+        `### ${E.gifts}  Quests Diárias (+1 Cupom cada · teto \`${cfg.dailyCap}/dia\`)`,
+        `- **Conversar no chat** — \`5\` mensagens reais no dia (\`+1\` cupom)`,
+        `- **Ritual diário** — usar \`/py-daily\` ou \`/py-tarot\` (\`+1\` cupom)`,
+        `- **Apoiar a Cringelândia** — usar \`/bump\` ou \`/py-votar\` (\`+1\` cupom)  ${E.candyCane}`,
         '',
-        `### ${E.purpleGift} Premiação Exclusiva`,
-        `${E.pinkStars} **1º Lugar (Sorteio Principal):** **1x Gift Card de R$ 25,00** + ${roleText}`,
-        `${E.pinkRibbon} **Meta de \`${cfg.minCoupons}\` cupons:** Insígnia comemorativa **${cfg.badgeLabel || '🎄 Natal 2026'}** garantida para todos que completarem`,
+        `### ${E.purpleGift}  Premiação Exclusiva`,
+        `- **1º Lugar (Sorteio Principal):** **1x Gift Card de R$ 25,00** + ${roleText}`,
+        `- **Meta de \`${cfg.minCoupons}\` cupons:** Insígnia **${cfg.badgeLabel || '🎄 Natal 2026'}** garantida para todos que completarem  ${E.pinkRibbon}`,
         '',
-        `> ${E.snowman} Completou \`${cfg.minCoupons}\` cupons? Já está dentro! A cada \`${cfg.extraTicketEvery}\` cupons extras você ganha \`+1\` bilhete (máx. \`${cfg.maxTickets}\` bilhetes).`,
+        `> Completou \`${cfg.minCoupons}\` cupons? Já está dentro! A cada \`${cfg.extraTicketEvery}\` cupons extras você ganha \`+1\` bilhete (máx. \`${cfg.maxTickets}\`).  ${E.snowman}`,
         '',
-        `-# ${E.gingerbread} Período: \`${cfg.startDate}\` até \`${cfg.endDate}\` · Consulte seu saldo com \`/py-natal\``,
+        `-# ${E.gingerbread}  Período: \`${cfg.startDate}\` até \`${cfg.endDate}\` · Consulte seu saldo com \`/py-natal\``,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Especial de Natal da Cringelândia 2026' });
@@ -675,18 +677,18 @@ function buildDailyQuestsNoticeEmbed(cfg = defaultGuildState().christmas) {
   const E = HOLIDAY_EMOJIS;
   return new EmbedBuilder()
     .setColor(0xe60067)
-    .setTitle(`${E.pinkTree} Quests Diárias de Natal (+1 Cupom!)`)
+    .setTitle(`${E.pinkTree}  Quests Diárias de Natal (+1 Cupom!)`)
     .setDescription(
       [
-        `${E.sleigh} Ei, aproveita que o chat tá animado e já garante seus cupons de hoje pro sorteio de **1x Gift Card de R$ 25,00** + cargo único! ${E.pinkSparkles}`,
+        `Ei, aproveita que o chat tá animado e garante seus cupons de hoje pro sorteio de **1x Gift Card de R$ 25,00** + cargo único!  ${E.sleigh}`,
         '',
-        `${E.candyCane} \`5\` mensagens reais no chat → \`+1 cupom\``,
-        `${E.snowglobe} \`/py-daily\` ou \`/py-tarot\` → \`+1 cupom\``,
-        `${E.gifts} \`/bump\` ou \`/py-votar\` → \`+1 cupom\``,
+        `- \`5\` mensagens reais no chat → \`+1 cupom\``,
+        `- \`/py-daily\` ou \`/py-tarot\` → \`+1 cupom\``,
+        `- \`/bump\` ou \`/py-votar\` → \`+1 cupom\`  ${E.gifts}`,
         '',
-        `> ${E.pinkRibbon} Completou \`${cfg.minCoupons}\` cupons? Ganha a insígnia **${cfg.badgeLabel || '🎄 Natal 2026'}** e entra no sorteio! Veja seu saldo com \`/py-natal\`.`,
+        `> Completou \`${cfg.minCoupons}\` cupons? Ganha a insígnia **${cfg.badgeLabel || '🎄 Natal 2026'}** e entra no sorteio! Use \`/py-natal\`.  ${E.pinkRibbon}`,
         '',
-        `-# ${E.snowman} Este aviso some sozinho em 5 minutos para manter o chat limpo.`,
+        `-# ${E.snowman}  Este aviso some sozinho em 5 minutos para manter o chat limpo.`,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Quests de Natal • Cringelândia' });
@@ -700,26 +702,28 @@ function buildChristmasPassportPreviewEmbed({ coupons = 15, daily = null, cfg = 
   const bar = '█'.repeat(filled) + '░'.repeat(10 - filled);
   const q = daily?.quests || { chat: false, ritual: false, support: false };
   const chatDone = q.chat ? '✅' : `\`${daily?.chatCount || 0}/${CHAT_MESSAGES_PER_QUEST}\``;
+  const activeTagPt = cfg.enabled ? '🟢 Evento ativo' : '⏸️ Evento pausado (aguardando início)';
+  const activeTagEn = cfg.enabled ? '🟢 Event active' : '⏸️ Event paused (not started yet)';
 
   if (lang === 'en') {
     return new EmbedBuilder()
       .setColor(0xa855f7)
-      .setTitle(`${E.snowglobe} Your Christmas Passport`)
+      .setTitle(`${E.snowglobe}  Your Christmas Passport`)
       .setDescription(
         [
-          `${E.purpleStars} Look who actually showed up! Here's your progress — don't let it go to your head! ${E.purpleSparkles}`,
+          `Look who actually showed up! Here's your progress — don't let it go to your head!  ${E.purpleSparkles}`,
           '',
-          `### ${E.pinkGift} Current Progress`,
-          `${E.candyCane} **Coupons:** \`${coupons}\` · **Giveaway tickets:** \`${tickets}/${cfg.maxTickets}\``,
-          `${E.tree} **Badge Goal (\`${cfg.minCoupons}\`):** \`[${bar}]\` \`${progress}/${cfg.minCoupons}\``,
-          `${E.purpleRibbon} **Badge:** ${coupons >= cfg.minCoupons ? `Unlocked (**${cfg.badgeLabel || '🎄 Natal 2026'}**)` : `\`${cfg.minCoupons - coupons}\` coupons left`}`,
+          `### ${E.pinkGift}  Current Progress`,
+          `- **Coupons:** \`${coupons}\` · **Giveaway tickets:** \`${tickets}/${cfg.maxTickets}\``,
+          `- **Badge Goal (\`${cfg.minCoupons}\`):** \`[${bar}]\` \`${progress}/${cfg.minCoupons}\``,
+          `- **Badge:** ${coupons >= cfg.minCoupons ? `Unlocked (**${cfg.badgeLabel || '🎄 Natal 2026'}**)` : `\`${cfg.minCoupons - coupons}\` coupons left`}  ${E.purpleRibbon}`,
           '',
-          `### ${E.gifts} Today's Quests (\`${daily?.earnedToday || 0}/${cfg.dailyCap}\`)`,
-          `${E.candyCane} Chat (\`5\` messages): ${chatDone}`,
-          `${E.snowglobe} Daily ritual (\`/py-daily\` or \`/py-tarot\`): ${q.ritual ? '✅' : '⬜'}`,
-          `${E.pinkSparkles} Support server (\`/bump\` or \`/py-votar\`): ${q.support ? '✅' : '⬜'}`,
+          `### ${E.gifts}  Today's Quests (\`${daily?.earnedToday || 0}/${cfg.dailyCap}\`)`,
+          `- Chat (\`5\` messages): ${chatDone}`,
+          `- Daily ritual (\`/py-daily\` or \`/py-tarot\`): ${q.ritual ? '✅' : '⬜'}`,
+          `- Support server (\`/bump\` or \`/py-votar\`): ${q.support ? '✅' : '⬜'}  ${E.candyCane}`,
           '',
-          `-# ${E.festiveSnowman} Main prize: R$ 25 Gift Card + exclusive unique role`,
+          `-# ${E.festiveSnowman}  ${activeTagEn} · Prize: R$ 25 Gift Card + exclusive unique role`,
         ].join('\n')
       )
       .setFooter({ text: 'Pyxie • Christmas Passport • Cringelândia' });
@@ -727,22 +731,22 @@ function buildChristmasPassportPreviewEmbed({ coupons = 15, daily = null, cfg = 
 
   return new EmbedBuilder()
     .setColor(0xa855f7)
-    .setTitle(`${E.snowglobe} Seu Passaporte de Natal`)
+    .setTitle(`${E.snowglobe}  Seu Passaporte de Natal`)
     .setDescription(
       [
-        `${E.purpleStars} Olha só, não é que você apareceu mesmo? Toma aí o seu progresso — e não vai se achando! ${E.purpleSparkles}`,
+        `Olha só, não é que você apareceu mesmo? Toma aí o seu progresso — e não vai se achando!  ${E.purpleSparkles}`,
         '',
-        `### ${E.pinkGift} Progresso Atual`,
-        `${E.candyCane} **Cupons acumulados:** \`${coupons}\` · **Bilhetes no sorteio:** \`${tickets}/${cfg.maxTickets}\``,
-        `${E.tree} **Meta da Insígnia (\`${cfg.minCoupons}\`):** \`[${bar}]\` \`${progress}/${cfg.minCoupons}\``,
-        `${E.purpleRibbon} **Insígnia:** ${coupons >= cfg.minCoupons ? `Desbloqueada (**${cfg.badgeLabel || '🎄 Natal 2026'}**)` : `Faltam \`${cfg.minCoupons - coupons}\` cupons`}`,
+        `### ${E.pinkGift}  Progresso Atual`,
+        `- **Cupons acumulados:** \`${coupons}\` · **Bilhetes no sorteio:** \`${tickets}/${cfg.maxTickets}\``,
+        `- **Meta da Insígnia (\`${cfg.minCoupons}\`):** \`[${bar}]\` \`${progress}/${cfg.minCoupons}\``,
+        `- **Insígnia:** ${coupons >= cfg.minCoupons ? `Desbloqueada (**${cfg.badgeLabel || '🎄 Natal 2026'}**)` : `Faltam \`${cfg.minCoupons - coupons}\` cupons`}  ${E.purpleRibbon}`,
         '',
-        `### ${E.gifts} Quests de Hoje (\`${daily?.earnedToday || 0}/${cfg.dailyCap}\`)`,
-        `${E.candyCane} Conversar no chat (\`5\` msgs): ${chatDone}`,
-        `${E.snowglobe} Ritual diário (\`/py-daily\` ou \`/py-tarot\`): ${q.ritual ? '✅' : '⬜'}`,
-        `${E.pinkSparkles} Apoiar o servidor (\`/bump\` ou \`/py-votar\`): ${q.support ? '✅' : '⬜'}`,
+        `### ${E.gifts}  Quests de Hoje (\`${daily?.earnedToday || 0}/${cfg.dailyCap}\`)`,
+        `- Conversar no chat (\`5\` msgs): ${chatDone}`,
+        `- Ritual diário (\`/py-daily\` ou \`/py-tarot\`): ${q.ritual ? '✅' : '⬜'}`,
+        `- Apoiar o servidor (\`/bump\` ou \`/py-votar\`): ${q.support ? '✅' : '⬜'}  ${E.candyCane}`,
         '',
-        `-# ${E.festiveSnowman} Prêmio 1º lugar: 1x Gift Card de R$ 25,00 + cargo único exclusivo`,
+        `-# ${E.festiveSnowman}  ${activeTagPt} · 1º lugar: 1x Gift Card de R$ 25,00 + cargo único`,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Passaporte Natalino • Cringelândia' });
@@ -752,21 +756,21 @@ function buildNewYearContestEmbed(cfg = defaultGuildState().newYear) {
   const E = HOLIDAY_EMOJIS;
   return new EmbedBuilder()
     .setColor(0xec4899)
-    .setTitle(`${E.firework} Concurso de Desenho de Ano Novo`)
+    .setTitle(`${E.firework}  Concurso de Desenho de Ano Novo`)
     .setDescription(
       [
-        `${E.shootingStars} Virada de ano chegando e eu quero ver a Cringelândia pelos olhos de vocês! Digital, papel/caderno, pixel art, colagem ou tirinha — **todo traço é bem-vindo**. ${E.pinkStars}`,
+        `Virada de ano chegando e eu quero ver a Cringelândia pelos olhos de vocês! Digital, papel/caderno, pixel art, colagem ou tirinha — **todo traço é bem-vindo**.  ${E.shootingStars}`,
         '',
-        `### ${E.pinkSparkles} Tema Oficial`,
+        `### ${E.pinkSparkles}  Tema Oficial`,
         `> **"${cfg.theme || 'Como você vê a Cringelândia?'}"**`,
         '',
-        `### ${E.gifts} Prêmio Principal & Categorias`,
-        `${E.purpleGift} **Prêmio Principal:** **1x Gift Card de R$ 25,00**`,
-        `${E.pinkTree} **Escolha da Comunidade** — arte mais votada na galeria`,
-        `${E.purpleRibbon} **Destaque Criatividade (Staff)** — valoriza ideia, carinho e história (não só técnica!)`,
-        `${E.snowglobe} **Sorteio entre Participantes** — toda arte humana válida concorre automaticamente`,
+        `### ${E.gifts}  Prêmio Principal & Categorias`,
+        `- **Prêmio Principal:** **1x Gift Card de R$ 25,00**`,
+        `- **Escolha da Comunidade** — arte mais votada na galeria`,
+        `- **Destaque Criatividade (Staff)** — valoriza ideia, carinho e história`,
+        `- **Sorteio entre Participantes** — toda arte humana válida concorre automaticamente  ${E.purpleRibbon}`,
         '',
-        `-# ${E.snowman} Apenas arte autoral humana (sem IA) · Envio de \`${cfg.startDate}\` até \`${cfg.endDate}\` · Exposição especial no Museu da Pyxie`,
+        `-# ${E.snowman}  Apenas arte autoral humana (sem IA) · \`${cfg.startDate}\` até \`${cfg.endDate}\` · Exposição no Museu da Pyxie`,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Festival de Arte de Ano Novo • Cringelândia' });
