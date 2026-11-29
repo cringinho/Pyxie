@@ -1,5 +1,5 @@
 {
- "peca": "pyxie_mascot_v4",
+ "peca": "pyxie_mascot_v5",
  "ok": true,
  "resumo": {
   "G1_corpo": {
@@ -49,25 +49,37 @@
   "G12_ritmo": {
    "total": 1,
    "reprovados": 0
+  },
+  "G13_colar_visivel": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G14_varinha_frente": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G15_touca_consistente": {
+   "total": 1,
+   "reprovados": 0
   }
  },
  "itens": [
   {
    "componentes": 1,
    "tamanhos": [
-    9472
+    9077
    ],
    "ok": true,
    "portao": "G1_corpo",
    "nome": "componente_unico"
   },
   {
-   "cores": 24,
+   "cores": 25,
    "maximo": 30,
    "fora_da_paleta": 0,
    "pixels_semitransparentes": 0,
    "ok": true,
-   "ruido_orfao_ratio": 0.0018,
+   "ruido_orfao_ratio": 0.0015,
    "portao": "G2_paleta",
    "nome": "paleta_e_ruido"
   },
@@ -80,17 +92,17 @@
   },
   {
    "ok": true,
-   "px": 147,
-   "max_desvio_perp_px": 1.826,
-   "std_perp_px": 0.536,
+   "px": 122,
+   "max_desvio_perp_px": 1.818,
+   "std_perp_px": 0.53,
    "dist_cor_ac35e3": 0.0,
    "portao": "G4_varinha",
    "nome": "retilineidade_e_cor"
   },
   {
    "ok": true,
-   "head_extent": 0.8297,
-   "body_extent": 0.7459,
+   "head_extent": 0.8143,
+   "body_extent": 0.6954,
    "portao": "G5_forma",
    "nome": "cabeca_e_corpo_arredondados"
   },
@@ -160,33 +172,33 @@
    ],
    "variacao_pe_px": 0,
    "ok": true,
-   "iou_loop_f_last_f0": 0.9626,
-   "movimento_f0_fmid": 0.0427,
-   "deslocamento_varinha_px": 21.57,
+   "iou_loop_f_last_f0": 0.9492,
+   "movimento_f0_fmid": 0.0459,
+   "deslocamento_varinha_px": 18.93,
    "portao": "G8_animacao",
    "nome": "vida_e_pes_no_chao"
   },
   {
    "ok": true,
-   "drift_x_px": 0.607,
-   "drift_y_px": 0.384,
+   "drift_x_px": 0.39,
+   "drift_y_px": 0.237,
    "max_bow_dy_param": 0.0,
    "portao": "G9_laco",
    "nome": "laco_estatico"
   },
   {
    "ok": true,
-   "max_run_horizontal_px": 5,
-   "max_run_vertical_px": 3,
+   "max_run_horizontal_px": 6,
+   "max_run_vertical_px": 4,
    "limite_px": 7,
    "portao": "G10_sombreado",
    "nome": "sem_cortes_retos_jaqueta"
   },
   {
    "ok": true,
-   "max_erro_angulo_deg": 3.59,
-   "max_erro_centro_px": 0.488,
-   "max_batida_miniasa": 0.7333,
+   "max_erro_angulo_deg": 3.47,
+   "max_erro_centro_px": 0.425,
+   "max_batida_miniasa": 0.9429,
    "portao": "G11_ponta_varinha",
    "nome": "alinhamento_e_miniasas"
   },
@@ -196,6 +208,32 @@
    "duracao_expressao_ms": 1280,
    "portao": "G12_ritmo",
    "nome": "asas_rapidas_e_expressao_legivel"
+  },
+  {
+   "ok": true,
+   "px_faixa_escura": 130,
+   "pinos_brancos": 2,
+   "vazamento_rosto_px": 0,
+   "portao": "G13_colar_visivel",
+   "nome": "colar_visivel_com_pinos"
+  },
+  {
+   "ok": true,
+   "cobertura_miniasas_brancas": 1.0,
+   "componentes_miniasas": 2,
+   "cobertura_morcego": 1.0,
+   "brilhos_sobre_cabeca": 0,
+   "portao": "G14_varinha_frente",
+   "nome": "varinha_na_frente_sem_recorte"
+  },
+  {
+   "ok": true,
+   "componentes_aba": 1,
+   "sobra_copa_abaixo_px": 0,
+   "altura_min_interior_px": 7,
+   "variacao_altura_px": 2,
+   "portao": "G15_touca_consistente",
+   "nome": "touca_e_aba_continuas"
   }
  ],
  "nota_10": 10.0,

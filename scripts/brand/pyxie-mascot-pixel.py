@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Pyxie Mascote Corpo Inteiro em Pixel Art v4 (Forja) — Mascote Chibi Organico (128x160 -> 256x320).
-Mudanca arquitetural v4: sistema de coordenadas locais para varinha e touca, sombreado volumetrico
-curvo sem cortes alinhados aos eixos, cabelo em massa volumetrica curva e ritmo inseto rapido (9x)
-contra respiracao lenta do corpo (1x) + reacao facial humana legivel (>= 1.28s).
-Auditada automaticamente por 12 portoes em auditor_pyxie_pixel.py.
+Pyxie Mascote Corpo Inteiro em Pixel Art v5 (Forja) — Mascote Chibi Organico (128x160 -> 256x320).
+Correcoes estruturais v5:
+- Coleira preta com 2 pinos brancos nitida entre queixo e gola (desenhada apos cabeca/cabelo)
+- Bob curvo anime abracando as bochechas + 4 mechas roxas fieis a pyxie-hero.png
+- Touca com aba em capsula continua sem sobra da copa nas laterais
+- Varinha inteira (cabo, mini-asas e morcego) desenhada NA FRENTE da cabeca/cabelo + brilhos seguros fora do cabelo
+Auditada automaticamente por 15 portoes em auditor_pyxie_pixel.py.
 """
 from __future__ import annotations
 
@@ -229,7 +231,7 @@ def build_character_pose(
     spark_phase=0,
     include_sparkles=True,
 ):
-    """Silhueta organica v4 sem cortes retos, laco fixo, cabelo volumoso e varinha alinhada."""
+    """Silhueta organica v5 fiel a pyxie-hero.png: colar visivel, bob com 4 mechas roxas, touca continua e varinha na frente."""
     wings = draw_insect_fairy_wings(flap=flap, shimmer=shimmer, fast_motion=fast_motion)
 
     body = Tela(CW, CH)
@@ -237,7 +239,7 @@ def build_character_pose(
 
     cx = 62.0 + torso_dx
     hx = 62.0 + head_dx
-    hy = 63.0 + head_dy
+    hy = 60.0 + head_dy
 
     # === 1. PERNAS ASSIMETRICAS & BOTAS PLANTADAS NO CHAO (y_base ~ 144) ===
     leg_l_path = cubic_bezier((cx - 10.5, 123 + torso_dy), (cx - 11.0, 128 + torso_dy * 0.5), (cx - 10.5, 132), (cx - 10.0, 136), 14)
@@ -269,8 +271,8 @@ def build_character_pose(
     masks['leg_r'] = m_leg_r | m_boot_r
 
     # === 2. SAIA PLISSADA CURVA (SOMBREAMENTO RADIAL SEM CORTES RETOS!) ===
-    ty = 110.0 + torso_dy
-    by = 125.0 + torso_dy
+    ty = 111.0 + torso_dy
+    by = 125.5 + torso_dy
     skirt_l = cubic_bezier((cx - 19, ty), (cx - 24, (ty + by) * 0.5), (cx - 28 + skirt_sway, by - 3), (cx - 26 + skirt_sway, by), 14)
     skirt_bot = cubic_bezier((cx - 26 + skirt_sway, by), (cx - 9 + skirt_sway * 0.5, by + 3.8), (cx + 11 + skirt_sway * 0.5, by + 3.8), (cx + 27 + skirt_sway, by), 18)
     skirt_r = cubic_bezier((cx + 27 + skirt_sway, by), (cx + 27 + skirt_sway, by - 3), (cx + 24, (ty + by) * 0.5), (cx + 19, ty), 14)
@@ -281,9 +283,9 @@ def build_character_pose(
         p_pts = cubic_bezier((cx + px0, ty + 2), (cx + (px0 + px1) * 0.5, (ty + by) * 0.5), (cx + px1 + skirt_sway * 0.5, by - 2), (cx + px1 + skirt_sway, by + 1), 10)
         curve_stroke(body, p_pts, 0.65, PAL['PUR_DK'])
 
-    # === 3. CORPO & AGASALHO CURVO UNIFICADO (ZERO CORTES RETOS E ZERO CONTORNOS INTERNOS NOS BRACOS!) ===
-    jy = 96.0 + torso_dy
-    m_shirt = superellipse_mask(cx, jy + 3, 13.0, 14.5, power=2.2)
+    # === 3. CORPO & AGASALHO CURVO UNIFICADO (COLAR DESENHADO APOS CABECA PARA NUNCA SUMIR) ===
+    jy = 97.5 + torso_dy
+    m_shirt = superellipse_mask(cx, jy + 1.0, 12.8, 16.5, power=2.2)
     _paint(body, m_shirt, PAL['SKIN'])
     _paint(body, m_shirt & superellipse_mask(cx + 11, jy + 7, 9.0, 11.0, 2.0), PAL['SKIN_SH'])
 
@@ -302,24 +304,22 @@ def build_character_pose(
     for idx_p, ((x0, y0), (x1, y1)) in enumerate(zip(arm_l_pts[:-1], arm_l_pts[1:])):
         m_sleeve_l |= capsule_mask(x0, y0, x1, y1, 5.2 + idx_p * 0.16)
 
-    grip_x, grip_y = cx + 35.5 + arm_r_dx, jy + 7.5 + arm_r_dy
-    arm_r_pts = cubic_bezier((cx + 18, jy - 5), (cx + 25 + arm_r_dx * 0.4, jy - 1 + arm_r_dy * 0.4), (cx + 31 + arm_r_dx * 0.8, jy + 3.5 + arm_r_dy * 0.8), (grip_x, grip_y), 12)
+    grip_x, grip_y = cx + 34.5 + arm_r_dx, jy + 8.5 + arm_r_dy
+    arm_r_pts = cubic_bezier((cx + 18, jy - 5), (cx + 25 + arm_r_dx * 0.4, jy - 1 + arm_r_dy * 0.4), (cx + 30.5 + arm_r_dx * 0.8, jy + 4.0 + arm_r_dy * 0.8), (grip_x, grip_y), 12)
     m_sleeve_r = np.zeros((CH, CW), dtype=bool)
     for idx_p, ((x0, y0), (x1, y1)) in enumerate(zip(arm_r_pts[:-1], arm_r_pts[1:])):
         m_sleeve_r |= capsule_mask(x0, y0, x1, y1, 5.2 + idx_p * 0.16)
 
     m_jacket_all = m_jack_l | m_jack_r | m_sleeve_l | m_sleeve_r
     _paint(body, m_jacket_all, PAL['HAT'])
-    # Sombreado direcional diagonal bem inclinado (ZERO linhas horizontais/verticais!)
     m_j_hi = m_jacket_all & superellipse_mask(cx - 21, jy - 7, 25.0, 15.0, 2.0, -38.0)
     m_j_dk = m_jacket_all & (
-        superellipse_mask(cx + 27, jy + 18, 16.0, 15.0, 2.0, -52.0) |
+        superellipse_mask(cx + 35, jy + 24, 18.0, 24.0, 2.0, -45.0) |
         superellipse_mask(cx - 19, jy + 20, 11.0, 7.0, 2.0, 38.0)
     )
     _paint(body, m_j_hi, PAL['HAT_HI'])
     _paint(body, m_j_dk, PAL['HAT_DK'])
 
-    # Dobra real de lapela diagonal aberta do agasalho
     lap_l_pts = cubic_bezier((cx - 8, jy - 11), (cx - 17, jy - 9), (cx - 19, jy - 3), (cx - 13, jy + 3), 12) + \
                 cubic_bezier((cx - 13, jy + 3), (cx - 10, jy - 2), (cx - 8, jy - 6), (cx - 8, jy - 11), 10)
     lap_r_pts = cubic_bezier((cx + 8, jy - 11), (cx + 17, jy - 9), (cx + 19, jy - 3), (cx + 13, jy + 3), 12) + \
@@ -339,20 +339,14 @@ def build_character_pose(
     _paint(body, m_hand_l, PAL['SKIN'])
     _paint(body, capsule_mask(hand_l_cx - 1.6, hand_l_cy + 1.0, hand_l_cx - 1.0, hand_l_cy + 2.5, 0.45), PAL['LINE'])
 
-    hand_r_cx, hand_r_cy = grip_x + 2.2, grip_y + 1.0
-    m_hand_r = superellipse_mask(hand_r_cx, hand_r_cy, 4.6, 4.2, power=2.1)
-    _paint(body, m_hand_r, PAL['SKIN'])
+    hand_r_cx, hand_r_cy = grip_x + 2.0, grip_y + 1.0
+    m_hand_r = superellipse_mask(hand_r_cx, hand_r_cy, 4.5, 4.1, power=2.1)
 
-    choker_pts = cubic_bezier((cx - 10, jy - 10.5), (cx - 3, jy - 9.0), (cx + 3, jy - 9.0), (cx + 10, jy - 10.5), 10)
-    curve_stroke(body, choker_pts, 1.5, PAL['OUT'])
-    _paint(body, capsule_mask(cx - 3.8, jy - 9.5, cx - 3.2, jy - 9.5, 1.15), PAL['SKIN'])
-    _paint(body, capsule_mask(cx + 3.2, jy - 9.5, cx + 3.8, jy - 9.5, 1.15), PAL['SKIN'])
-
-    neck_v_l = cubic_bezier((cx - 6.8, jy - 8.5), (cx - 4.0, jy - 3.5), (cx - 1.5, jy + 0.5 + pendant_dy), (cx, jy + 3.0 + pendant_dy), 8)
-    neck_v_r = cubic_bezier((cx + 6.8, jy - 8.5), (cx + 4.0, jy - 3.5), (cx + 1.5, jy + 0.5 + pendant_dy), (cx, jy + 3.0 + pendant_dy), 8)
+    neck_v_l = cubic_bezier((cx - 7.0, jy - 11.2), (cx - 4.2, jy - 4.8), (cx - 1.5, jy + 0.0 + pendant_dy), (cx, jy + 2.8 + pendant_dy), 8)
+    neck_v_r = cubic_bezier((cx + 7.0, jy - 11.2), (cx + 4.2, jy - 4.8), (cx + 1.5, jy + 0.0 + pendant_dy), (cx, jy + 2.8 + pendant_dy), 8)
     curve_stroke(body, neck_v_l, 0.55, PAL['LINE'])
     curve_stroke(body, neck_v_r, 0.55, PAL['LINE'])
-    p_x, p_y = cx, jy + 4.5 + pendant_dy
+    p_x, p_y = cx, jy + 4.2 + pendant_dy
     m_pend = (superellipse_mask(p_x - 1.5, p_y - 0.8, 1.8, 1.5, 2.0) |
               superellipse_mask(p_x + 1.5, p_y - 0.8, 1.8, 1.5, 2.0) |
               poly_mask(body, [(p_x - 3.0, p_y - 0.1), (p_x + 3.0, p_y - 0.1), (p_x, p_y + 3.4)]))
@@ -369,76 +363,18 @@ def build_character_pose(
     _paint(body, m_hp, PAL['PUR_HI'])
 
     masks['torso_jacket'] = m_jacket_all | m_shirt
-    masks['jacket_interior'] = _erode4(m_jack_l | m_jack_r | m_sleeve_l | m_sleeve_r, steps=2) & ~m_lap_l & ~m_lap_r & ~m_patch_x & ~m_hp & ~m_shirt & ~m_hand_l & ~m_hand_r
 
-    # === 4. VARINHA COM REFERENCIAL LOCAL RIGIDO + MINI-ASAS QUE BATEM ===
-    th_w = math.radians(wand_angle)
-    ux, uy = math.sin(th_w), -math.cos(th_w)   # eixo do cabo em direcao a ponta
-    vx, vy = math.cos(th_w), math.sin(th_w)    # perpendicular direita local da ponta
-    w_bot_x, w_bot_y = hand_r_cx - ux * 12.0, hand_r_cy - uy * 12.0
-    w_top_x, w_top_y = hand_r_cx + ux * 33.0, hand_r_cy + uy * 33.0
-
-    def wand_pt(lx, ly):
-        # ly > 0 aponta pra fora ao longo do cabo
-        return (w_top_x + lx * vx + ly * ux, w_top_y + lx * vy + ly * uy)
-
-    def wand_local_ellipse(lcx, lcy, rlx, rly, pwr=2.0):
-        px_c, py_c = wand_pt(lcx, lcy)
-        dlx = (PX - px_c) * vx + (PY - py_c) * vy
-        dly = (PX - px_c) * ux + (PY - py_c) * uy
-        return (np.abs(dlx / rlx) ** pwr + np.abs(dly / rly) ** pwr) <= 1.0
-
-    # Cabo reto perfeito em #AC35E3 oficial + realce esquerdo no eixo local
-    m_wand_shaft = capsule_mask(w_bot_x, w_bot_y, w_top_x, w_top_y, 1.85)
-    _paint(body, m_wand_shaft, PAL['PUR'])
-    _paint(body, capsule_mask(w_bot_x - 0.8 * vx, w_bot_y - 0.8 * vy, w_top_x - 0.8 * vx, w_top_y - 0.8 * vy, 0.75) & m_wand_shaft, PAL['PUR_HI'])
-    _paint(body, m_hand_r, PAL['SKIN'])
-
-    # Mini-asas brancas no referencial da varinha QUE BATEM junto com as asas da Pyxie!
-    mw_tip_ly = 2.5 * wand_flap
-    mw_span = 1.0 - 0.16 * max(0.0, wand_flap)
-    m_wand_wings = np.zeros((CH, CW), dtype=bool)
-    for ws in (-1, 1):
-        w_wing = cubic_bezier(
-            wand_pt(ws * 4.0, -1.0),
-            wand_pt(ws * (9.5 * mw_span), 2.5 + mw_tip_ly * 0.7),
-            wand_pt(ws * (14.2 * mw_span), -0.5 + mw_tip_ly),
-            wand_pt(ws * 4.5, -3.8),
-            12,
-        )
-        m_ww = poly_mask(body, w_wing)
-        m_wand_wings |= m_ww
-        _paint(body, _dilate4(m_ww) & ~m_ww, PAL['OUT'])
-        _paint(body, m_ww, PAL['SKIN'])
-
-    # Ponta de morcego RIGIDAMENTE alinhada a wand_angle via wand_pt() / wand_local_ellipse()!
-    m_wand_bat = (
-        wand_local_ellipse(0.0, 0.0, 6.6, 3.8, 2.0) |
-        poly_mask(body, [wand_pt(-6.2, 0.2), wand_pt(-6.4, 5.0), wand_pt(-1.4, 1.8)]) |
-        poly_mask(body, [wand_pt(6.2, 0.2), wand_pt(6.4, 5.0), wand_pt(1.4, 1.8)])
-    )
-    _paint(body, _dilate4(m_wand_bat) & ~m_wand_bat, PAL['OUT'])
-    _paint(body, m_wand_bat, PAL['PUR'])
-    _paint(body, m_wand_bat & wand_local_ellipse(-1.2, 1.8, 6.2, 2.4, 2.0), PAL['PUR_HI'])
-    _paint(body, wand_local_ellipse(-2.3, -0.2, 0.9, 1.1, 2.0), PAL['OUT'])
-    _paint(body, wand_local_ellipse(2.3, -0.2, 0.9, 1.1, 2.0), PAL['OUT'])
-
-    masks['wand_shaft'] = m_wand_shaft & ~m_hand_r
-    masks['wand_topper'] = m_wand_bat
-    masks['wand_wings'] = m_wand_wings
-    masks['wand_tip'] = (float(w_top_x), float(w_top_y))
-
-    # === 5. CABELO TRASEIRO CURVO & CABECA MOCHI ARREDONDADA ===
+    # === 4. CABELO TRASEIRO CURVO & CABECA MOCHI ARREDONDADA ===
     m_hair_back = (
-        superellipse_mask(hx, hy - 2.0, 34.5, 24.5, power=2.2, angle_deg=-2.0) |
-        superellipse_mask(hx - 26.0, hy + 9.0 + hair_dy, 12.0, 11.5, power=2.0, angle_deg=26.0) |
-        superellipse_mask(hx + 26.0, hy + 8.5 + hair_dy, 12.0, 11.5, power=2.0, angle_deg=-26.0)
+        superellipse_mask(hx, hy - 3.0, 29.5, 19.0, power=2.2, angle_deg=-2.0) |
+        superellipse_mask(hx - 23.0, hy + 4.5 + hair_dy, 9.5, 8.5, power=2.0, angle_deg=22.0) |
+        superellipse_mask(hx + 23.0, hy + 4.5 + hair_dy, 9.5, 8.5, power=2.0, angle_deg=-22.0)
     )
     _paint(body, m_hair_back, PAL['HAIR_DK'])
 
-    m_head = superellipse_mask(hx, hy + 1.5, 27.6, 19.6, power=2.4, angle_deg=-2.0)
+    m_head = superellipse_mask(hx, hy + 1.5, 26.2, 17.5, power=2.15, angle_deg=-2.0)
     _paint(body, m_head, PAL['SKIN'])
-    _paint(body, m_head & superellipse_mask(hx + 24, hy + 14, 12.0, 10.0, 2.0), PAL['SKIN_SH'])
+    _paint(body, m_head & superellipse_mask(hx + 22, hy + 11, 11.0, 9.0, 2.0), PAL['SKIN_SH'])
     masks['head'] = m_head
 
     # === 6. ROSTO & 6 REACOES (DESENHADAS ANTES DA FRANJA ONDULADA!) ===
@@ -467,13 +403,15 @@ def build_character_pose(
                 for off in (-1.5, 1.5):
                     curve_stroke(body, [(bx + off - 0.8, ny + 5.6), (bx + off + 0.8, ny + 3.8)], 0.55, PAL['PINK'])
 
-    def draw_big_eye(ex, ey, half=False, angry=False, tilt=0.0):
+    def draw_big_eye(ex, ey, half=False, angry=False, tilt=0.0, hooded=False):
         ry_e = 4.2 if half else 5.2
         m_e = superellipse_mask(ex, ey + (1.0 if half else 0.0), 4.4, ry_e, power=2.1, angle_deg=tilt)
         if half:
             m_e &= (PY >= ey - 1.2)
+        elif hooded:
+            m_e &= (PY >= ey - 3.0 + (PX - ex) * 0.14)
         _paint(body, m_e, PAL['OUT'])
-        _paint(body, superellipse_mask(ex - 1.2, ey - (0.2 if half else 1.5), 1.4, 1.4, 2.0), PAL['SKIN'])
+        _paint(body, superellipse_mask(ex - 1.2, ey - (0.2 if half else (0.7 if hooded else 1.5)), 1.4, 1.4, 2.0), PAL['SKIN'])
         if not half:
             _paint(body, capsule_mask(ex + 1.0, ey + 2.2, ex + 1.3, ey + 2.2, 0.7), PAL['PUR_HI'])
         side_e = -1 if ex < hx else 1
@@ -491,7 +429,7 @@ def build_character_pose(
 
     if reaction == 'wink':
         draw_wink_eye(hx - 13.0, hy + 2.0, mirror=False)
-        draw_big_eye(hx + 13.0, hy + 2.0, half=False, tilt=-4.0)
+        draw_big_eye(hx + 13.0, hy + 2.0, half=False, tilt=-4.0, hooded=True)
         draw_blush()
         smile = cubic_bezier((hx - 5.5, ny + 5.0), (hx - 2.0, ny + 7.4), (hx + 2.0, ny + 7.4), (hx + 5.5, ny + 5.0), 12)
         curve_stroke(body, smile, 0.85, PAL['OUT'])
@@ -538,62 +476,69 @@ def build_character_pose(
         _paint(body, superellipse_mask(hx, ny + 6.5, 3.2, 3.5, 2.0), PAL['OUT'])
         _paint(body, superellipse_mask(hx, ny + 6.5, 1.8, 2.1, 2.0), PAL['PINK'])
 
-    # === 7. CABELO VOLUMOSO EM ONDA S & FRANJA ESPESSA COM CURVAS RECORTADAS (CAMADA SUPERIOR!) ===
+    # === 7. BOB ANIME ABRACANDO AS BOCHECHAS + 4 MECHAS ROXAS FIEIS A PYXIE-HERO ===
     m_hair_front = np.zeros((CH, CW), dtype=bool)
     m_purple_streaks = np.zeros((CH, CW), dtype=bool)
 
-    # Mechas laterais fofinhas em onda S (enche na altura da orelha, ponta curva fofa e abraca o queixo!)
+    # Pontas laterais fofinhas com tufos apontando para fora e cachos abracando o queixo por dentro
     side_l_pts = (
-        cubic_bezier((hx - 25, hy - 16), (hx - 35, hy - 6), (hx - 40, hy + 3), (hx - 37, hy + 8), 14) +
-        cubic_bezier((hx - 37, hy + 8), (hx - 41, hy + 11), (hx - 35, hy + 15 + hair_dy), (hx - 27, hy + 17 + hair_dy), 12)[1:] +
-        cubic_bezier((hx - 27, hy + 17 + hair_dy), (hx - 24, hy + 12), (hx - 23, hy + 2), (hx - 21, hy - 14), 14)[1:]
+        cubic_bezier((hx - 24, hy - 16), (hx - 32, hy - 8), (hx - 38.5, hy + 1.0), (hx - 36.5, hy + 3.5), 14) +
+        cubic_bezier((hx - 36.5, hy + 3.5), (hx - 32.5, hy + 4.8), (hx - 31.0, hy + 7.5), (hx - 34.0, hy + 12.2 + hair_dy), 12)[1:] +
+        cubic_bezier((hx - 34.0, hy + 12.2 + hair_dy), (hx - 29.0, hy + 14.8 + hair_dy), (hx - 25.5, hy + 16.5 + hair_dy), (hx - 21.5, hy + 16.2 + hair_dy), 12)[1:] +
+        cubic_bezier((hx - 21.5, hy + 16.2 + hair_dy), (hx - 23.0, hy + 10.0), (hx - 23.0, hy + 1.0), (hx - 20.5, hy - 14.0), 14)[1:]
     )
     side_r_pts = (
-        cubic_bezier((hx + 25, hy - 16), (hx + 35, hy - 6), (hx + 40, hy + 2), (hx + 37, hy + 7), 14) +
-        cubic_bezier((hx + 37, hy + 7), (hx + 41, hy + 10), (hx + 35, hy + 14 + hair_dy), (hx + 26, hy + 16 + hair_dy), 12)[1:] +
-        cubic_bezier((hx + 26, hy + 16 + hair_dy), (hx + 24, hy + 11), (hx + 23, hy + 2), (hx + 21, hy - 14), 14)[1:]
+        cubic_bezier((hx + 24, hy - 16), (hx + 33, hy - 8), (hx + 39.5, hy - 2.0), (hx + 38.0, hy + 1.2), 14) +
+        cubic_bezier((hx + 38.0, hy + 1.2), (hx + 34.0, hy + 3.2), (hx + 32.5, hy + 6.8), (hx + 34.5, hy + 11.2 + hair_dy), 12)[1:] +
+        cubic_bezier((hx + 34.5, hy + 11.2 + hair_dy), (hx + 29.5, hy + 14.8 + hair_dy), (hx + 25.5, hy + 16.5 + hair_dy), (hx + 21.5, hy + 16.2 + hair_dy), 12)[1:] +
+        cubic_bezier((hx + 21.5, hy + 16.2 + hair_dy), (hx + 22.8, hy + 10.0), (hx + 22.8, hy + 1.0), (hx + 20.5, hy - 14.0), 14)[1:]
     )
     m_hair_front |= poly_mask(body, side_l_pts) | poly_mask(body, side_r_pts)
 
-    # Mechas roxas vibrantes acompanhando a curva das bochechas (terminam ANTES da curva inferior)
-    streak_l = cubic_bezier((hx - 23.0, hy - 11), (hx - 27.0, hy - 1), (hx - 27.5, hy + 7), (hx - 25.0, hy + 14 + hair_dy), 14)
-    streak_r = cubic_bezier((hx + 23.0, hy - 11), (hx + 27.0, hy - 1), (hx + 27.5, hy + 7), (hx + 24.5, hy + 13 + hair_dy), 14)
-    for (x0, y0), (x1, y1) in zip(streak_l[:-1], streak_l[1:]):
-        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, 1.75)
-    for (x0, y0), (x1, y1) in zip(streak_r[:-1], streak_r[1:]):
-        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, 1.75)
-
-    # Franja ondulada ESPESSA e continua sem recortes serrilhados nem ponta vertical na tempora esquerda
-    m_bang_crown = superellipse_mask(hx, hy - 16.5, 28.5, 8.2, power=2.2, angle_deg=-5.0) & (PY >= hy - 26.0)
+    # Franja diagonal limpa seguindo pyxie-hero.png (muda p/ esquerda no meio + mecha direita curva)
+    m_bang_crown = superellipse_mask(hx, hy - 16.0, 27.5, 6.8, power=2.2, angle_deg=-7.0) & (PY >= hy - 25.0)
     m_lock_l = poly_mask(body,
-        cubic_bezier((hx - 25, hy - 19), (hx - 25, hy - 11), (hx - 22, hy - 6), (hx - 18, hy - 2.0), 12) +
-        list(reversed(cubic_bezier((hx - 13, hy - 20), (hx - 13, hy - 11), (hx - 15, hy - 5.5), (hx - 18, hy - 2.0), 12)))
+        cubic_bezier((hx - 25, hy - 18), (hx - 26, hy - 11), (hx - 25, hy - 7), (hx - 23.5, hy - 4.5), 10) +
+        list(reversed(cubic_bezier((hx - 12, hy - 19), (hx - 15, hy - 13), (hx - 19, hy - 8), (hx - 23.5, hy - 4.5), 12)))
     )
     m_lock_mid = poly_mask(body,
-        cubic_bezier((hx - 5, hy - 22), (hx - 10, hy - 13), (hx - 12, hy - 6), (hx - 8.5, hy + 0.8), 16) +
-        list(reversed(cubic_bezier((hx + 9, hy - 21), (hx + 5, hy - 11), (hx - 1, hy - 4), (hx - 8.5, hy + 0.8), 16)))
+        cubic_bezier((hx + 2.5, hy - 20.5), (hx - 2.5, hy - 13.0), (hx - 6.0, hy - 6.5), (hx - 8.0, hy + 1.2), 16) +
+        list(reversed(cubic_bezier((hx + 6.5, hy - 19.5), (hx + 3.0, hy - 11.0), (hx - 2.5, hy - 4.0), (hx - 8.0, hy + 1.2), 16)))
     )
     m_lock_r = poly_mask(body,
-        cubic_bezier((hx + 3, hy - 21), (hx + 7, hy - 12), (hx + 14, hy - 6.5), (hx + 22, hy - 6.0), 14) +
-        list(reversed(cubic_bezier((hx + 25, hy - 18), (hx + 25, hy - 11), (hx + 24, hy - 7.5), (hx + 22, hy - 6.0), 10)))
+        cubic_bezier((hx + 3.5, hy - 20.0), (hx + 7.5, hy - 13.0), (hx + 14.0, hy - 8.0), (hx + 23.0, hy - 6.5), 14) +
+        list(reversed(cubic_bezier((hx + 25.5, hy - 17.5), (hx + 25.5, hy - 12.0), (hx + 24.5, hy - 8.5), (hx + 23.0, hy - 6.5), 10)))
     )
-    m_bangs = (m_bang_crown | m_lock_l | m_lock_mid | m_lock_r) & (PY <= hy + 0.8)
+    m_bangs = (m_bang_crown | m_lock_l | m_lock_mid | m_lock_r) & (PY <= hy + 1.4)
     m_hair_front |= m_bangs
 
-    # Mecha roxa ondulada espessa seguindo a curvatura da franja central (integrada a franja!)
-    bang_streak = cubic_bezier((hx - 0.5, hy - 19.5), (hx - 4.5, hy - 13.0), (hx - 7.2, hy - 6.8), (hx - 8.5, hy - 1.5), 14)
-    for idx_b, ((x0, y0), (x1, y1)) in enumerate(zip(bang_streak[:-1], bang_streak[1:])):
-        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, max(0.95, 2.0 - 0.06 * idx_b))
-    bang_streak_r = cubic_bezier((hx + 6.5, hy - 18.5), (hx + 9.0, hy - 13.5), (hx + 12.5, hy - 10.5), (hx + 16.5, hy - 9.0), 12)
-    for (x0, y0), (x1, y1) in zip(bang_streak_r[:-1], bang_streak_r[1:]):
-        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, 1.1) & m_bangs
+    # 4 Mechas roxas vibrantes exatas de pyxie-hero.png:
+    # 1) Extrema esquerda em arco C continuo abrindo sob a aba e abracando a bochecha redonda
+    streak_far_l = cubic_bezier((hx - 14.5, hy - 16.5), (hx - 23.8, hy - 10.5), (hx - 25.8, hy + 1.5), (hx - 20.5, hy + 14.2 + hair_dy), 18)
+    for (x0, y0), (x1, y1) in zip(streak_far_l[:-1], streak_far_l[1:]):
+        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, 1.45)
+
+    # 2) Centro-esquerda franja (/)
+    streak_mid_l = cubic_bezier((hx - 0.5, hy - 19.0), (hx - 3.2, hy - 14.0), (hx - 5.8, hy - 8.5), (hx - 7.8, hy - 3.5), 12)
+    for idx_b, ((x0, y0), (x1, y1)) in enumerate(zip(streak_mid_l[:-1], streak_mid_l[1:])):
+        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, max(0.85, 1.45 - 0.045 * idx_b))
+
+    # 3) Centro-direita franja (\)
+    streak_mid_r = cubic_bezier((hx + 4.0, hy - 18.5), (hx + 5.8, hy - 14.5), (hx + 8.0, hy - 11.0), (hx + 10.8, hy - 8.5), 12)
+    for idx_b, ((x0, y0), (x1, y1)) in enumerate(zip(streak_mid_r[:-1], streak_mid_r[1:])):
+        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, max(0.85, 1.3 - 0.04 * idx_b))
+
+    # 4) Extrema direita em arco C continuo abracando a bochecha direita sem cortar o rosto
+    streak_far_r = cubic_bezier((hx + 18.5, hy - 15.5), (hx + 24.5, hy - 7.0), (hx + 25.0, hy + 4.0), (hx + 19.5, hy + 13.8 + hair_dy), 16)
+    for (x0, y0), (x1, y1) in zip(streak_far_r[:-1], streak_far_r[1:]):
+        m_purple_streaks |= capsule_mask(x0, y0, x1, y1, 1.55)
 
     m_hair_total = m_hair_front | m_purple_streaks
     _paint(body, m_hair_front, PAL['HAIR'])
-    _paint(body, m_hair_front & superellipse_mask(hx + 30, hy + 9, 11.0, 10.0, 2.0), PAL['HAIR_DK'])
-    _paint(body, m_hair_front & superellipse_mask(hx - 6, hy - 14.5, 16.0, 3.0, 2.0, -12.0), PAL['HAIR_HI'])
+    _paint(body, m_hair_front & superellipse_mask(hx + 29, hy + 7, 10.0, 9.5, 2.0), PAL['HAIR_DK'])
+    _paint(body, m_hair_front & superellipse_mask(hx - 6, hy - 14.5, 14.0, 2.8, 2.0, -10.0), PAL['HAIR_HI'])
     _paint(body, m_purple_streaks, PAL['PUR'])
-    _paint(body, m_purple_streaks & superellipse_mask(hx - 2, hy - 10, 26.0, 9.5, 2.0, -6.0), PAL['PUR_HI'])
+    _paint(body, m_purple_streaks & superellipse_mask(hx - 2, hy - 10, 25.0, 9.0, 2.0, -6.0), PAL['PUR_HI'])
 
     cast_shadow = _dilate4(_dilate4(m_hair_total)) & ~m_hair_total & m_head & (PY < hy)
     _paint(body, cast_shadow, PAL['SKIN_SH'])
@@ -602,39 +547,78 @@ def build_character_pose(
 
     masks['hair_top'] = m_hair_total
 
-    # Brincos delicados posicionados anatomicamente nos lobulos das orelhas laterais (bem longe das mechas roxas!)
+    # Brincos delicados posicionados anatomicamente nos lobulos (lado externo do cacho)
+    m_ears = np.zeros((CH, CW), dtype=bool)
     for side_ear in (-1, 1):
-        ex = hx + side_ear * 29.8
-        ey = hy + 12.8 + hair_dy * 0.35
-        m_ear = capsule_mask(ex, ey, ex + side_ear * 0.7, ey + 4.8, 1.1)
+        ex = hx + side_ear * 28.5
+        ey = hy + 13.5 + hair_dy * 0.35
+        m_ear = capsule_mask(ex, ey, ex + side_ear * 0.5, ey + 4.2, 0.95)
+        m_ears |= _dilate4(m_ear)
         _paint(body, _dilate4(m_ear) & ~m_ear, PAL['OUT'])
         _paint(body, m_ear, PAL['CUFF_HI'])
 
-    # === 8. TOUCA COESA E MACIA + LACO 100% ESTATICO NA TOUCA ===
-    bh_x, bh_y = hx - 1.5, hy - 29.0
-    m_beanie_ear_l = superellipse_mask(bh_x - 24.5, bh_y - 6.0, 11.0, 9.2, power=2.15, angle_deg=-26.0)
-    m_beanie_ear_r = superellipse_mask(bh_x + 19.5, bh_y - 16.5, 9.4, 13.0, power=2.15, angle_deg=14.0)
-    m_beanie_dome = superellipse_mask(bh_x + 1.0, bh_y + 1.5, 31.5, 18.5, power=2.3, angle_deg=-7.0)
-    m_beanie_all = m_beanie_ear_l | m_beanie_ear_r | m_beanie_dome
+    # Contorno inferior nitido do queixo + COLEIRA PRETA COM 2 PINOS BRANCOS (APOS CABECA E CABELO!)
+    chin_outline = _dilate4(m_head) & ~m_head & (PY >= hy + 12.0)
+    _paint(body, chin_outline, PAL['OUT'])
+
+    choker_pts = cubic_bezier((cx - 11.5, jy - 14.5), (cx - 4.0, jy - 13.0), (cx + 4.0, jy - 13.0), (cx + 11.5, jy - 14.5), 14)
+    m_choker_band = np.zeros((CH, CW), dtype=bool)
+    for (x0, y0), (x1, y1) in zip(choker_pts[:-1], choker_pts[1:]):
+        m_choker_band |= capsule_mask(x0, y0, x1, y1, 2.5)
+    _paint(body, m_choker_band, PAL['OUT'])
+    m_choker_core = _erode4(m_choker_band, steps=1)
+    stud_l = superellipse_mask(cx - 4.2, jy - 13.5, 1.05, 1.05, 2.2) & m_choker_core
+    stud_r = superellipse_mask(cx + 4.2, jy - 13.5, 1.05, 1.05, 2.2) & m_choker_core
+    _paint(body, stud_l | stud_r, PAL['SKIN'])
+    masks['choker_band'] = m_choker_band
+
+    # === 8. TOUCA COESA E ABA EM CAPSULA CONTINUA + LACO ESTATICO ===
+    bh_x, bh_y = hx - 1.5, hy - 26.5
+    cuff_mid_pts = cubic_bezier(
+        (bh_x - 30.0, bh_y + 17.5),
+        (bh_x - 10.0, bh_y + 7.5),
+        (bh_x + 11.0, bh_y + 4.5),
+        (bh_x + 29.5, bh_y + 8.5),
+        24,
+    )
+    pts_x = np.array([p[0] for p in cuff_mid_pts])
+    pts_y = np.array([p[1] for p in cuff_mid_pts])
+    cuff_y_col = np.interp(PX[0], pts_x, pts_y)
+    cuff_mid_y_grid = np.broadcast_to(cuff_y_col[None, :], (CH, CW))
+
+    m_beanie_ear_l = superellipse_mask(bh_x - 25.0, bh_y - 3.0, 9.8, 8.2, power=2.15, angle_deg=-26.0)
+    m_beanie_ear_r = superellipse_mask(bh_x + 17.5, bh_y - 16.0, 8.4, 12.2, power=2.15, angle_deg=11.0)
+    m_beanie_dome = superellipse_mask(bh_x + 0.5, bh_y + 2.0, 29.5, 16.8, power=2.25, angle_deg=-10.5)
+    m_beanie_all = (m_beanie_ear_l | m_beanie_ear_r | m_beanie_dome) & (PY <= cuff_mid_y_grid)
 
     _paint(body, m_beanie_all, PAL['HAT'])
-    _paint(body, m_beanie_all & superellipse_mask(bh_x - 10, bh_y - 7, 22.0, 11.8, 2.0, -7.0), PAL['HAT_HI'])
-    _paint(body, m_beanie_all & superellipse_mask(bh_x + 21, bh_y + 8, 13.0, 9.0, 2.0, -7.0), PAL['HAT_DK'])
-    _paint(body, superellipse_mask(bh_x - 24.5, bh_y - 5.5, 5.2, 3.6, power=2.0, angle_deg=-26.0), PAL['CUFF_DK'])
-    _paint(body, superellipse_mask(bh_x + 19.5, bh_y - 16.0, 4.2, 6.8, power=2.0, angle_deg=14.0), PAL['CUFF_DK'])
+    _paint(body, m_beanie_all & superellipse_mask(bh_x - 10, bh_y - 6, 21.0, 11.2, 2.0, -9.0), PAL['HAT_HI'])
+    _paint(body, m_beanie_all & superellipse_mask(bh_x + 20, bh_y + 6, 12.5, 8.5, 2.0, -9.0), PAL['HAT_DK'])
+    _paint(body, superellipse_mask(bh_x - 25.0, bh_y - 2.5, 4.8, 3.3, power=2.0, angle_deg=-26.0) & m_beanie_all, PAL['CUFF_DK'])
+    _paint(body, superellipse_mask(bh_x + 17.5, bh_y - 15.5, 3.8, 6.2, power=2.0, angle_deg=11.0) & m_beanie_all, PAL['CUFF_DK'])
 
-    cuff_top = cubic_bezier((bh_x - 31, bh_y + 15), (bh_x - 12, bh_y + 5), (bh_x + 12, bh_y + 2), (bh_x + 31, bh_y + 7), 18)
-    cuff_bot = cubic_bezier((bh_x + 31, bh_y + 14), (bh_x + 12, bh_y + 9), (bh_x - 12, bh_y + 12), (bh_x - 31, bh_y + 22), 18)
-    m_cuff = poly_mask(body, cuff_top + cuff_bot)
+    m_cuff = np.zeros((CH, CW), dtype=bool)
+    for (x0, y0), (x1, y1) in zip(cuff_mid_pts[:-1], cuff_mid_pts[1:]):
+        m_cuff |= capsule_mask(x0, y0, x1, y1, 3.7)
+    _paint(body, _dilate4(m_cuff) & ~m_cuff, PAL['OUT'])
     _paint(body, m_cuff, PAL['CUFF'])
-    _paint(body, m_cuff & superellipse_mask(bh_x - 3, bh_y + 7, 26.0, 4.5, 2.0, -7.0), PAL['CUFF_HI'])
-    curve_stroke(body, cuff_top, 0.55, PAL['OUT'])
-    for rx in range(-22, 26, 7):
-        by_r = bh_y + 6.0 + (rx + 2) * (rx + 2) * 0.008 - rx * 0.12
-        curve_stroke(body, [(bh_x + rx, by_r), (bh_x + rx - 1.8, by_r + 5.2)], 0.55, PAL['HAT_DK'])
+    _paint(body, m_cuff & (PY <= cuff_mid_y_grid - 0.6), PAL['CUFF_HI'])
+    m_cuff_inner = _erode4(m_cuff, steps=1)
+    for idx_r in range(3, len(cuff_mid_pts) - 2, 4):
+        rx0, ry0 = cuff_mid_pts[idx_r - 1]
+        rx1, ry1 = cuff_mid_pts[idx_r + 1]
+        tx, ty_r = rx1 - rx0, ry1 - ry0
+        nrm = max(1e-6, math.hypot(tx, ty_r))
+        nx, ny_r = -ty_r / nrm, tx / nrm
+        mx_r, my_r = cuff_mid_pts[idx_r]
+        rib_m = capsule_mask(mx_r - nx * 2.8, my_r - ny_r * 2.8, mx_r + nx * 2.8, my_r + ny_r * 2.8, 0.52) & m_cuff_inner
+        _paint(body, rib_m, PAL['HAT_DK'])
+
+    masks['beanie_dome'] = m_beanie_all
+    masks['beanie_cuff'] = m_cuff
 
     # Brasao de morcego + asinhas brancas curvas na testa da touca
-    bc_x, bc_y = bh_x + 2.5, bh_y - 4.0
+    bc_x, bc_y = bh_x + 2.5, bh_y - 3.5
     for bs in (-1, 1):
         b_wing = cubic_bezier(
             (bc_x + bs * 5, bc_y + 1),
@@ -655,8 +639,8 @@ def build_character_pose(
     _paint(body, capsule_mask(bc_x + 2.3, bc_y + 0.2, bc_x + 2.3, bc_y + 0.7, 0.85), PAL['OUT'])
 
     # Lacinho roxo 100% ESTATICO preso a touca (ZERO balanco proprio!)
-    bw_x, bw_y = bh_x - 19.5, bh_y + 1.0
-    ang_b = math.radians(-32.0)
+    bw_x, bw_y = bh_x - 19.5, bh_y + 1.5
+    ang_b = math.radians(-34.0)
     ca, sa = math.cos(ang_b), math.sin(ang_b)
 
     def rot_pt(px_l, py_l):
@@ -679,6 +663,73 @@ def build_character_pose(
     ys_b, xs_b = np.nonzero(m_bow)
     masks['bow_rel_offset'] = (float(xs_b.mean() + 0.5 - bh_x), float(ys_b.mean() + 0.5 - bh_y))
 
+    # === 8.5 VARINHA INTEIRA NA FRENTE DA CABECA/CABELO (REFERENCIAL LOCAL RIGIDO) ===
+    th_w = math.radians(wand_angle)
+    ux, uy = math.sin(th_w), -math.cos(th_w)
+    vx, vy = math.cos(th_w), math.sin(th_w)
+    w_bot_x, w_bot_y = hand_r_cx - ux * 11.0, hand_r_cy - uy * 11.0
+    w_top_x, w_top_y = hand_r_cx + ux * 27.5, hand_r_cy + uy * 27.5
+
+    def wand_pt(lx, ly):
+        return (w_top_x + lx * vx + ly * ux, w_top_y + lx * vy + ly * uy)
+
+    def wand_local_ellipse(lcx, lcy, rlx, rly, pwr=2.0):
+        px_c, py_c = wand_pt(lcx, lcy)
+        dlx = (PX - px_c) * vx + (PY - py_c) * vy
+        dly = (PX - px_c) * ux + (PY - py_c) * uy
+        return (np.abs(dlx / rlx) ** pwr + np.abs(dly / rly) ** pwr) <= 1.0
+
+    # 1) Cabo reto com contorno limpo sobre manga/asa
+    m_wand_shaft = capsule_mask(w_bot_x, w_bot_y, w_top_x, w_top_y, 1.85)
+    _paint(body, _dilate4(m_wand_shaft) & ~m_wand_shaft, PAL['OUT'])
+    _paint(body, m_wand_shaft, PAL['PUR'])
+    _paint(body, capsule_mask(w_bot_x - 0.8 * vx, w_bot_y - 0.8 * vy, w_top_x - 0.8 * vx, w_top_y - 0.8 * vy, 0.75) & m_wand_shaft, PAL['PUR_HI'])
+
+    # 2) Mao direita segurando o cabo por cima
+    _paint(body, _dilate4(m_hand_r) & ~m_hand_r, PAL['OUT'])
+    _paint(body, m_hand_r, PAL['SKIN'])
+
+    # 3) Mini-asas brancas inteiras que batem na frente do cabelo/asas
+    mw_tip_ly = 2.5 * wand_flap
+    mw_span = 1.0 - 0.16 * max(0.0, wand_flap)
+    m_wand_wings = np.zeros((CH, CW), dtype=bool)
+    for ws in (-1, 1):
+        w_wing = cubic_bezier(
+            wand_pt(ws * 5.2, -1.0),
+            wand_pt(ws * (10.5 * mw_span), 2.5 + mw_tip_ly * 0.7),
+            wand_pt(ws * (15.2 * mw_span), -0.5 + mw_tip_ly),
+            wand_pt(ws * 5.4, -3.8),
+            12,
+        )
+        m_ww = poly_mask(body, w_wing)
+        m_wand_wings |= m_ww
+        _paint(body, _dilate4(m_ww) & ~m_ww, PAL['OUT'])
+        _paint(body, m_ww, PAL['SKIN'])
+
+    # 4) Ponta de morcego na frente de tudo
+    m_wand_bat = (
+        wand_local_ellipse(0.0, 0.0, 6.6, 3.8, 2.0) |
+        poly_mask(body, [wand_pt(-6.2, 0.2), wand_pt(-6.4, 5.0), wand_pt(-1.4, 1.8)]) |
+        poly_mask(body, [wand_pt(6.2, 0.2), wand_pt(6.4, 5.0), wand_pt(1.4, 1.8)])
+    )
+    _paint(body, _dilate4(m_wand_bat) & ~m_wand_bat, PAL['OUT'])
+    _paint(body, m_wand_bat, PAL['PUR'])
+    _paint(body, m_wand_bat & wand_local_ellipse(-1.2, 1.8, 6.2, 2.4, 2.0), PAL['PUR_HI'])
+    _paint(body, wand_local_ellipse(-2.3, -0.2, 0.9, 1.1, 2.0), PAL['OUT'])
+    _paint(body, wand_local_ellipse(2.3, -0.2, 0.9, 1.1, 2.0), PAL['OUT'])
+
+    m_wand_excl = _dilate4(m_wand_shaft | m_hand_r | m_wand_bat | m_wand_wings | m_hair_back | m_hair_total | m_choker_band | m_head | m_ears)
+    masks['jacket_interior'] = (
+        _erode4(m_jack_l | m_jack_r | m_sleeve_l | m_sleeve_r, steps=2)
+        & ~m_lap_l & ~m_lap_r & ~m_patch_x & ~m_hp & ~m_shirt & ~m_hand_l & ~m_wand_excl
+    )
+    masks['wand_shaft'] = m_wand_shaft & ~m_hand_r
+    masks['wand_topper'] = m_wand_bat
+    masks['wand_wings'] = m_wand_wings & ~_dilate4(m_wand_bat)
+    masks['wand_tip'] = (float(w_top_x), float(w_top_y))
+    m_head_hair_beanie = m_head | m_hair_back | m_hair_total | m_beanie_all | m_cuff
+    masks['head_hair_beanie'] = m_head_hair_beanie
+
     # === 9. CONTORNO EXTERNO UNICO DA PERSONAGEM ===
     body.contorno(PAL['OUT'], diag=False, fora=True)
 
@@ -686,26 +737,38 @@ def build_character_pose(
     final.colar(wings, 0, 0)
     final.colar(body, 0, 0)
 
+    spark_coords = []
     if include_sparkles:
+        safe_zone = _dilate4(m_head_hair_beanie)
         sparks = [
-            (w_top_x + 9, w_top_y - 6, PAL['SPK_Y'], 0),
-            (w_top_x - 9, w_top_y - 7, PAL['SPK_C'], 9),
-            (w_top_x + 12, w_top_y + 7, PAL['SPK_P'], 18),
+            (w_top_x + 10, w_top_y - 7, PAL['SPK_Y'], 0),
+            (w_top_x + 1, w_top_y - 11, PAL['SPK_C'], 9),
+            (w_top_x + 13, w_top_y + 5, PAL['SPK_P'], 18),
             (13, 72, PAL['SPK_C'], 24),
             (18, 102, PAL['SPK_Y'], 13),
         ]
         for sx, sy_s, col, off in sparks:
             ph = (spark_phase + off) % TOTAL_FRAMES
             ix, iy = int(round(sx)), int(round(sy_s))
+            if not (1 <= ix < CW - 1 and 1 <= iy < CH - 1):
+                continue
+            if safe_zone[iy, ix]:
+                continue
             if ph < 7:
                 final.px(ix, iy, col)
+                spark_coords.append((ix, iy))
             elif ph < 16:
-                final.px(ix, iy, PAL['SKIN'])
-                for ddx, ddy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    final.px(ix + ddx, iy + ddy, col)
+                pts_s = [(ix, iy), (ix - 1, iy), (ix + 1, iy), (ix, iy - 1), (ix, iy + 1)]
+                if all(not m_head_hair_beanie[py_s, px_s] for px_s, py_s in pts_s):
+                    final.px(ix, iy, PAL['SKIN'])
+                    for ddx, ddy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        final.px(ix + ddx, iy + ddy, col)
+                    spark_coords.extend(pts_s)
             elif ph < 24:
                 final.px(ix, iy, col)
+                spark_coords.append((ix, iy))
 
+    masks['spark_coords'] = spark_coords
     return final, masks
 
 
@@ -763,7 +826,7 @@ def main():
     outputs = []
 
     for rname in reactions:
-        t, msk = build_character_pose(reaction=rname, wand_angle=20.5, include_sparkles=True, spark_phase=9)
+        t, msk = build_character_pose(reaction=rname, wand_angle=17.5, include_sparkles=True, spark_phase=9)
         reaction_arrays[rname] = t.a
         if rname == 'wink':
             base_masks = msk
@@ -820,7 +883,7 @@ def main():
         arm_l_dy = math.cos(ph) * 1.5
         arm_r_dx = math.sin(ph) * 2.2
         arm_r_dy = -math.cos(ph) * 2.4
-        wand_angle = 20.5 + math.sin(ph - 0.3) * 8.0
+        wand_angle = 17.5 + math.sin(ph - 0.3) * 7.5
 
         # Expressao segurada por 1.28s (quadros 18..33) para leitura humana clara!
         react = 'happy' if 18 <= i <= 33 else 'wink'
@@ -882,15 +945,15 @@ def main():
     forja_saida.png(rev, rev_path, k=1)
     outputs.append(rev_path)
 
-    # Close-up 3x da zona jaqueta + brinco + varinha + franja para comprovar zero riscos soltos
-    zoom_crop = Image.fromarray(reaction_arrays['wink'], 'RGBA').crop((24, 44, 118, 134))
+    # Close-up 3x cobrindo aba esquerda da touca, cabelo/4 mechas roxas, coleira com 2 pinos e varinha na frente
+    zoom_crop = Image.fromarray(reaction_arrays['wink'], 'RGBA').crop((14, 16, 122, 128))
     zoom_bg = Image.new('RGBA', zoom_crop.size, (14, 7, 26, 255))
     zoom_bg.alpha_composite(zoom_crop)
     zoom_path = os.path.join(out_dir, 'pyxie-mascot-zoom-check.png')
     zoom_bg.resize((zoom_crop.width * 3, zoom_crop.height * 3), Image.Resampling.NEAREST).save(zoom_path)
     outputs.append(zoom_path)
 
-    # Comparativo lado a lado: original pyxie-hero.png vs Pixel Art Pyxie v4
+    # Comparativo lado a lado: original pyxie-hero.png vs Pixel Art Pyxie v5
     comp_w, comp_h = 620, 380
     comp_im = Image.new('RGBA', (comp_w, comp_h), (14, 7, 26, 255))
     if os.path.isfile(hero_path):
@@ -899,12 +962,12 @@ def main():
         target_w = int(round(hero.width * (target_h / float(hero.height))))
         hero_rs = hero.resize((target_w, target_h), Image.Resampling.LANCZOS)
         comp_im.alpha_composite(hero_rs, (55, 22))
-    v4_im = Image.fromarray(reaction_arrays['wink'], 'RGBA').resize((CW * SCALE, CH * SCALE), Image.Resampling.NEAREST)
-    comp_im.alpha_composite(v4_im, (330, 14))
+    v5_im = Image.fromarray(reaction_arrays['wink'], 'RGBA').resize((CW * SCALE, CH * SCALE), Image.Resampling.NEAREST)
+    comp_im.alpha_composite(v5_im, (330, 14))
     comp_tela = Tela(comp_w, comp_h)
     comp_tela.a = np.array(comp_im)
     texto_grande(comp_tela, 68, 344, 'ORIGINAL HERO', '#E9D5FF', k=2)
-    texto_grande(comp_tela, 355, 344, 'PIXEL ART V4', '#9EF0FF', k=2)
+    texto_grande(comp_tela, 355, 344, 'PIXEL ART V5', '#9EF0FF', k=2)
     comp_path = os.path.join(out_dir, 'pyxie-mascot-comparison.png')
     forja_saida.png(comp_tela, comp_path, k=1)
     outputs.append(comp_path)

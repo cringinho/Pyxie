@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Auditor automatizado da mascote Pyxie em Pixel Art (Forja v4).
+Auditor automatizado da mascote Pyxie em Pixel Art (Forja v5).
 Usa os portoes oficiais de E:\\BRAIN\\forja\\motor\\pixelart\\portoes.py alem de portoes
 geometricos e temporais especificos contra todos os defeitos apontados pelo dono:
 - G1 corpo_unico: 1 componente conexo principal (excluindo brilhos declarados)
@@ -15,6 +15,9 @@ geometricos e temporais especificos contra todos os defeitos apontados pelo dono
 - G10 sem_cortes_retos: nenhuma fronteira reta horizontal ou vertical > 7 px dentro da jaqueta
 - G11 ponta_varinha_alinhada: ponta de morcego alinhada ao angulo do cabo (<= 6 deg) e travada na ponta + mini-asas batendo
 - G12 ritmo_asas_e_expressao: asas feericas batem rapido (>= 6 ciclos vs 1 do corpo) e expressao facial dura >= 1000 ms
+- G13 colar_visivel: coleira preta visivel entre o queixo e a blusa com 2 pinos brancos separados do rosto
+- G14 varinha_frente: varinha e mini-asas desenhadas na frente da cabeca/cabelo sem recorte nem brilhos soltos no cabelo
+- G15 touca_consistente: aba da touca continua sem sobra da copa escura abaixo da aba
 """
 from __future__ import annotations
 
@@ -288,6 +291,116 @@ def audit_wings_and_expression_pacing(
     }
 
 
+def _dilate4_bool(mask: np.ndarray) -> np.ndarray:
+    viz = np.zeros_like(mask, dtype=bool)
+    viz[1:, :] |= mask[:-1, :]
+    viz[:-1, :] |= mask[1:, :]
+    viz[:, 1:] |= mask[:, :-1]
+    viz[:, :-1] |= mask[:, 1:]
+    return viz
+
+
+def audit_choker_visible(
+    base_arr: np.ndarray,
+    choker_mask: np.ndarray,
+    head_mask: np.ndarray,
+) -> dict:
+    """G13: colar escuro visivel com >= 2 pinos brancos separados do rosto branco."""
+    rgb = base_arr[:, :, :3].astype(np.int32)
+    alpha_ok = base_arr[:, :, 3] == 255
+    is_dark = alpha_ok & (rgb[:, :, 0] <= 60) & (rgb[:, :, 1] <= 60) & (rgb[:, :, 2] <= 60)
+    is_white = alpha_ok & (rgb[:, :, 0] >= 230) & (rgb[:, :, 1] >= 230) & (rgb[:, :, 2] >= 230)
+
+    dark_px = int((choker_mask & is_dark).sum())
+    studs_mask = choker_mask & is_white
+    stud_sizes = [s for s in _count_components(studs_mask) if s >= 3]
+    white_face = head_mask & is_white
+    bleed_px = int((studs_mask & _dilate4_bool(white_face)).sum())
+
+    ok = (dark_px >= 35) and (len(stud_sizes) >= 2) and (bleed_px == 0)
+    return {
+        "ok": bool(ok),
+        "px_faixa_escura": dark_px,
+        "pinos_brancos": len(stud_sizes),
+        "vazamento_rosto_px": bleed_px,
+    }
+
+
+def audit_wand_in_front(
+    base_arr: np.ndarray,
+    wand_topper_mask: np.ndarray,
+    wand_wings_mask: np.ndarray,
+    head_hair_beanie_mask: np.ndarray,
+    spark_coords: list[tuple[int, int]],
+) -> dict:
+    """G14: varinha e mini-asas desenhadas na frente da cabeca/cabelo, 100% inteiras, zero brilhos no cabelo."""
+    rgb = base_arr[:, :, :3].astype(np.int32)
+    alpha_ok = base_arr[:, :, 3] == 255
+    is_white = alpha_ok & (rgb[:, :, 0] >= 240) & (rgb[:, :, 1] >= 240) & (rgb[:, :, 2] >= 240)
+
+    wings_total = int(wand_wings_mask.sum())
+    wings_white = wand_wings_mask & is_white
+    wings_ratio = int(wings_white.sum()) / float(max(1, wings_total))
+    wing_comps = [s for s in _count_components(wings_white) if s >= 10]
+
+    # Ponta de morcego: pixels roxos (#AC35E3/#D080F8) ou olhos escuros (#160E24)
+    is_purple = alpha_ok & (rgb[:, :, 2] >= 180) & (rgb[:, :, 0] >= 130) & (rgb[:, :, 1] <= 170)
+    is_eye_dark = alpha_ok & (rgb[:, :, 0] <= 35) & (rgb[:, :, 1] <= 25) & (rgb[:, :, 2] <= 50)
+    topper_total = int(wand_topper_mask.sum())
+    topper_valid = int((wand_topper_mask & (is_purple | is_eye_dark)).sum())
+    topper_ratio = topper_valid / float(max(1, topper_total))
+
+    sparks_on_head = 0
+    h, w = head_hair_beanie_mask.shape
+    for sx, sy in spark_coords:
+        if 0 <= sy < h and 0 <= sx < w and head_hair_beanie_mask[sy, sx]:
+            sparks_on_head += 1
+
+    ok = (wings_ratio >= 0.95) and (len(wing_comps) >= 2) and (topper_ratio >= 0.95) and (sparks_on_head == 0)
+    return {
+        "ok": bool(ok),
+        "cobertura_miniasas_brancas": round(wings_ratio, 4),
+        "componentes_miniasas": len(wing_comps),
+        "cobertura_morcego": round(topper_ratio, 4),
+        "brilhos_sobre_cabeca": sparks_on_head,
+    }
+
+
+def audit_beanie_consistency(
+    beanie_dome_mask: np.ndarray,
+    beanie_cuff_mask: np.ndarray,
+) -> dict:
+    """G15: aba da touca continua (1 componente) sem sobra da copa abaixo da aba."""
+    cuff_comps = _count_components(beanie_cuff_mask)
+    h, w = beanie_cuff_mask.shape
+    overhang_px = 0
+    heights = []
+    xs_cols = [x for x in range(w) if beanie_cuff_mask[:, x].any()]
+    for x in xs_cols:
+        ys_c = np.nonzero(beanie_cuff_mask[:, x])[0]
+        y_max_c = int(ys_c.max())
+        heights.append(int(ys_c.max() - ys_c.min() + 1))
+        if beanie_dome_mask[:, x].any():
+            overhang_px += int(beanie_dome_mask[y_max_c + 1:, x].sum())
+
+    if len(heights) > 8:
+        interior = heights[4:-4]
+        min_h = min(interior)
+        max_h = max(interior)
+    else:
+        min_h = min(heights) if heights else 0
+        max_h = max(heights) if heights else 0
+
+    ok = (len(cuff_comps) == 1) and (overhang_px == 0) and (min_h >= 5) and ((max_h - min_h) <= 4)
+    return {
+        "ok": bool(ok),
+        "componentes_aba": len(cuff_comps),
+        "sobra_copa_abaixo_px": overhang_px,
+        "altura_min_interior_px": min_h,
+        "variacao_altura_px": int(max_h - min_h),
+    }
+
+
 def run_pyxie_audit(
     *,
     reaction_arrays: dict[str, np.ndarray],
@@ -298,7 +411,7 @@ def run_pyxie_audit(
     report_path: str,
     frame_duration_ms: int = 80,
 ) -> tuple[dict, float]:
-    rel = portoes.Relatorio("pyxie_mascot_v4")
+    rel = portoes.Relatorio("pyxie_mascot_v5")
     base_arr = reaction_arrays["wink"]
     allowed_rgb = [tuple(int(h.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for h in palette_hex]
 
@@ -372,6 +485,28 @@ def run_pyxie_audit(
         meta_masks["anim_wing_flaps"],
         meta_masks["anim_reactions"],
         frame_duration_ms=frame_duration_ms,
+    ))
+
+    # G13: colar visivel com 2 pinos brancos separados do rosto
+    rel.add("G13_colar_visivel", "colar_visivel_com_pinos", audit_choker_visible(
+        base_arr,
+        meta_masks["choker_band"],
+        meta_masks["head"],
+    ))
+
+    # G14: varinha desenhada na frente da cabeca/cabelo sem recorte e zero brilhos no cabelo
+    rel.add("G14_varinha_frente", "varinha_na_frente_sem_recorte", audit_wand_in_front(
+        base_arr,
+        meta_masks["wand_topper"],
+        meta_masks["wand_wings"],
+        meta_masks["head_hair_beanie"],
+        meta_masks["spark_coords"],
+    ))
+
+    # G15: touca e aba continuas sem sobra da copa abaixo da aba
+    rel.add("G15_touca_consistente", "touca_e_aba_continuas", audit_beanie_consistency(
+        meta_masks["beanie_dome"],
+        meta_masks["beanie_cuff"],
     ))
 
     passed = sum(1 for item in rel.itens if item["ok"])
