@@ -1,6 +1,16 @@
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+
+// Isola data/ em pasta temporária se não houver PYXIE_DATA_DIR externo, evitando vazar fixtures (SensoryCare / art_target_*) para produção.
+if (!process.env.PYXIE_DATA_DIR) {
+  const isolated = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-hyperfokus-test-'));
+  process.env.PYXIE_DATA_DIR = isolated;
+  process.on('exit', () => {
+    try { fs.rmSync(isolated, { recursive: true, force: true }); } catch (_) {}
+  });
+}
 
 console.log('⚡ Iniciando suíte de testes: Pyxie Hyperfokus (Fase 0 - Fundação)...');
 
