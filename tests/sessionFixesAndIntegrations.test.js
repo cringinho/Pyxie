@@ -152,6 +152,37 @@ async function run() {
   // Outra guilda que não seja a Cringelândia nunca recebe quest/aviso
   assert.strictEqual(holidayEvents.recordQuestAction('1564375898851909653', u1, 'ritual', { now: baseTime }).credited, false);
 
+  // 7. Opção A (Votação Ano Novo: desligada por padrão, sem autovoto, limite de 3 votos) + lembrete 25/12 no #pyxie
+  const subId = holidayEvents.serializeGuildState(hg).newYear.submissions[0].id;
+  assert.strictEqual(holidayEvents.toggleNewYearVote(hg, subId, u2).reason, 'voting_closed');
+  holidayEvents.updateConfig(hg, { newYear: { votingOpen: true, maxVotesPerUser: 3 } }, { actorId: u1 });
+  assert.strictEqual(holidayEvents.toggleNewYearVote(hg, subId, u1).reason, 'self_vote_forbidden');
+  const vAdd = holidayEvents.toggleNewYearVote(hg, subId, u2);
+  assert.strictEqual(vAdd.ok, true);
+  assert.strictEqual(vAdd.voteCount, 1);
+  const vRem = holidayEvents.toggleNewYearVote(hg, subId, u2);
+  assert.strictEqual(vRem.action, 'removed');
+  assert.strictEqual(vRem.voteCount, 0);
+
+  // Lembrete 25/12 no #pyxie só dispara em 2026-12-25 >= 10h BRT e apenas 1x
+  let reminderSentText = '';
+  const fakeReminderClient = {
+    channels: {
+      fetch: async () => ({
+        send: async (p) => {
+          reminderSentText = p.content;
+          return { id: 'rem-1' };
+        },
+      }),
+    },
+  };
+  assert.strictEqual((await holidayEvents.checkDec25Reminder(fakeReminderClient, { now: new Date('2026-12-24T15:00:00Z') })).sent, false);
+  const r1 = await holidayEvents.checkDec25Reminder(fakeReminderClient, { now: new Date('2026-12-25T14:00:00Z') }); // 11h BRT
+  assert.strictEqual(r1.sent, true);
+  assert.ok(reminderSentText.includes('<@214153735281180673>'));
+  const r2 = await holidayEvents.checkDec25Reminder(fakeReminderClient, { now: new Date('2026-12-25T18:00:00Z') });
+  assert.strictEqual(r2.sent, false, 'lembrete 25/12 nunca deve disparar duas vezes');
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');
 }

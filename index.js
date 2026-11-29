@@ -472,6 +472,12 @@ client.once(Events.ClientReady, async () => {
   } catch (err) {
     console.warn('[SanctumSync] Não foi possível iniciar poller:', err.message);
   }
+  try {
+    const holidayEvents = require('./src/services/holidayEventsService');
+    holidayEvents.startHolidayScheduler(client);
+  } catch (err) {
+    console.warn('[HolidayEvents] Não foi possível iniciar agendador:', err.message);
+  }
   setInterval(() => {
     checkAndDispatchBatch(client).catch((err) => console.error('[welcomeCheckin] Erro no agendador:', err.message));
   }, 15 * 60 * 1000);
@@ -747,6 +753,16 @@ client.on(Events.MessageCreate, async (message) => {
     await message.reply(t('common.actionError', message)).catch(() => null);
   } finally {
     const durationMs = Date.now() - startTime;
+    if (success && message.guildId && message.author?.id) {
+      try {
+        const lowerCmd = String(cmd || '').toLowerCase();
+        if (['daily', 'diario', 'tarot'].includes(lowerCmd)) {
+          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'ritual');
+        } else if (['votar', 'vote'].includes(lowerCmd)) {
+          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'support');
+        }
+      } catch (_) {}
+    }
     recordCommand({
       name: cmd,
       type: 'prefix',
@@ -903,6 +919,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       incrementCommand();
       recordUniqueUser(interaction.user.id);
       await tarotCommand.executeButton({ interaction });
+      try {
+        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+      } catch (_) {}
       return;
     }
 
@@ -931,8 +950,19 @@ client.on(Events.InteractionCreate, async (interaction) => {
       incrementCommand();
       recordUniqueUser(interaction.user.id);
       await dailyCommand.handleDailyInteraction(interaction);
+      try {
+        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+      } catch (_) {}
       return;
     }
+
+    try {
+      const holidayEvents = require('./src/services/holidayEventsService');
+      if (holidayEvents.isHolidayButton(interaction)) {
+        await holidayEvents.handleHolidayButton(interaction);
+        return;
+      }
+    } catch (_) {}
 
     if (typeof rankingCommand?.isRankingInteraction === 'function' && rankingCommand.isRankingInteraction(interaction)) {
       incrementCommand();

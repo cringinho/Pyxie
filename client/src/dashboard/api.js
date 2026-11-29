@@ -220,4 +220,8 @@ export const api = {
   addNewYearSubmission: (guildId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions`, { method: 'POST', body }),
   updateNewYearSubmission: (guildId, subId, body) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions/${encodeURIComponent(subId)}`, { method: 'PATCH', body }),
   drawNewYearParticipant: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/draw`, { method: 'POST', body: {} }),
+  publishHolidayAnnouncement: (guildId, kind) => request(`/api/dashboard/guilds/${guildId}/holiday-events/publish`, { method: 'POST', body: { kind } }),
+  openNewYearVoting: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/voting/open`, { method: 'POST', body: {} }),
+  closeNewYearVoting: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/voting/close`, { method: 'POST', body: {} }),
+  clearNewYearVotes: (guildId, subId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions/${encodeURIComponent(subId)}/clear-votes`, { method: 'POST', body: {} }),
 };

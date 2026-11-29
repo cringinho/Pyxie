@@ -2379,6 +2379,35 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     }
   });
 
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/publish', requireSession, requireGuild, requireCringelandiaAdmin, async (req, res) => {
+    const kind = req.body?.kind === 'newYear' ? 'newYear' : 'christmas';
+    try {
+      const result = await bridge.request('HOLIDAY_PUBLISH_ANNOUNCEMENT', { guildId: req.params.guildId, kind, actor: actorFromReq(req) }, { timeoutMs: 15000 });
+      return res.json({ success: true, ...result });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || err.message || 'publish_failed' });
+    }
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/voting/open', requireSession, requireGuild, requireCringelandiaAdmin, async (req, res) => {
+    try {
+      const result = await bridge.request('HOLIDAY_OPEN_NY_VOTING', { guildId: req.params.guildId, actor: actorFromReq(req) }, { timeoutMs: 25000 });
+      return res.json({ success: true, posted: result.posted, data: result.state });
+    } catch (err) {
+      return res.status(400).json({ success: false, error: err.code || err.message || 'voting_open_failed' });
+    }
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/voting/close', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    return res.json({ success: true, data: svc.closeNewYearVoting(req.params.guildId, actorFromReq(req)) });
+  });
+
+  router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/submissions/:subId/clear-votes', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    return res.json({ success: true, data: svc.clearSubmissionVotes(req.params.guildId, String(req.params.subId), actorFromReq(req)) });
+  });
+
   return router;
 }
 

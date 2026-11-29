@@ -200,6 +200,14 @@ const handlers = {
     const sanctum = require('./robloxSanctumSync');
     return sanctum.publishSanctumUpdate(payload, { client, source: 'webhook' });
   },
+  async HOLIDAY_PUBLISH_ANNOUNCEMENT(client, { guildId, kind = 'christmas', actor = {} } = {}) {
+    const svc = require('./holidayEventsService');
+    return svc.publishAnnouncement(client, guildId, kind, actor);
+  },
+  async HOLIDAY_OPEN_NY_VOTING(client, { guildId, actor = {} } = {}) {
+    const svc = require('./holidayEventsService');
+    return svc.openNewYearVoting(client, guildId, actor);
+  },
 };
 
 function registerBridgeHandler(type, fn) {

@@ -9,16 +9,20 @@
  */
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { EmbedBuilder } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
-const { CRINGELANDIA_GUILD_ID } = require('../config/scopes');
+const { CRINGELANDIA_GUILD_ID, OWNER_SNOWFLAKE, HOMOLOGATION_CHANNEL_ID } = require('../config/scopes');
 
 const MAX_ADMIN_LOG = 100;
-const CHAT_MIN_CHARS = 15;
+const CHAT_MIN_CHARS = 8; // reduzido de 15 -> 8 para não punir respostas curtas naturais (mantém anti-spam de 20s)
 const CHAT_COOLDOWN_MS = 20 * 1000;
 const CHAT_MESSAGES_PER_QUEST = 5;
 const NOTICE_AUTO_DELETE_MS = 5 * 60 * 1000; // 5 minutos exatos
 const DISBOARD_BOT_ID = '302050872383242240';
+const PYXIE_STATUS_CHANNEL_ID = process.env.STARTUP_CHANNEL_ID || HOMOLOGATION_CHANNEL_ID || '1461937203214024891';
+const NY_VOTE_PREFIX = 'holiday_ny_vote:';
+
+let holidaySchedulerTimer = null;
 
 // Janela em memória de mensagens recentes (15 min) para detectar movimento real agora
 const recentActivityTimestamps = new Map(); // guildId -> number[]
@@ -105,9 +109,17 @@ function defaultGuildState() {
       uniqueRoleId: '',
       announceChannelId: '',
       submissionChannelId: '',
+      votingChannelId: '',
+      votingOpen: false,
+      maxVotesPerUser: 3,
+      recurringNoticeEnabled: false,
+      recurringIntervalMinutes: 180,
+      lastRecurringNoticeAt: 0,
+      reminderSent2026: false,
       startDate: '2026-12-26',
       endDate: '2027-01-10',
       submissions: [],
+      votes: {}, // { [submissionId]: string[] }
       draws: [],
     },
     hourlyActivity: Array(24).fill(0), // contagem real de mensagens por hora (0..23 BRT)
@@ -139,6 +151,7 @@ function getGuildState(guildId) {
       ...base.newYear,
       ...(saved.newYear || {}),
       submissions: Array.isArray(saved.newYear?.submissions) ? saved.newYear.submissions : [],
+      votes: saved.newYear?.votes && typeof saved.newYear.votes === 'object' ? saved.newYear.votes : {},
       draws: Array.isArray(saved.newYear?.draws) ? saved.newYear.draws : [],
     },
     hourlyActivity: hourly,
@@ -383,10 +396,12 @@ async function maybeSendRecurringQuestNotice(client, guildId, { now = new Date()
 async function onMessageCreate(message) {
   if (!message || message.guildId !== CRINGELANDIA_GUILD_ID) return;
 
-  // Detecta /bump do DISBOARD (bot oficial) para creditar quest de apoio
+  // Detecta /bump do DISBOARD (bot oficial) confirmando sucesso para creditar quest de apoio
   if (message.author?.id === DISBOARD_BOT_ID) {
     const bumperId = message.interaction?.user?.id || message.interactionMetadata?.user?.id;
-    if (bumperId) {
+    const embedText = (message.embeds || []).map((e) => `${e.title || ''} ${e.description || ''}`).join(' ');
+    const isSuccess = /bump done|bump feito|thumbsup|bem-sucedido|sucesso|check it out/i.test(embedText);
+    if (bumperId && isSuccess) {
       recordQuestAction(message.guildId, bumperId, 'support');
     }
     return;
@@ -394,8 +409,11 @@ async function onMessageCreate(message) {
 
   if (message.author?.bot) return;
 
-  // 1) Histograma real + quest de chat
-  recordChatMessage(message.guildId, message.author.id, message.content);
+  // 1) Histograma real + quest de chat (reage com 🎟️ ao completar a quest de 5 msgs)
+  const chatRes = recordChatMessage(message.guildId, message.author.id, message.content);
+  if (chatRes?.questResult?.credited) {
+    await message.react('🎟️').catch(() => null);
+  }
 
   // 2) Captura automática de artes no canal do Concurso de Ano Novo
   const state = getGuildState(message.guildId);
@@ -421,8 +439,9 @@ async function onMessageCreate(message) {
     }
   }
 
-  // 3) Aviso recorrente de quests em horário de movimento (apaga em 5 min)
+  // 3) Aviso recorrente de quests/concurso em horário de movimento (apaga em 5 min)
   await maybeSendRecurringQuestNotice(message.client, message.guildId).catch(() => null);
+  await maybeSendNewYearRecurringNotice(message.client, message.guildId).catch(() => null);
 }
 
 function serializeGuildState(guildId) {
@@ -444,9 +463,15 @@ function serializeGuildState(guildId) {
     })
     .sort((a, b) => b.coupons - a.coupons);
 
+  const votesMap = state.newYear.votes || {};
+  const submissionsWithVotes = (state.newYear.submissions || []).map((s) => ({
+    ...s,
+    voteCount: Array.isArray(votesMap[s.id]) ? votesMap[s.id].length : 0,
+  }));
+
   return {
     christmas: { ...state.christmas, participantsList: participants },
-    newYear: state.newYear,
+    newYear: { ...state.newYear, submissions: submissionsWithVotes },
     hourlyActivity: state.hourlyActivity,
     peakHours: getPeakHours(state.hourlyActivity),
     adminLog: state.adminLog,
@@ -483,6 +508,11 @@ function updateConfig(guildId, patch = {}, actor = {}) {
     if (typeof n.uniqueRoleId === 'string') dst.uniqueRoleId = n.uniqueRoleId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof n.announceChannelId === 'string') dst.announceChannelId = n.announceChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof n.submissionChannelId === 'string') dst.submissionChannelId = n.submissionChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof n.votingChannelId === 'string') dst.votingChannelId = n.votingChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof n.votingOpen === 'boolean') dst.votingOpen = n.votingOpen;
+    if (Number.isFinite(Number(n.maxVotesPerUser))) dst.maxVotesPerUser = Math.max(1, Math.min(10, Math.floor(Number(n.maxVotesPerUser))));
+    if (typeof n.recurringNoticeEnabled === 'boolean') dst.recurringNoticeEnabled = n.recurringNoticeEnabled;
+    if (Number.isFinite(Number(n.recurringIntervalMinutes))) dst.recurringIntervalMinutes = Math.max(30, Math.min(720, Math.floor(Number(n.recurringIntervalMinutes))));
     if (typeof n.startDate === 'string') dst.startDate = n.startDate.trim().slice(0, 20);
     if (typeof n.endDate === 'string') dst.endDate = n.endDate.trim().slice(0, 20);
   }
@@ -776,9 +806,249 @@ function buildNewYearContestEmbed(cfg = defaultGuildState().newYear) {
     .setFooter({ text: 'Pyxie • Festival de Arte de Ano Novo • Cringelândia' });
 }
 
+function buildNewYearNoticeEmbed(cfg = defaultGuildState().newYear) {
+  const E = HOLIDAY_EMOJIS;
+  return new EmbedBuilder()
+    .setColor(0xec4899)
+    .setTitle(`${E.firework}  Concurso de Desenho de Ano Novo!`)
+    .setDescription(
+      [
+        `Ainda dá tempo de mandar sua arte com o tema **"${cfg.theme || 'Como você vê a Cringelândia?'}"** concorrendo a **1x Gift Card de R$ 25,00**!  ${E.shootingStars}`,
+        '',
+        `- Vale digital, caderno/papel, pixel art, colagem ou tirinha (apenas arte humana, sem IA)`,
+        `- Toda arte aprovada concorre também no sorteio entre participantes  ${E.purpleRibbon}`,
+        '',
+        `-# ${E.snowman}  Envios até \`${cfg.endDate}\` · Este aviso some sozinho em 5 minutos.`,
+      ].join('\n')
+    )
+    .setFooter({ text: 'Pyxie • Concurso de Ano Novo • Cringelândia' });
+}
+
+function toggleNewYearVote(guildId, submissionId, voterId) {
+  const state = getGuildState(guildId);
+  const ny = state.newYear;
+  if (!ny.votingOpen) return { ok: false, reason: 'voting_closed' };
+  const sub = (ny.submissions || []).find((s) => s.id === submissionId && s.status === 'approved');
+  if (!sub) return { ok: false, reason: 'submission_not_found' };
+  if (String(sub.userId) === String(voterId)) return { ok: false, reason: 'self_vote_forbidden' };
+
+  const votesMap = ny.votes || {};
+  const list = Array.isArray(votesMap[submissionId]) ? [...votesMap[submissionId]] : [];
+  const maxVotes = Math.max(1, Number(ny.maxVotesPerUser) || 3);
+
+  let action = 'added';
+  if (list.includes(voterId)) {
+    votesMap[submissionId] = list.filter((id) => id !== voterId);
+    action = 'removed';
+  } else {
+    const usedByVoter = Object.values(votesMap).reduce((acc, arr) => acc + (Array.isArray(arr) && arr.includes(voterId) ? 1 : 0), 0);
+    if (usedByVoter >= maxVotes) {
+      return { ok: false, reason: 'max_votes_reached', maxVotes, userVotesUsed: usedByVoter };
+    }
+    list.push(voterId);
+    votesMap[submissionId] = list;
+  }
+
+  ny.votes = votesMap;
+  saveGuildState(guildId, state);
+
+  const userVotesUsed = Object.values(votesMap).reduce((acc, arr) => acc + (Array.isArray(arr) && arr.includes(voterId) ? 1 : 0), 0);
+  return {
+    ok: true,
+    action,
+    submissionId,
+    title: sub.title,
+    voteCount: votesMap[submissionId].length,
+    userVotesUsed,
+    maxVotes,
+  };
+}
+
+function clearSubmissionVotes(guildId, submissionId, actor = {}) {
+  const state = getGuildState(guildId);
+  if (!state.newYear.votes) state.newYear.votes = {};
+  const prev = Array.isArray(state.newYear.votes[submissionId]) ? state.newYear.votes[submissionId].length : 0;
+  state.newYear.votes[submissionId] = [];
+  pushAdminLog(state, { ...actor, action: 'ny_clear_votes', targetId: submissionId, detail: `Anulados ${prev} voto(s)` });
+  saveGuildState(guildId, state);
+  return serializeGuildState(guildId);
+}
+
+function buildVotingCardPayload(sub, voteCount = 0, votingOpen = true) {
+  const E = HOLIDAY_EMOJIS;
+  const embed = new EmbedBuilder()
+    .setColor(0xec4899)
+    .setTitle(`${E.firework}  ${sub.title || 'Arte Participante'}`)
+    .setDescription(`Artista: **${sub.username || `<@${sub.userId}>`}**\n-# Vote nas suas artes favoritas (até 3 votos por pessoa; não vale votar na própria arte).`)
+    .setFooter({ text: `Pyxie • Votação de Ano Novo • ID ${sub.id}` });
+  if (sub.imageUrl && /^https:\/\//i.test(sub.imageUrl)) embed.setImage(sub.imageUrl);
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${NY_VOTE_PREFIX}${sub.id}`)
+      .setLabel(`❤️ Votar (${voteCount})`)
+      .setStyle(ButtonStyle.Primary)
+      .setDisabled(!votingOpen)
+  );
+  return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
+}
+
+async function openNewYearVoting(client, guildId, actor = {}) {
+  const state = getGuildState(guildId);
+  const ny = state.newYear;
+  if (!ny.votingChannelId) throw Object.assign(new Error('voting_channel_missing'), { code: 'voting_channel_missing' });
+  const approved = (ny.submissions || []).filter((s) => s.status === 'approved');
+  if (!approved.length) throw Object.assign(new Error('no_eligible_submissions'), { code: 'no_eligible_submissions' });
+  if (!client || !client.channels) throw Object.assign(new Error('bot_unavailable'), { code: 'bot_unavailable' });
+
+  const channel = await client.channels.fetch(ny.votingChannelId).catch(() => null);
+  if (!channel || typeof channel.send !== 'function') throw Object.assign(new Error('channel_not_found'), { code: 'channel_not_found' });
+
+  ny.votingOpen = true;
+  let posted = 0;
+  for (const sub of approved) {
+    const count = Array.isArray(ny.votes?.[sub.id]) ? ny.votes[sub.id].length : 0;
+    const sent = await channel.send(buildVotingCardPayload(sub, count, true)).catch(() => null);
+    if (sent) {
+      sub.voteMessageId = sent.id;
+      posted++;
+    }
+  }
+  pushAdminLog(state, { ...actor, action: 'ny_open_voting', detail: `Votação aberta no canal ${ny.votingChannelId} (${posted} artes postadas)` });
+  saveGuildState(guildId, state);
+  return { ok: true, posted, state: serializeGuildState(guildId) };
+}
+
+function closeNewYearVoting(guildId, actor = {}) {
+  const state = getGuildState(guildId);
+  state.newYear.votingOpen = false;
+  pushAdminLog(state, { ...actor, action: 'ny_close_voting', detail: 'Votação de Ano Novo encerrada' });
+  saveGuildState(guildId, state);
+  return serializeGuildState(guildId);
+}
+
+async function publishAnnouncement(client, guildId, kind = 'christmas', actor = {}) {
+  const state = getGuildState(guildId);
+  const cfg = kind === 'newYear' ? state.newYear : state.christmas;
+  const channelId = cfg.announceChannelId;
+  if (!channelId) throw Object.assign(new Error('announce_channel_missing'), { code: 'announce_channel_missing' });
+  if (!client || !client.channels) throw Object.assign(new Error('bot_unavailable'), { code: 'bot_unavailable' });
+
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel || typeof channel.send !== 'function') throw Object.assign(new Error('channel_not_found'), { code: 'channel_not_found' });
+
+  const embed = kind === 'newYear' ? buildNewYearContestEmbed(cfg) : buildChristmasAnnouncementEmbed(cfg);
+  const sent = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+  pushAdminLog(state, { ...actor, action: `publish_${kind}`, detail: `Anúncio publicado em ${channelId} (msg ${sent.id})` });
+  saveGuildState(guildId, state);
+  return { ok: true, messageId: sent.id, channelId };
+}
+
+async function maybeSendNewYearRecurringNotice(client, guildId, { now = new Date() } = {}) {
+  if (guildId !== CRINGELANDIA_GUILD_ID) return { send: false, reason: 'wrong_guild' };
+  const state = getGuildState(guildId);
+  const ny = state.newYear;
+  if (!ny.enabled || !ny.recurringNoticeEnabled || !ny.announceChannelId) return { send: false, reason: 'disabled_or_no_channel' };
+  const intervalMs = Math.max(30, Number(ny.recurringIntervalMinutes) || 180) * 60 * 1000;
+  const nowMs = now.getTime();
+  if (nowMs - (Number(ny.lastRecurringNoticeAt) || 0) < intervalMs) return { send: false, reason: 'cooldown' };
+  const hour = getBrtHour(now);
+  const peaks = getPeakHours(state.hourlyActivity);
+  const recentList = (recentActivityTimestamps.get(guildId) || []).filter((t) => nowMs - t <= 15 * 60 * 1000);
+  if (!peaks.hours.includes(hour) && recentList.length < 4) return { send: false, reason: 'off_peak_quiet' };
+  if (!client || !client.channels) return { send: false, reason: 'no_client' };
+
+  const channel = await client.channels.fetch(ny.announceChannelId).catch(() => null);
+  if (!channel || typeof channel.send !== 'function') return { send: false, reason: 'channel_not_found' };
+
+  ny.lastRecurringNoticeAt = nowMs;
+  saveGuildState(guildId, state);
+  const sent = await channel.send({ embeds: [buildNewYearNoticeEmbed(ny)], allowedMentions: { parse: [] } }).catch(() => null);
+  if (sent && typeof sent.delete === 'function') {
+    setTimeout(() => sent.delete().catch(() => null), NOTICE_AUTO_DELETE_MS).unref();
+  }
+  return { send: true, sent: Boolean(sent), messageId: sent?.id || null };
+}
+
+function isHolidayButton(interaction) {
+  return Boolean(interaction?.isButton?.() && String(interaction.customId || '').startsWith(NY_VOTE_PREFIX));
+}
+
+async function handleHolidayButton(interaction) {
+  if (!isHolidayButton(interaction)) return false;
+  const subId = String(interaction.customId).slice(NY_VOTE_PREFIX.length);
+  const res = toggleNewYearVote(interaction.guildId, subId, interaction.user.id);
+  if (!res.ok) {
+    const msgs = {
+      voting_closed: '🔒 A votação do Concurso de Ano Novo está encerrada no momento.',
+      submission_not_found: '❌ Esta arte não está mais disponível para votação.',
+      self_vote_forbidden: '🙅 Ei! Você não pode votar na sua própria arte — escolhe a de outros artistas da Cringelândia!',
+      max_votes_reached: `⚠️ Você já usou todos os seus **${res.maxVotes}** votos! Clique novamente em uma arte que já votou se quiser trocar.`,
+    };
+    await interaction.reply({ content: msgs[res.reason] || '❌ Não foi possível registrar seu voto.', ephemeral: true }).catch(() => null);
+    return true;
+  }
+
+  // Atualiza contador no botão da mensagem original
+  try {
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${NY_VOTE_PREFIX}${subId}`)
+        .setLabel(`❤️ Votar (${res.voteCount})`)
+        .setStyle(ButtonStyle.Primary)
+    );
+    await interaction.message.edit({ components: [row] }).catch(() => null);
+  } catch (_) {}
+
+  const replyText =
+    res.action === 'added'
+      ? `❤️ Voto registrado em **${res.title}**! (\`${res.userVotesUsed}/${res.maxVotes}\` votos usados)`
+      : `↩️ Voto removido de **${res.title}**. (\`${res.userVotesUsed}/${res.maxVotes}\` votos usados)`;
+  await interaction.reply({ content: replyText, ephemeral: true }).catch(() => null);
+  return true;
+}
+
+/**
+ * Lembrete automático em 25/12/2026 (1 dia antes do dia 26) no canal #pyxie (STARTUP_CHANNEL_ID)
+ * marcando o dono para ligar manualmente o Concurso de Desenho de Ano Novo.
+ */
+async function checkDec25Reminder(client, { now = new Date() } = {}) {
+  const today = getTodayKey(now);
+  if (today !== '2026-12-25') return { sent: false, reason: 'not_dec_25', today };
+  if (getBrtHour(now) < 10) return { sent: false, reason: 'too_early' };
+
+  const state = getGuildState(CRINGELANDIA_GUILD_ID);
+  if (state.newYear.reminderSent2026) return { sent: false, reason: 'already_sent' };
+  if (!client || !client.channels) return { sent: false, reason: 'no_client' };
+
+  const channel = await client.channels.fetch(PYXIE_STATUS_CHANNEL_ID).catch(() => null);
+  if (!channel || typeof channel.send !== 'function') return { sent: false, reason: 'channel_not_found' };
+
+  state.newYear.reminderSent2026 = true;
+  saveGuildState(CRINGELANDIA_GUILD_ID, state);
+
+  const E = HOLIDAY_EMOJIS;
+  await channel.send({
+    content: `<@${OWNER_SNOWFLAKE}> ${E.firework} **Lembrete de véspera (25/12):** amanhã (**26/12**) começa o **Concurso de Desenho de Ano Novo ("Como você vê a Cringelândia?")**! Ele está pronto e desligado — quando quiser ativar, basta abrir \`/dashboard\` → **Cringelândia** → **Natal & Ano Novo** → aba **Concurso Ano Novo** e ligar!`,
+    allowedMentions: { users: [OWNER_SNOWFLAKE] },
+  });
+  return { sent: true, channelId: PYXIE_STATUS_CHANNEL_ID };
+}
+
+function startHolidayScheduler(client) {
+  if (holidaySchedulerTimer) clearInterval(holidaySchedulerTimer);
+  const tick = () => {
+    checkDec25Reminder(client).catch((err) => console.warn('[HolidayEvents] Erro no lembrete 25/12:', err.message));
+  };
+  setTimeout(tick, 60 * 1000).unref();
+  holidaySchedulerTimer = setInterval(tick, 60 * 60 * 1000);
+  holidaySchedulerTimer.unref();
+}
+
 module.exports = {
   HOLIDAY_EMOJIS,
   NOTICE_AUTO_DELETE_MS,
+  PYXIE_STATUS_CHANNEL_ID,
   getGuildState,
   serializeGuildState,
   updateConfig,
@@ -787,6 +1057,15 @@ module.exports = {
   addNewYearSubmission,
   updateNewYearSubmission,
   drawNewYearParticipant,
+  toggleNewYearVote,
+  clearSubmissionVotes,
+  openNewYearVoting,
+  closeNewYearVoting,
+  publishAnnouncement,
+  isHolidayButton,
+  handleHolidayButton,
+  checkDec25Reminder,
+  startHolidayScheduler,
   computeTickets,
   getPeakHours,
   getUserProgress,
@@ -794,9 +1073,11 @@ module.exports = {
   recordChatMessage,
   shouldSendRecurringNotice,
   maybeSendRecurringQuestNotice,
+  maybeSendNewYearRecurringNotice,
   onMessageCreate,
   buildChristmasAnnouncementEmbed,
   buildDailyQuestsNoticeEmbed,
   buildChristmasPassportPreviewEmbed,
   buildNewYearContestEmbed,
+  buildNewYearNoticeEmbed,
 };

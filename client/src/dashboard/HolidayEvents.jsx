@@ -148,6 +148,61 @@ export default function HolidayEvents({ t, guildId }) {
     }
   };
 
+  const publishOfficial = async (kind) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api.publishHolidayAnnouncement(guildId, kind);
+      flash(t('holiday.publishedOk'));
+    } catch (e) {
+      setErr(e.code || 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openVoting = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await api.openNewYearVoting(guildId);
+      setData(res.data);
+      flash(t('holiday.votingOpenBadge'));
+    } catch (e) {
+      setErr(e.code || 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const closeVoting = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await api.closeNewYearVoting(guildId);
+      setData(res.data);
+      flash(t('holiday.votingClosedBadge'));
+    } catch (e) {
+      setErr(e.code || 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearVotes = async (subId) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await api.clearNewYearVotes(guildId, subId);
+      setData(res.data);
+      flash(t('autosave.saved'));
+    } catch (e) {
+      setErr(e.code || 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!data) return err ? <Notice tone="error">{errorText(t, err)}</Notice> : <Spinner label={t('app.loading')} />;
 
   const xmas = data.christmas;
@@ -282,6 +337,11 @@ export default function HolidayEvents({ t, guildId }) {
                 checked={xmas.recurringNoticeEnabled !== false}
                 onChange={(v) => saveConfig({ christmas: { recurringNoticeEnabled: v } })}
               />
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" disabled={busy || !xmas.announceChannelId} onClick={() => publishOfficial('christmas')}>
+                  📢 {t('holiday.publishAnnouncement')}
+                </Button>
+              </div>
               {data.peakHours && (
                 <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-white/75">
                   <div className="font-semibold text-white">
@@ -441,6 +501,62 @@ export default function HolidayEvents({ t, guildId }) {
                   />
                 </label>
               </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.announceChannel')}</span>
+                  <input
+                    value={ny.announceChannelId || ''}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, announceChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ newYear: { announceChannelId: ny.announceChannelId } })}
+                    placeholder="Channel ID (anúncio / aviso)"
+                    className={field}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.votingChannel')}</span>
+                  <input
+                    value={ny.votingChannelId || ''}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, votingChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ newYear: { votingChannelId: ny.votingChannelId } })}
+                    placeholder="Channel ID (botões ❤️ Votar)"
+                    className={field}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.maxVotes')}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={ny.maxVotesPerUser ?? 3}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, maxVotesPerUser: Number(e.target.value) } })}
+                    onBlur={() => saveConfig({ newYear: { maxVotesPerUser: ny.maxVotesPerUser } })}
+                    className={field}
+                  />
+                </label>
+              </div>
+              <Toggle
+                label={t('holiday.recurringNotice')}
+                checked={Boolean(ny.recurringNoticeEnabled)}
+                onChange={(v) => saveConfig({ newYear: { recurringNoticeEnabled: v } })}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={ny.votingOpen ? 'green' : 'yellow'}>
+                  {ny.votingOpen ? t('holiday.votingOpenBadge') : t('holiday.votingClosedBadge')}
+                </Badge>
+                <Button variant="ghost" disabled={busy || !ny.announceChannelId} onClick={() => publishOfficial('newYear')}>
+                  📢 {t('holiday.publishAnnouncement')}
+                </Button>
+                {!ny.votingOpen ? (
+                  <Button disabled={busy || !ny.votingChannelId} onClick={openVoting}>
+                    🗳️ {t('holiday.openVoting')}
+                  </Button>
+                ) : (
+                  <Button variant="ghost" disabled={busy} onClick={closeVoting}>
+                    🔒 {t('holiday.closeVoting')}
+                  </Button>
+                )}
+              </div>
             </div>
           </Card>
 
@@ -471,6 +587,7 @@ export default function HolidayEvents({ t, guildId }) {
                         <span className="font-semibold text-white">{s.title}</span>
                         <span className="font-mono text-xs text-white/60">{s.username || s.userId}</span>
                         <Badge tone={s.status === 'approved' ? 'green' : s.status === 'pending' ? 'yellow' : 'red'}>{s.status}</Badge>
+                        <Badge tone="blue">❤️ {s.voteCount || 0} {t('holiday.votes')}</Badge>
                         {s.staffPick && <Badge tone="purple">★ Staff Pick</Badge>}
                       </div>
                       {s.imageUrl && (
@@ -483,6 +600,9 @@ export default function HolidayEvents({ t, guildId }) {
                       <Button variant="ghost" disabled={busy} onClick={() => patchSubmission(s.id, { status: 'approved' })}>✅</Button>
                       <Button variant="ghost" disabled={busy} onClick={() => patchSubmission(s.id, { status: 'rejected' })}>❌</Button>
                       <Button variant="ghost" disabled={busy} onClick={() => patchSubmission(s.id, { staffPick: !s.staffPick })}>★</Button>
+                      {(s.voteCount || 0) > 0 && (
+                        <Button variant="ghost" disabled={busy} onClick={() => clearVotes(s.id)}>{t('holiday.clearVotes')}</Button>
+                      )}
                       <Button variant="ghost" disabled={busy} onClick={() => patchSubmission(s.id, { remove: true })}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
