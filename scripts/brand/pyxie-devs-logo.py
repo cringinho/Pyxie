@@ -754,6 +754,48 @@ def build_og_home(logo_dark_img, hero_path):
     return bg.convert('RGB')
 
 
+def build_cover_photo(logo_dark_img, w=1440, h=456):
+    """Gera Cover Photo oficial (1440x456 ou 720x228) para grupo/página do Roblox usando a nova logo + fonte."""
+    bg = Image.new('RGBA', (w, h), (13, 6, 26, 255))
+    px = bg.load()
+    cx, cy = w * 0.5, h * 0.5
+    max_r = math.hypot(w * 0.48, h * 0.8)
+    for y in range(h):
+        for x in range(w):
+            d = math.hypot((x - cx) * 0.55, y - cy)
+            f = max(0.0, 1.0 - d / max_r) ** 1.8
+            r = min(255, int(13 + 64 * f))
+            g = min(255, int(6 + 22 * f))
+            b = min(255, int(26 + 98 * f))
+            px[x, y] = (r, g, b, 255)
+
+    draw = ImageDraw.Draw(bg)
+    step = 32 if w >= 1000 else 16
+    grid_col = (56, 28, 110, 110)
+    for gx in range(0, w, step):
+        draw.line([(gx, 0), (gx, h)], fill=grid_col, width=1)
+    for gy in range(0, h, step):
+        draw.line([(0, gy), (w, gy)], fill=grid_col, width=1)
+
+    # Estrelinhas sutis nas laterais (sem cobrir a logo central)
+    rng = random.Random(77)
+    for _ in range(42):
+        sx = rng.randint(16, w - 16)
+        sy = rng.randint(16, h - 16)
+        if abs(sx - cx) < w * 0.34 and abs(sy - cy) < h * 0.38:
+            continue
+        sz = (3 if w >= 1000 else 2) if rng.random() > 0.5 else (2 if w >= 1000 else 1)
+        col = rng.choice([(255, 245, 252, 220), (249, 168, 212, 210), (162, 242, 255, 210)])
+        draw.rectangle([sx, sy, sx + sz, sy + sz], fill=col)
+
+    scale = 6 if w >= 1000 else 3
+    logo_s = logo_dark_img.resize((logo_dark_img.width * scale, logo_dark_img.height * scale), Image.Resampling.NEAREST)
+    lx = (w - logo_s.width) // 2
+    ly = (h - logo_s.height) // 2
+    bg.alpha_composite(logo_s, (lx, ly))
+    return bg.convert('RGB')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--preview-dir', default='', help='Copia todas as entregas para esta pasta')
@@ -874,6 +916,12 @@ def main():
     build_og_devs(logo_dark, hero_path).save(og_devs_path, optimize=True)
     build_og_home(logo_dark, hero_path).save(og_home_path, optimize=True)
 
+    # 7. Cover Photos para grupo/página do Roblox (1440x456 e 720x228)
+    cover_hi_path = os.path.join(out_dir, 'pyxie-devs-cover-1440x456.png')
+    cover_lo_path = os.path.join(out_dir, 'pyxie-devs-cover-720x228.png')
+    build_cover_photo(logo_dark, 1440, 456).save(cover_hi_path, optimize=True)
+    build_cover_photo(logo_dark, 720, 228).save(cover_lo_path, optimize=True)
+
     outputs = [
         static_trans_path,
         static_trans_alias,
@@ -891,6 +939,8 @@ def main():
         logo_preview_path,
         og_devs_path,
         og_home_path,
+        cover_hi_path,
+        cover_lo_path,
     ]
     if args.preview_dir:
         os.makedirs(args.preview_dir, exist_ok=True)
