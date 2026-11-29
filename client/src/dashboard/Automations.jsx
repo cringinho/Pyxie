@@ -383,6 +383,29 @@ export default function Automations({ t, guildId }) {
       .catch(() => {});
   }, [guildId]);
 
+  // Salvamento automático com debounce (850ms) ao alterar opções no card aberto,
+  // evitando que mudanças voltem ao estado anterior ao trocar de tela.
+  // Mantido antes dos retornos antecipados para respeitar a ordem fixa de hooks do React.
+  useEffect(() => {
+    if (!open || !draft || !data?.configs?.[open]) return;
+    const baseline = JSON.stringify(data.configs[open]);
+    const current = JSON.stringify(draft);
+    if (baseline === current) return;
+    const timer = setTimeout(async () => {
+      setSaving(true);
+      try {
+        const res = await api.saveAutomation(guildId, open, draft);
+        setData((prev) => (prev ? { ...prev, configs: { ...prev.configs, [open]: res.config } } : prev));
+        setStatus('ok');
+      } catch (e) {
+        setStatus(e.code || 'generic');
+      } finally {
+        setSaving(false);
+      }
+    }, 850);
+    return () => clearTimeout(timer);
+  }, [guildId, open, draft]);
+
   if (error) return <Notice tone="error">{errorText(t, error)}</Notice>;
   if (!data) return <Spinner label={t('app.loading')} />;
 
@@ -464,28 +487,6 @@ export default function Automations({ t, guildId }) {
       setSaving(false);
     }
   };
-
-  // Salvamento automático com debounce (850ms) ao alterar opções no card aberto,
-  // evitando que mudanças voltem ao estado anterior ao trocar de tela.
-  useEffect(() => {
-    if (!open || !draft || !data?.configs?.[open]) return;
-    const baseline = JSON.stringify(data.configs[open]);
-    const current = JSON.stringify(draft);
-    if (baseline === current) return;
-    const timer = setTimeout(async () => {
-      setSaving(true);
-      try {
-        const res = await api.saveAutomation(guildId, open, draft);
-        setData((prev) => (prev ? { ...prev, configs: { ...prev.configs, [open]: res.config } } : prev));
-        setStatus('ok');
-      } catch (e) {
-        setStatus(e.code || 'generic');
-      } finally {
-        setSaving(false);
-      }
-    }, 850);
-    return () => clearTimeout(timer);
-  }, [guildId, open, draft]);
 
   const def = open && data.schema[open];
   const preview = open && PREVIEWS[open]?.(t, draft, sample);
