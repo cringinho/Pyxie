@@ -42,11 +42,11 @@ C = {
     'T': (0, 0, 0, 0),
     'BG': (14, 7, 26, 255),
     'OUT': (18, 9, 32, 255),
-    # Pelagem gato-morcego
-    'FUR_D': (38, 18, 66, 255),
-    'FUR_M': (66, 32, 116, 255),
-    'FUR_L': (106, 56, 174, 255),
-    'FUR_H': (152, 102, 218, 255),
+    # Pelagem gato-morcego (1 tom mais vivo para leitura nítida em 48x48)
+    'FUR_D': (48, 22, 84, 255),
+    'FUR_M': (84, 42, 146, 255),
+    'FUR_L': (128, 72, 202, 255),
+    'FUR_H': (176, 126, 238, 255),
     # Orelha interna (membrana de morcego rosa-magenta)
     'EAR_D': (138, 22, 82, 255),
     'EAR_M': (222, 44, 128, 255),
@@ -415,14 +415,19 @@ def render_frame(frame_idx, total_frames=24, with_bg=True):
     canvas = Image.new('RGBA', (W, H), C['BG'] if with_bg else C['T'])
 
     if with_bg:
+        # Fundo luminoso lavanda-rosa de alto contraste para a silhueta escura saltar em 48x48 px!
         px = canvas.load()
         for y in range(H):
             for x in range(W):
-                d = math.hypot(x - 31.5, y - (33 + bob_y * 0.4))
-                if d < 22:
-                    px[x, y] = (34, 16, 62, 255)
-                elif d < 28:
-                    px[x, y] = (22, 10, 42, 255)
+                d = math.hypot(x - 31.5, y - (33 + bob_y * 0.3))
+                if d < 18:
+                    px[x, y] = (252, 236, 255, 255)   # miolo lilás-branco luminoso
+                elif d < 25:
+                    px[x, y] = (234, 188, 255, 255)   # lavanda vibrante
+                elif d < 32:
+                    px[x, y] = (206, 126, 248, 255)   # violeta-rosa
+                else:
+                    px[x, y] = (164, 72, 226, 255)    # borda roxo-magenta vibrante
 
     wings = draw_wings_symmetric(flap, shimmer)
     canvas.alpha_composite(wings, (0, int(bob_y)))
@@ -432,6 +437,11 @@ def render_frame(frame_idx, total_frames=24, with_bg=True):
 
     draw_asymmetric_sparkles(canvas.load(), frame_idx, total_frames)
     return canvas
+
+
+def crop_tight_icon(img64, pad=5):
+    """Aproxima o enquadramento (+22% zoom) para o rosto + orelhas + lacinho preencherem ~85% do ícone 48x48."""
+    return img64.crop((pad, pad, W - pad, H - pad))
 
 
 def save_transparent_gif(rgba_frames, out_path, duration_ms=83):
@@ -497,12 +507,10 @@ def main():
         native_trans_frames[0].resize((512, 512), Image.Resampling.NEAREST).save(static_trans_path)
     shutil.copy2(static_trans_path, static_trans_alias)
 
-    # 2. Estática COM fundo (512x512)
+    # 2. Estática COM fundo luminoso + zoom fechado (512x512 otimizada para 48x48 Discord/Roblox)
     static_bg_path = os.path.join(out_dir, 'pyxie-devs-icon-static.png')
-    if USING_FORJA:
-        forja_saida.png(np.array(native_bg_frames[0]), static_bg_path, k=8)
-    else:
-        native_bg_frames[0].resize((512, 512), Image.Resampling.NEAREST).save(static_bg_path)
+    tight_static_bg = crop_tight_icon(native_bg_frames[0], pad=5).resize((512, 512), Image.Resampling.NEAREST)
+    tight_static_bg.save(static_bg_path)
 
     # 3. Spritesheet horizontal (SEM fundo, 24 quadros 64x64 = 1536x64 via Forja) + grade 6x4
     sheet_path = os.path.join(out_dir, 'pyxie-devs-icon-spritesheet.png')
@@ -524,8 +532,8 @@ def main():
         grid.paste(f.resize((W * 2, H * 2), Image.Resampling.NEAREST), (col_i * W * 2, row_i * H * 2))
     grid.save(grid_path)
 
-    # 4a. GIF animado COM fundo (400x400, 24 frames, 2.0s, paleta global única)
-    bg_400 = [f.resize((400, 400), Image.Resampling.NEAREST) for f in native_bg_frames]
+    # 4a. GIF animado COM fundo luminoso + zoom fechado (400x400, 24 frames, 2.0s, paleta global única)
+    bg_400 = [crop_tight_icon(f, pad=5).resize((400, 400), Image.Resampling.NEAREST) for f in native_bg_frames]
     sheet_pal = Image.new('RGB', (400 * 4, 400))
     for idx, sample_i in enumerate((0, 6, 12, 16)):
         sheet_pal.paste(bg_400[sample_i].convert('RGB'), (idx * 400, 0))
@@ -547,12 +555,27 @@ def main():
     gif_trans_path = os.path.join(out_dir, 'pyxie-devs-icon-animated-transparent.gif')
     save_transparent_gif(trans_400, gif_trans_path, duration_ms=83)
 
-    # Tira de revisão rápida (4 quadros)
-    strip = Image.new('RGBA', (400 * 4, 400), C['BG'])
+    # Tira de revisão rápida (4 quadros) + prova real de barra lateral Discord (48x48, 96x96, 160x160)
+    strip = Image.new('RGBA', (400 * 4, 400), (30, 31, 34, 255))
     for idx, f_i in enumerate((0, 6, 15, 19)):
         strip.paste(bg_400[f_i], (idx * 400, 0))
     strip_path = os.path.join(out_dir, 'pyxie-devs-icon-frames-review.png')
     strip.save(strip_path)
+
+    # Prova de visibilidade em tamanho real de barra lateral Discord (#1E1F22)
+    vis = Image.new('RGBA', (360, 200), (30, 31, 34, 255))
+    for sz, x_pos in ((48, 24), (96, 96), (144, 204)):
+        icon_sz = tight_static_bg.resize((sz, sz), Image.Resampling.NEAREST)
+        mask = Image.new('L', (sz, sz), 0)
+        mp = mask.load()
+        r = sz / 2.0
+        for yy in range(sz):
+            for xx in range(sz):
+                if (xx + 0.5 - r) ** 2 + (yy + 0.5 - r) ** 2 <= r * r:
+                    mp[xx, yy] = 255
+        vis.paste(icon_sz, (x_pos, (200 - sz) // 2), mask)
+    vis_path = os.path.join(out_dir, 'pyxie-devs-icon-visibility-48px.png')
+    vis.save(vis_path)
 
     outputs = [
         static_trans_path,
@@ -563,6 +586,7 @@ def main():
         gif_bg_path,
         gif_trans_path,
         strip_path,
+        vis_path,
     ]
     if args.preview_dir:
         os.makedirs(args.preview_dir, exist_ok=True)
