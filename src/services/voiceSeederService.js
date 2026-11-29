@@ -181,31 +181,122 @@ async function detectWorkingModel() {
   return selectedModel;
 }
 
+const CATEGORY_ANGLES = {
+  daily: [
+    'surpresa debochada porque a pessoa apareceu no horário',
+    'ciúme disfarçado da pessoa juntando mais moedas que ela',
+    'cuidado acidental mandando beber água/descansar e depois disfarçando',
+    'ironia sobre a pessoa só aparecer pra pegar dinheiro grátis',
+    'comemoração relutante de streak longo sem admitir que gostou',
+    'ameaça cômica de cobrar imposto imaginário ou taxa de fofura',
+  ],
+  work: [
+    'chefe impaciente fingindo que o trabalho foi medíocre quando na real foi bom',
+    'zoação com café frio, preguiça ou turno caótico no expediente',
+    'orgulho relutante escapando sem querer e ela tentando disfarçar',
+    'ironia sobre o salário sumir em 5 minutos em besteira',
+    'drama exagerado porque quase deu ruim no turno mas se salvou',
+    'comentário seco de fim de expediente mandando descansar logo',
+  ],
+  tarot: [
+    'fofoca dramática sobre o destino que a carta revelou',
+    'pânico tsundere quando sai carta romântica ou bonita demais',
+    'sarcasmo seco sobre a carta estar jogando verdades na cara',
+    'teoria conspiratória cômica sobre o baralho estar implicando com a pessoa',
+    'tédio teatral por sair carta parecida de novo',
+    'conselho genuinamente bom entregue na base da bronca',
+  ],
+  quip: [
+    'torcida secreta por um ship bom seguida de vergonha imediata',
+    'zoação ácida com resultado azarado no dado ou minigame',
+    'comentário de comentarista esportiva dramática sobre a jogada',
+    'ironia seca sobre sorte de principiante',
+    'provocação leve desafiando a pessoa a tentar de novo',
+  ],
+  animator: [
+    'drama teatral porque o chat ficou silencioso parecendo sala de espera',
+    'ameaça cômica de inventar uma fofoca se ninguém falar nada',
+    'pergunta aleatória e divertida pra puxar assunto sem parecer robô',
+    'reclamação de tédio mortal chamando a galera pra aparecer',
+  ],
+};
+
+function pickAngle(category) {
+  const list = CATEGORY_ANGLES[category] || CATEGORY_ANGLES.daily;
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function isRepetitiveInCategory(category, ptClean, enClean) {
+  const db = loadDatabase();
+  const recent = (db.lines || []).filter((l) => l.category === category).slice(-10);
+  if (!recent.length) return false;
+
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const ptN = norm(ptClean);
+  const enN = norm(enClean);
+  const ptStart = ptN.split(' ').slice(0, 2).join(' ');
+  const enStart = enN.split(' ').slice(0, 2).join(' ');
+
+  // Bloqueia clichês saturados quando já apareceram recentemente na categoria
+  const overusedRe = /\b(tsk|tsc|caderninho|caderno de vinganca|revenge book|black book|subordinad|turno foi patetico|pathetic shift)\b/i;
+  if (overusedRe.test(ptN) || overusedRe.test(enN)) {
+    const recentClichés = recent.slice(-8).filter((l) => overusedRe.test(norm(l.pt)) || overusedRe.test(norm(l.en))).length;
+    if (recentClichés >= 1) return true;
+  }
+
+  for (const prev of recent) {
+    const pPt = norm(prev.pt);
+    const pEn = norm(prev.en);
+    if (pPt === ptN || pEn === enN) return true;
+    if (ptStart && pPt.startsWith(ptStart) && ptStart.length >= 6) return true;
+    if (enStart && pEn.startsWith(enStart) && enStart.length >= 6) return true;
+  }
+  return false;
+}
+
 /**
- * Gera 1 fala em par bilíngue para uma categoria específica.
+ * Gera 1 fala em par bilíngue para uma categoria específica, com variedade real e filtro anti-repetição.
  */
 async function generateSingleLine(category = 'daily') {
   if (!getApiKey()) return null;
   const model = await detectWorkingModel();
   const catDesc = CATEGORY_PROMPTS[category] || CATEGORY_PROMPTS.daily;
+  const angle = pickAngle(category);
+
+  const db = loadDatabase();
+  const recentSamples = (db.lines || [])
+    .filter((l) => l.category === category)
+    .slice(-8)
+    .map((l) => `- "${l.pt}"`)
+    .join('\n');
 
   const prompt = `Você é o motor de diálogos da PYXIE, uma fada punk/dark-kawaii tsundere inspirada na Kuromi (Sanrio).
-Sua missão é gerar exatamente UMA fala bilíngue curta e cômica para a seguinte situação:
+Sua missão é gerar exatamente UMA fala bilíngue curta, natural e original para:
 Contexto: "${catDesc}"
+Ângulo obrigatório desta fala: "${angle}"
 
 REGRAS INEGOCIÁVEIS:
-1. Arquétipo Kuromi: Marra teatral, acha que os usuários são seus subordinados incompetentes, guarda rancores no caderninho negro de vinganças, cuida na base da bronca (ajudar bufando) e tem pânico tsundere se deixar escapar algo fofo ou romântico.
-2. PROIBIDO soar como assistente virtual ("Claro!", "Aqui está", "Olá!", "Com certeza").
-3. PROIBIDO vilão arcaico ("mero mortal", "humano tolo", "ora, ora", "mwahaha").
-4. Proibido: política, religião, sexualidade, ofensas à pessoa (aparência, saúde, deficiência). Zoar a situação, a preguiça ou o resultado.
-5. Limite estrito de tamanho: CADA texto (pt e en) DEVE ter no máximo 140 caracteres.
-6. Retorne ESTREITAMENTE um JSON com as chaves "category", "pt" e "en". Sem markdown.
-
+1. Português brasileiro NATURAL de chat do Discord (nada de tradução robótica tipo "Render amanhã" ou "Pagando? Eu?").
+2. Personalidade Kuromi variada: alterne entre ironia seca, exagero teatral, bronca carinhosa, ciúme bobo e vergonha quando escapa fofura.
+3. PROIBIDO repetir clichês gastos: NÃO comece com "Tsk!", "Tsc!", "Hmpf!" e NÃO mencione "caderninho de vinganças", "revenge book" ou "subordinado" (o banco já tem vários desses).
+4. PROIBIDO soar como assistente virtual ("Claro!", "Aqui está", "Olá!") ou vilão arcaico ("mero mortal", "ora, ora", "mwahaha").
+5. Proibido: política, religião, sexualidade, ofensas à pessoa (aparência, saúde, deficiência).
+6. Limite estrito: CADA texto (pt e en) DEVE ter no máximo 140 caracteres.
+7. Retorne ESTREITAMENTE um JSON com "category", "pt" e "en". Sem markdown.
+${recentSamples ? `\nFALAS RECENTES (NÃO repita abertura, estrutura nem piada parecida):\n${recentSamples}\n` : ''}
 SCHEMA JSON:
 {
   "category": "${category}",
-  "pt": "Texto em português, afiado, debochado, estilo Kuromi tsundere.",
-  "en": "Matching English translation with the same theatrical tsundere energy."
+  "pt": "Fala natural em PT-BR, criativa e diferente das anteriores.",
+  "en": "Natural English counterpart with the same sharp playful vibe."
 }`;
 
   try {
@@ -213,12 +304,14 @@ SCHEMA JSON:
       {
         model,
         max_tokens: 300,
-        temperature: 0.85,
+        temperature: 0.95,
+        frequency_penalty: 0.6,
+        presence_penalty: 0.5,
         response_format: { type: 'json_object' },
         messages: [
           {
             role: 'system',
-            content: 'You are the official dialogue engine for Pyxie, a Kuromi-inspired tsundere dark-kawaii Discord fairy. Always output valid JSON strictly matching the requested schema.',
+            content: 'You write varied, natural, funny Discord lines for Pyxie (a dark-kawaii tsundere fairy). Avoid repetitive openings like "Tsk!" and avoid overusing "revenge book". Always output valid JSON.',
           },
           { role: 'user', content: prompt },
         ],
@@ -237,9 +330,10 @@ SCHEMA JSON:
     const ptClean = cleanLine(item.pt);
     const enClean = cleanLine(item.en);
     if (!ptClean || !enClean) return null;
-    // Bordões gastos ("Plot twist", "Tô passada", "Hmpf"...) não entram no banco.
+    // Bordões gastos ("Plot twist", "Tô passada", "Hmpf"...) e repetições não entram no banco.
     const { isCrutch } = require('./pyxieVoice');
     if (isCrutch(ptClean) || isCrutch(enClean)) return null;
+    if (isRepetitiveInCategory(category, ptClean, enClean)) return null;
 
     return {
       id: `voice_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
