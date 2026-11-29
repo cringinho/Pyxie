@@ -909,6 +909,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (handled) return;
     }
 
+    // Modais do Evento de Natal (Cartinhas na Árvore da Cringelândia)
+    try {
+      const holidayEventsModal = require('./src/services/holidayEventsService');
+      if (holidayEventsModal.isHolidayModal(interaction)) {
+        await holidayEventsModal.handleHolidayModal(interaction);
+        return;
+      }
+    } catch (_) {}
+
     // Modo restrito: botões e menus de recursos que gravam progresso ficam pausados.
     if (restrictedMode.isActive() && interaction.isRepliable?.() && isRestrictedComponent(interaction)) {
       await interaction.reply({ ...restrictedMode.notice(interaction), flags: MessageFlags.Ephemeral }).catch(() => null);

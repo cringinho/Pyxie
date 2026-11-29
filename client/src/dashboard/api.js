@@ -224,4 +224,5 @@ export const api = {
   openNewYearVoting: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/voting/open`, { method: 'POST', body: {} }),
   closeNewYearVoting: (guildId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/voting/close`, { method: 'POST', body: {} }),
   clearNewYearVotes: (guildId, subId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/newyear/submissions/${encodeURIComponent(subId)}/clear-votes`, { method: 'POST', body: {} }),
+  deleteHolidayTreeLetter: (guildId, ownerId, letterId) => request(`/api/dashboard/guilds/${guildId}/holiday-events/christmas/trees/${encodeURIComponent(ownerId)}/${encodeURIComponent(letterId)}`, { method: 'DELETE' }),
 };

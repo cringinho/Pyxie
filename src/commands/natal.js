@@ -13,13 +13,24 @@ const slashData = new SlashCommandBuilder()
 function buildResponse(guildId, userId) {
   const lang = getLanguage(guildId, userId) === 'en' ? 'en' : 'pt';
   const progress = holidayEvents.getUserProgress(guildId, userId);
+  const tree = holidayEvents.getUserTree(guildId, userId);
   const embed = holidayEvents.buildChristmasPassportPreviewEmbed({
     coupons: progress.coupons,
     daily: progress.daily,
     cfg: progress.cfg,
     lang,
   });
-  return { embeds: [embed] };
+  embed.addFields({
+    name: lang === 'en' ? '🎄 Your Christmas Tree' : '🎄 Sua Árvore de Natal',
+    value:
+      lang === 'en'
+        ? `\`${tree.count}\` sealed letter(s) waiting until **${tree.unlockDateBr}**! Use \`/py-arvore\` or the button below.`
+        : `\`${tree.count}\` cartinha(s) lacrada(s) aguardando **${tree.unlockDateBr}**! Use \`/py-arvore\` ou o botão abaixo.`,
+  });
+  return {
+    embeds: [embed],
+    components: [holidayEvents.buildTreeDiscoveryRow(lang)],
+  };
 }
 
 module.exports = {

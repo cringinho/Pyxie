@@ -51,6 +51,7 @@ const commands = [
   require('./afk'),
   require('./aniversario'),
   require('./natal'),
+  require('./arvore'),
 ];
 
 const { setLoadedCommands } = require('./commandHelpers');

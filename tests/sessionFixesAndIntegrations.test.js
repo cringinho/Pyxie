@@ -183,6 +183,61 @@ async function run() {
   const r2 = await holidayEvents.checkDec25Reminder(fakeReminderClient, { now: new Date('2026-12-25T18:00:00Z') });
   assert.strictEqual(r2.sent, false, 'lembrete 25/12 nunca deve disparar duas vezes');
 
+  // 8. Árvores de Natal & Cartinhas Secretas (Cringelândia exclusivo, lacrado até 24/12, aviso automático na véspera)
+  assert.strictEqual(holidayEvents.addTreeLetter('1564375898851909653', u1, { fromUserId: u2, text: 'Oi!' }).reason, 'wrong_guild');
+  assert.strictEqual(holidayEvents.addTreeLetter(hg, u1, { fromUserId: u1, text: 'Eu comigo' }).reason, 'self_letter_forbidden');
+  const ltr1 = holidayEvents.addTreeLetter(hg, u1, { fromUserId: u2, fromName: 'Amigo', text: 'Feliz Natal!', imageUrl: 'https://cdn.example.com/art.png' });
+  assert.strictEqual(ltr1.ok, true);
+  assert.strictEqual(holidayEvents.addTreeLetter(hg, u1, { fromUserId: u2, text: 'Segunda cartinha!' }).ok, true);
+  assert.strictEqual(holidayEvents.addTreeLetter(hg, u1, { fromUserId: u2, text: 'Terceira bloqueada' }).reason, 'sender_limit_reached');
+
+  // Antes de 24/12: conteúdo oculto e checkChristmasEveTreeUnlock não dispara
+  const lockedTree = holidayEvents.getUserTree(hg, u1, { now: new Date('2026-12-23T22:00:00Z') });
+  assert.strictEqual(lockedTree.unlocked, false);
+  assert.strictEqual(lockedTree.count, 2);
+  assert.strictEqual(lockedTree.letters.length, 0, 'cartinhas devem ficar lacradas antes de 24/12');
+
+  let dmSentCount = 0;
+  let treeChannelAnnounced = false;
+  const fakeTreeClient = {
+    users: {
+      fetch: async () => ({
+        send: async () => {
+          dmSentCount++;
+          return { id: `dm-${dmSentCount}` };
+        },
+      }),
+    },
+    channels: {
+      fetch: async () => ({
+        send: async (p) => {
+          if (p.embeds?.[0]?.data?.title?.includes('Liberadas')) treeChannelAnnounced = true;
+          return { id: 'tree-ann-1' };
+        },
+      }),
+    },
+  };
+  assert.strictEqual((await holidayEvents.checkChristmasEveTreeUnlock(fakeTreeClient, { now: new Date('2026-12-23T22:00:00Z') })).sent, false);
+
+  // Em 24/12: libera leitura e avisa 1 única vez
+  const eveTime = new Date('2026-12-24T12:00:00Z');
+  const unlockedTree = holidayEvents.getUserTree(hg, u1, { now: eveTime });
+  assert.strictEqual(unlockedTree.unlocked, true);
+  assert.strictEqual(unlockedTree.letters.length, 2);
+  assert.strictEqual(unlockedTree.letters[0].imageUrl, 'https://cdn.example.com/art.png');
+
+  const eveNotify = await holidayEvents.checkChristmasEveTreeUnlock(fakeTreeClient, { now: eveTime });
+  assert.strictEqual(eveNotify.sent, true);
+  assert.strictEqual(dmSentCount, 1);
+  assert.strictEqual(treeChannelAnnounced, true);
+  assert.strictEqual((await holidayEvents.checkChristmasEveTreeUnlock(fakeTreeClient, { now: eveTime })).sent, false);
+
+  // Admin consegue apagar cartinha individualmente
+  const afterDel = holidayEvents.deleteTreeLetter(hg, u1, ltr1.letter.id, { actorId: u1, actorName: 'dono' });
+  assert.strictEqual(afterDel.christmas.totalTreeLetters, 1);
+  // Botão de descoberta da árvore presente no aviso de 5 min e /py-natal
+  assert.ok(holidayEvents.buildDailyQuestsNoticeEmbed().data.description.includes('/py-arvore'));
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');
 }

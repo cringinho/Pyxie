@@ -9,7 +9,15 @@
  */
 const crypto = require('node:crypto');
 const path = require('node:path');
-const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+} = require('discord.js');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
 const { CRINGELANDIA_GUILD_ID, OWNER_SNOWFLAKE, HOMOLOGATION_CHANNEL_ID } = require('../config/scopes');
 
@@ -21,6 +29,13 @@ const NOTICE_AUTO_DELETE_MS = 5 * 60 * 1000; // 5 minutos exatos
 const DISBOARD_BOT_ID = '302050872383242240';
 const PYXIE_STATUS_CHANNEL_ID = process.env.STARTUP_CHANNEL_ID || HOMOLOGATION_CHANNEL_ID || '1461937203214024891';
 const NY_VOTE_PREFIX = 'holiday_ny_vote:';
+const TREE_WRITE_PREFIX = 'holiday_tree_write:';
+const TREE_OPEN_PREFIX = 'holiday_tree_open:';
+const TREE_PAGE_PREFIX = 'holiday_tree_page:';
+const TREE_MINE_ID = 'holiday_tree_mine';
+const TREE_MODAL_PREFIX = 'holiday_tree_modal:';
+const MAX_LETTERS_PER_SENDER_PER_TREE = 2;
+const MAX_LETTER_TEXT_LENGTH = 800;
 
 let holidaySchedulerTimer = null;
 
@@ -99,6 +114,11 @@ function defaultGuildState() {
       extraTicketEvery: 5,
       startDate: '2026-12-01',
       endDate: '2026-12-23',
+      treesEnabled: true,
+      treesUnlockDate: '2026-12-24',
+      treesForceUnlocked: false,
+      treesUnlockNotified2026: false,
+      trees: {}, // { [ownerUserId]: [{ id, fromUserId, fromName, text, imageUrl, at }] }
       participants: {}, // { [userId]: { coupons, disqualified, badgeGranted, updatedAt, note, daily: { day, chatCount, lastChatAt, earnedToday, quests: { chat, ritual, support } } } }
       draws: [],
     },
@@ -144,6 +164,7 @@ function getGuildState(guildId) {
     christmas: {
       ...base.christmas,
       ...(saved.christmas || {}),
+      trees: saved.christmas?.trees && typeof saved.christmas.trees === 'object' ? { ...saved.christmas.trees } : {},
       participants: { ...(saved.christmas?.participants || {}) },
       draws: Array.isArray(saved.christmas?.draws) ? saved.christmas.draws : [],
     },
@@ -377,7 +398,8 @@ async function maybeSendRecurringQuestNotice(client, guildId, { now = new Date()
   saveGuildState(guildId, state);
 
   const embed = buildDailyQuestsNoticeEmbed(state.christmas);
-  const sent = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null);
+  const row = buildTreeDiscoveryRow('pt');
+  const sent = await channel.send({ embeds: [embed], components: [row], allowedMentions: { parse: [] } }).catch(() => null);
   if (sent && typeof sent.delete === 'function') {
     setTimeout(() => {
       sent.delete().catch(() => null);
@@ -469,8 +491,24 @@ function serializeGuildState(guildId) {
     voteCount: Array.isArray(votesMap[s.id]) ? votesMap[s.id].length : 0,
   }));
 
+  const treesObj = state.christmas.trees && typeof state.christmas.trees === 'object' ? state.christmas.trees : {};
+  const treesList = Object.entries(treesObj)
+    .map(([ownerUserId, arr]) => {
+      const letters = Array.isArray(arr) ? arr : [];
+      return { ownerUserId, count: letters.length, letters };
+    })
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const totalTreeLetters = treesList.reduce((acc, entry) => acc + entry.count, 0);
+
   return {
-    christmas: { ...state.christmas, participantsList: participants },
+    christmas: {
+      ...state.christmas,
+      participantsList: participants,
+      treesList,
+      totalTreeLetters,
+      treesUnlockedNow: isTreeUnlocked(guildId),
+    },
     newYear: { ...state.newYear, submissions: submissionsWithVotes },
     hourlyActivity: state.hourlyActivity,
     peakHours: getPeakHours(state.hourlyActivity),
@@ -498,6 +536,11 @@ function updateConfig(guildId, patch = {}, actor = {}) {
     if (Number.isFinite(Number(c.extraTicketEvery))) dst.extraTicketEvery = Math.max(1, Math.min(50, Math.floor(Number(c.extraTicketEvery))));
     if (typeof c.startDate === 'string') dst.startDate = c.startDate.trim().slice(0, 20);
     if (typeof c.endDate === 'string') dst.endDate = c.endDate.trim().slice(0, 20);
+    if (typeof c.treesEnabled === 'boolean') dst.treesEnabled = c.treesEnabled;
+    if (typeof c.treesUnlockDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.treesUnlockDate.trim())) {
+      dst.treesUnlockDate = c.treesUnlockDate.trim().slice(0, 20);
+    }
+    if (typeof c.treesForceUnlocked === 'boolean') dst.treesForceUnlocked = c.treesForceUnlocked;
   }
   if (patch.newYear && typeof patch.newYear === 'object') {
     const n = patch.newYear;
@@ -695,9 +738,13 @@ function buildChristmasAnnouncementEmbed(cfg = defaultGuildState().christmas) {
         `- **1º Lugar (Sorteio Principal):** **1x Gift Card de R$ 25,00** + ${roleText}`,
         `- **Meta de \`${cfg.minCoupons}\` cupons:** Insígnia **${cfg.badgeLabel || '🎄 Natal 2026'}** garantida para todos que completarem  ${E.pinkRibbon}`,
         '',
+        `### ${E.tree}  Árvore de Natal & Cartinhas Secretas`,
+        `- Todo membro tem sua própria árvore! Use \`/py-arvore\` (ou o botão abaixo) para **deixar cartinhas e imagens** na árvore de alguém.`,
+        `- As cartinhas ficam **lacradas até 24/12 (Véspera de Natal)** — quem receber será avisado quando puder abrir!  ${E.candyCane}`,
+        '',
         `> Completou \`${cfg.minCoupons}\` cupons? Já está dentro! A cada \`${cfg.extraTicketEvery}\` cupons extras você ganha \`+1\` bilhete (máx. \`${cfg.maxTickets}\`).  ${E.snowman}`,
         '',
-        `-# ${E.gingerbread}  Período: \`${cfg.startDate}\` até \`${cfg.endDate}\` · Consulte seu saldo com \`/py-natal\``,
+        `-# ${E.gingerbread}  Período: \`${cfg.startDate}\` até \`${cfg.endDate}\` · Passaporte: \`/py-natal\` · Árvore: \`/py-arvore\``,
       ].join('\n')
     )
     .setFooter({ text: 'Pyxie • Especial de Natal da Cringelândia 2026' });
@@ -707,7 +754,7 @@ function buildDailyQuestsNoticeEmbed(cfg = defaultGuildState().christmas) {
   const E = HOLIDAY_EMOJIS;
   return new EmbedBuilder()
     .setColor(0xe60067)
-    .setTitle(`${E.pinkTree}  Quests Diárias de Natal (+1 Cupom!)`)
+    .setTitle(`${E.pinkTree}  Natal da Cringelândia · Quests & Árvores!`)
     .setDescription(
       [
         `Ei, aproveita que o chat tá animado e garante seus cupons de hoje pro sorteio de **1x Gift Card de R$ 25,00** + cargo único!  ${E.sleigh}`,
@@ -715,13 +762,14 @@ function buildDailyQuestsNoticeEmbed(cfg = defaultGuildState().christmas) {
         `- \`5\` mensagens reais no chat → \`+1 cupom\``,
         `- \`/py-daily\` ou \`/py-tarot\` → \`+1 cupom\``,
         `- \`/bump\` ou \`/py-votar\` → \`+1 cupom\`  ${E.gifts}`,
+        `- ${E.tree} **Cartinhas de Natal:** deixe mensagens lacradas (até com imagem!) na árvore dos amigos com \`/py-arvore\` ou pelo botão abaixo — só abrem em **24/12**!`,
         '',
         `> Completou \`${cfg.minCoupons}\` cupons? Ganha a insígnia **${cfg.badgeLabel || '🎄 Natal 2026'}** e entra no sorteio! Use \`/py-natal\`.  ${E.pinkRibbon}`,
         '',
         `-# ${E.snowman}  Este aviso some sozinho em 5 minutos para manter o chat limpo.`,
       ].join('\n')
     )
-    .setFooter({ text: 'Pyxie • Quests de Natal • Cringelândia' });
+    .setFooter({ text: 'Pyxie • Quests & Árvores de Natal • Cringelândia' });
 }
 
 function buildChristmasPassportPreviewEmbed({ coupons = 15, daily = null, cfg = defaultGuildState().christmas, lang = 'pt' } = {}) {
@@ -938,10 +986,267 @@ async function publishAnnouncement(client, guildId, kind = 'christmas', actor = 
   if (!channel || typeof channel.send !== 'function') throw Object.assign(new Error('channel_not_found'), { code: 'channel_not_found' });
 
   const embed = kind === 'newYear' ? buildNewYearContestEmbed(cfg) : buildChristmasAnnouncementEmbed(cfg);
-  const sent = await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+  const components = kind === 'newYear' ? [] : [buildTreeDiscoveryRow('pt')];
+  const sent = await channel.send({ embeds: [embed], components, allowedMentions: { parse: [] } });
   pushAdminLog(state, { ...actor, action: `publish_${kind}`, detail: `Anúncio publicado em ${channelId} (msg ${sent.id})` });
   saveGuildState(guildId, state);
   return { ok: true, messageId: sent.id, channelId };
+}
+
+function isTreeUnlocked(guildId, now = new Date()) {
+  const state = getGuildState(guildId);
+  const c = state.christmas;
+  if (c.treesForceUnlocked) return true;
+  const unlockDate = c.treesUnlockDate || '2026-12-24';
+  return getTodayKey(now) >= unlockDate;
+}
+
+function formatDateBr(isoDate = '2026-12-24') {
+  const parts = String(isoDate || '2026-12-24').split('-');
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return isoDate;
+}
+
+function addTreeLetter(guildId, ownerUserId, { fromUserId, fromName = '', text = '', imageUrl = '' } = {}, { now = new Date() } = {}) {
+  if (guildId !== CRINGELANDIA_GUILD_ID) return { ok: false, reason: 'wrong_guild' };
+  const ownerId = String(ownerUserId || '').trim();
+  const senderId = String(fromUserId || '').trim();
+  if (!/^\d{17,20}$/.test(ownerId) || !/^\d{17,20}$/.test(senderId)) {
+    return { ok: false, reason: 'invalid_user' };
+  }
+  if (ownerId === senderId) {
+    return { ok: false, reason: 'self_letter_forbidden' };
+  }
+
+  const state = getGuildState(guildId);
+  if (!state.christmas.treesEnabled) {
+    return { ok: false, reason: 'trees_disabled' };
+  }
+
+  const cleanText = String(text || '').trim().slice(0, MAX_LETTER_TEXT_LENGTH);
+  const rawImg = String(imageUrl || '').trim();
+  const cleanImageUrl = /^https:\/\//i.test(rawImg) ? rawImg.slice(0, 500) : '';
+  if (!cleanText && !cleanImageUrl) {
+    return { ok: false, reason: 'empty_letter' };
+  }
+
+  if (!state.christmas.trees || typeof state.christmas.trees !== 'object') {
+    state.christmas.trees = {};
+  }
+  const list = Array.isArray(state.christmas.trees[ownerId]) ? [...state.christmas.trees[ownerId]] : [];
+  const sentCount = list.filter((item) => item.fromUserId === senderId).length;
+  if (sentCount >= MAX_LETTERS_PER_SENDER_PER_TREE) {
+    return { ok: false, reason: 'sender_limit_reached', maxPerSender: MAX_LETTERS_PER_SENDER_PER_TREE };
+  }
+
+  const letter = {
+    id: `ltr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    fromUserId: senderId,
+    fromName: String(fromName || '').trim().slice(0, 64),
+    text: cleanText,
+    imageUrl: cleanImageUrl,
+    at: now.toISOString(),
+  };
+  list.push(letter);
+  state.christmas.trees[ownerId] = list;
+  saveGuildState(guildId, state);
+
+  return {
+    ok: true,
+    letter,
+    totalLetters: list.length,
+    unlockDate: state.christmas.treesUnlockDate || '2026-12-24',
+  };
+}
+
+function getUserTree(guildId, ownerUserId, { now = new Date(), includeContent = false } = {}) {
+  const ownerId = String(ownerUserId || '').trim();
+  const state = getGuildState(guildId);
+  const c = state.christmas;
+  const unlocked = isTreeUnlocked(guildId, now);
+  const unlockDate = c.treesUnlockDate || '2026-12-24';
+  const list = Array.isArray(c.trees?.[ownerId]) ? c.trees[ownerId] : [];
+  return {
+    ownerUserId: ownerId,
+    treesEnabled: Boolean(c.treesEnabled),
+    count: list.length,
+    unlocked,
+    unlockDate,
+    unlockDateBr: formatDateBr(unlockDate),
+    letters: unlocked || includeContent ? list : [],
+  };
+}
+
+function deleteTreeLetter(guildId, ownerUserId, letterId, actor = {}) {
+  const ownerId = String(ownerUserId || '').trim();
+  const state = getGuildState(guildId);
+  const list = Array.isArray(state.christmas.trees?.[ownerId]) ? state.christmas.trees[ownerId] : [];
+  const target = list.find((l) => l.id === letterId);
+  if (!target) throw Object.assign(new Error('letter_not_found'), { code: 'letter_not_found' });
+
+  const filtered = list.filter((l) => l.id !== letterId);
+  if (filtered.length > 0) state.christmas.trees[ownerId] = filtered;
+  else delete state.christmas.trees[ownerId];
+
+  pushAdminLog(state, {
+    ...actor,
+    action: 'tree_letter_delete',
+    targetId: ownerId,
+    detail: `Cartinha ${letterId} removida (de ${target.fromUserId})`,
+  });
+  saveGuildState(guildId, state);
+  return serializeGuildState(guildId);
+}
+
+function buildTreeDiscoveryRow(lang = 'pt') {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(TREE_MINE_ID)
+      .setLabel(lang === 'en' ? '🎄 My Christmas Tree & Letters' : '🎄 Minha Árvore & Cartinhas')
+      .setStyle(ButtonStyle.Success)
+  );
+}
+
+function buildTreeActionRows({ ownerUserId, unlocked = false, count = 0, lang = 'pt' } = {}) {
+  const openLabel = unlocked
+    ? lang === 'en'
+      ? `📬 Open Letters (${count})`
+      : `📬 Abrir Cartinhas (${count})`
+    : lang === 'en'
+      ? `🔒 Open Letters (${count})`
+      : `🔒 Abrir Cartinhas (${count})`;
+
+  return [
+    new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${TREE_WRITE_PREFIX}${ownerUserId}`)
+        .setLabel(lang === 'en' ? '💌 Leave a Letter' : '💌 Deixar Cartinha')
+        .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId(`${TREE_OPEN_PREFIX}${ownerUserId}`)
+        .setLabel(openLabel)
+        .setStyle(unlocked ? ButtonStyle.Success : ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId(TREE_MINE_ID)
+        .setLabel(lang === 'en' ? '🎄 My Tree' : '🎄 Minha Árvore')
+        .setStyle(ButtonStyle.Secondary)
+    ),
+  ];
+}
+
+function buildTreeEmbed({ guildId, ownerUserId, ownerLabel = '', lang = 'pt', now = new Date() } = {}) {
+  const E = HOLIDAY_EMOJIS;
+  const info = getUserTree(guildId, ownerUserId, { now });
+  const nameText = ownerLabel ? `**${ownerLabel}**` : `\`${ownerUserId}\``;
+  const ornaments = Math.min(info.count, 8);
+  const treeVisual = ornaments > 0 ? `${E.pinkTree} `.repeat(Math.min(3, Math.ceil(ornaments / 3))).trim() : E.tree;
+
+  if (lang === 'en') {
+    const statusLine = info.unlocked
+      ? `🔓 **Unlocked!** Christmas Eve has arrived — open your sealed letters with the button below!`
+      : `🔒 **Sealed until \`${info.unlockDateBr}\`** — nobody can peek before Christmas Eve!`;
+    return new EmbedBuilder()
+      .setColor(info.unlocked ? 0x22c55e : 0xe60067)
+      .setTitle(`${E.pinkTree}  Christmas Tree`)
+      .setDescription(
+        [
+          `${treeVisual}  Tree of ${nameText}`,
+          '',
+          `### ${E.gifts}  Sealed Letters Hanging`,
+          `- **Letters received:** \`${info.count}\` ${info.count === 0 ? '*(still waiting for the first ornament!)*' : ''}`,
+          `- ${statusLine}  ${E.candyCane}`,
+          '',
+          `> Want to surprise someone? Click **💌 Leave a Letter** or run \`/py-arvore escrever\` (you can attach an image too!).  ${E.pinkRibbon}`,
+          '',
+          `-# ${E.snowman}  Cringelândia Exclusive · Automatic unlock on ${info.unlockDateBr}`,
+        ].join('\n')
+      )
+      .setFooter({ text: 'Pyxie • Christmas Trees • Cringelândia' });
+  }
+
+  const statusLinePt = info.unlocked
+    ? `🔓 **Liberada!** Chegou a véspera de Natal — o dono da árvore já pode abrir tudo no botão abaixo!`
+    : `🔒 **Lacradas até \`${info.unlockDateBr}\` (Véspera de Natal)** — ninguém consegue ler antes da hora!`;
+
+  return new EmbedBuilder()
+    .setColor(info.unlocked ? 0x22c55e : 0xe60067)
+    .setTitle(`${E.pinkTree}  Árvore de Natal`)
+    .setDescription(
+      [
+        `${treeVisual}  Árvore de ${nameText}`,
+        '',
+        `### ${E.gifts}  Cartinhas Penduradas`,
+        `- **Cartinhas lacradas:** \`${info.count}\` ${info.count === 0 ? '*(nenhuma ainda — seja a primeira pessoa!)*' : ''}`,
+        `- ${statusLinePt}  ${E.candyCane}`,
+        '',
+        `> Quer mandar um recado ou imagem pra alguém? Clique em **💌 Deixar Cartinha** ou use \`/py-arvore escrever\` (aceita anexo de imagem!).  ${E.pinkRibbon}`,
+        '',
+        `-# ${E.snowman}  Exclusivo da Cringelândia · Abertura liberada em ${info.unlockDateBr}`,
+      ].join('\n')
+    )
+    .setFooter({ text: 'Pyxie • Árvores de Natal • Cringelândia' });
+}
+
+function buildTreeLetterReaderPayload({ guildId, ownerUserId, page = 0, lang = 'pt', now = new Date() } = {}) {
+  const E = HOLIDAY_EMOJIS;
+  const info = getUserTree(guildId, ownerUserId, { now });
+  if (!info.unlocked) {
+    const lockedMsg =
+      lang === 'en'
+        ? `🔒 Hold on! Your Christmas Tree letters only unlock on Christmas Eve (**${info.unlockDateBr}**). Right now you have **${info.count}** sealed letter(s) waiting!`
+        : `🔒 Calma aí! Suas cartinhas só são liberadas na **Véspera de Natal (${info.unlockDateBr})**! Por enquanto você tem **${info.count}** cartinha(s) lacrada(s) na árvore.`;
+    return { content: lockedMsg, ephemeral: true };
+  }
+  if (!info.letters.length) {
+    const emptyMsg =
+      lang === 'en'
+        ? `🎄 Your Christmas Tree has no letters yet — hang a letter on a friend's tree using \`/py-arvore\`!`
+        : `🎄 Sua árvore ainda não recebeu cartinhas — aproveita e deixa uma surpresa na árvore de alguém com \`/py-arvore\`!`;
+    return { content: emptyMsg, ephemeral: true };
+  }
+
+  const total = info.letters.length;
+  const idx = Math.max(0, Math.min(total - 1, Number(page) || 0));
+  const letter = info.letters[idx];
+  const senderLabel = letter.fromName ? `**${letter.fromName}** (<@${letter.fromUserId}>)` : `<@${letter.fromUserId}>`;
+
+  const embed = new EmbedBuilder()
+    .setColor(0xa855f7)
+    .setTitle(`${E.pinkGift}  ${lang === 'en' ? `Letter ${idx + 1} of ${total}` : `Cartinha ${idx + 1} de ${total}`}`)
+    .setDescription(
+      [
+        `**${lang === 'en' ? 'From' : 'De'}:** ${senderLabel}`,
+        '',
+        letter.text ? `> ${letter.text.replace(/\n/g, '\n> ')}` : `*(${lang === 'en' ? 'Image attachment only' : 'Somente imagem anexada'})*`,
+        '',
+        `-# ${E.candyCane}  ${new Date(letter.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`,
+      ].join('\n')
+    )
+    .setFooter({ text: 'Pyxie • Cartinhas de Natal • Cringelândia' });
+
+  if (letter.imageUrl && /^https:\/\//i.test(letter.imageUrl)) {
+    embed.setImage(letter.imageUrl);
+  }
+
+  const components = [];
+  if (total > 1) {
+    components.push(
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`${TREE_PAGE_PREFIX}${ownerUserId}:${idx - 1}`)
+          .setLabel(lang === 'en' ? '◀️ Previous' : '◀️ Anterior')
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(idx === 0),
+        new ButtonBuilder()
+          .setCustomId(`${TREE_PAGE_PREFIX}${ownerUserId}:${idx + 1}`)
+          .setLabel(lang === 'en' ? 'Next ▶️' : 'Próxima ▶️')
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(idx >= total - 1)
+      )
+    );
+  }
+
+  return { embeds: [embed], components, ephemeral: true, allowedMentions: { parse: [] } };
 }
 
 async function maybeSendNewYearRecurringNotice(client, guildId, { now = new Date() } = {}) {
@@ -971,12 +1276,113 @@ async function maybeSendNewYearRecurringNotice(client, guildId, { now = new Date
 }
 
 function isHolidayButton(interaction) {
-  return Boolean(interaction?.isButton?.() && String(interaction.customId || '').startsWith(NY_VOTE_PREFIX));
+  if (!interaction?.isButton?.()) return false;
+  const cid = String(interaction.customId || '');
+  return (
+    cid.startsWith(NY_VOTE_PREFIX) ||
+    cid.startsWith(TREE_WRITE_PREFIX) ||
+    cid.startsWith(TREE_OPEN_PREFIX) ||
+    cid.startsWith(TREE_PAGE_PREFIX) ||
+    cid === TREE_MINE_ID
+  );
+}
+
+function isHolidayModal(interaction) {
+  return Boolean(interaction?.isModalSubmit?.() && String(interaction.customId || '').startsWith(TREE_MODAL_PREFIX));
 }
 
 async function handleHolidayButton(interaction) {
   if (!isHolidayButton(interaction)) return false;
-  const subId = String(interaction.customId).slice(NY_VOTE_PREFIX.length);
+  const cid = String(interaction.customId || '');
+
+  if (cid === TREE_MINE_ID) {
+    if (interaction.guildId !== CRINGELANDIA_GUILD_ID) {
+      await interaction.reply({ content: '🎄 As árvores de Natal são exclusivas da Cringelândia.', ephemeral: true }).catch(() => null);
+      return true;
+    }
+    const info = getUserTree(interaction.guildId, interaction.user.id);
+    const embed = buildTreeEmbed({
+      guildId: interaction.guildId,
+      ownerUserId: interaction.user.id,
+      ownerLabel: interaction.user.username,
+      lang: 'pt',
+    });
+    const components = buildTreeActionRows({
+      ownerUserId: interaction.user.id,
+      unlocked: info.unlocked,
+      count: info.count,
+      lang: 'pt',
+    });
+    await interaction.reply({ embeds: [embed], components, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => null);
+    return true;
+  }
+
+  if (cid.startsWith(TREE_WRITE_PREFIX)) {
+    const ownerUserId = cid.slice(TREE_WRITE_PREFIX.length);
+    if (interaction.guildId !== CRINGELANDIA_GUILD_ID) {
+      await interaction.reply({ content: '🎄 As árvores de Natal são exclusivas da Cringelândia.', ephemeral: true }).catch(() => null);
+      return true;
+    }
+    if (ownerUserId === interaction.user.id) {
+      await interaction.reply({
+        content: '🙅 Ei! Não vale escrever cartinha pra própria árvore — escolha a árvore de outra pessoa com `/py-arvore ver @pessoa`!',
+        ephemeral: true,
+      }).catch(() => null);
+      return true;
+    }
+    const modal = new ModalBuilder()
+      .setCustomId(`${TREE_MODAL_PREFIX}${ownerUserId}`)
+      .setTitle('💌 Cartinha de Natal');
+    const textInput = new TextInputBuilder()
+      .setCustomId('tree_letter_text')
+      .setLabel('Sua cartinha (lacre até 24/12)')
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(true)
+      .setMaxLength(MAX_LETTER_TEXT_LENGTH)
+      .setPlaceholder('Escreva uma mensagem especial, desenho ou recado secreto...');
+    const imgInput = new TextInputBuilder()
+      .setCustomId('tree_letter_image')
+      .setLabel('Link de imagem opcional (https://...)')
+      .setStyle(TextInputStyle.Short)
+      .setRequired(false)
+      .setMaxLength(400)
+      .setPlaceholder('Ou use /py-arvore escrever para anexar direto do celular/PC');
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(textInput),
+      new ActionRowBuilder().addComponents(imgInput)
+    );
+    await interaction.showModal(modal).catch(() => null);
+    return true;
+  }
+
+  if (cid.startsWith(TREE_OPEN_PREFIX)) {
+    const ownerUserId = cid.slice(TREE_OPEN_PREFIX.length);
+    if (ownerUserId !== interaction.user.id) {
+      await interaction.reply({
+        content: '🤫 Tsc! Curioso(a)! Só o dono dessa árvore pode abrir as cartinhas dela.',
+        ephemeral: true,
+      }).catch(() => null);
+      return true;
+    }
+    const payload = buildTreeLetterReaderPayload({ guildId: interaction.guildId, ownerUserId, page: 0, lang: 'pt' });
+    await interaction.reply(payload).catch(() => null);
+    return true;
+  }
+
+  if (cid.startsWith(TREE_PAGE_PREFIX)) {
+    const rest = cid.slice(TREE_PAGE_PREFIX.length).split(':');
+    const ownerUserId = rest[0];
+    const pageIdx = Math.max(0, parseInt(rest[1] || '0', 10) || 0);
+    if (ownerUserId !== interaction.user.id) {
+      await interaction.reply({ content: '🤫 Só o dono dessa árvore pode folhear as cartinhas.', ephemeral: true }).catch(() => null);
+      return true;
+    }
+    const payload = buildTreeLetterReaderPayload({ guildId: interaction.guildId, ownerUserId, page: pageIdx, lang: 'pt' });
+    await interaction.update(payload).catch(() => null);
+    return true;
+  }
+
+  const subId = cid.slice(NY_VOTE_PREFIX.length);
   const res = toggleNewYearVote(interaction.guildId, subId, interaction.user.id);
   if (!res.ok) {
     const msgs = {
@@ -1006,6 +1412,99 @@ async function handleHolidayButton(interaction) {
       : `↩️ Voto removido de **${res.title}**. (\`${res.userVotesUsed}/${res.maxVotes}\` votos usados)`;
   await interaction.reply({ content: replyText, ephemeral: true }).catch(() => null);
   return true;
+}
+
+async function handleHolidayModal(interaction) {
+  if (!isHolidayModal(interaction)) return false;
+  const ownerUserId = String(interaction.customId).slice(TREE_MODAL_PREFIX.length);
+  const text = interaction.fields.getTextInputValue('tree_letter_text') || '';
+  const imageUrl = interaction.fields.getTextInputValue('tree_letter_image') || '';
+  const res = addTreeLetter(interaction.guildId, ownerUserId, {
+    fromUserId: interaction.user.id,
+    fromName: interaction.user.username,
+    text,
+    imageUrl,
+  });
+  if (!res.ok) {
+    const errs = {
+      wrong_guild: '🎄 As árvores de Natal são exclusivas da Cringelândia.',
+      trees_disabled: '⏸️ O envio de cartinhas está pausado no momento.',
+      self_letter_forbidden: '🙅 Não dá pra deixar cartinha pra você mesmo(a)!',
+      sender_limit_reached: `💌 Você já deixou ${MAX_LETTERS_PER_SENDER_PER_TREE} cartinhas nessa árvore!`,
+      empty_letter: '⚠️ Escreva uma mensagem ou informe um link `https://` de imagem.',
+    };
+    await interaction.reply({ content: errs[res.reason] || '❌ Não foi possível salvar sua cartinha.', ephemeral: true }).catch(() => null);
+    return true;
+  }
+  const E = HOLIDAY_EMOJIS;
+  await interaction.reply({
+    content: `${E.pinkGift} Cartinha lacrada e pendurada na árvore de <@${ownerUserId}>! Ela só poderá ser aberta em **${formatDateBr(res.unlockDate)}** (Véspera de Natal).`,
+    ephemeral: true,
+    allowedMentions: { parse: [] },
+  }).catch(() => null);
+  return true;
+}
+
+/**
+ * Em 24/12 (Véspera de Natal), avisa automaticamente quem recebeu cartinhas na árvore que a abertura foi liberada!
+ */
+async function checkChristmasEveTreeUnlock(client, { now = new Date() } = {}) {
+  const state = getGuildState(CRINGELANDIA_GUILD_ID);
+  const c = state.christmas;
+  if (!c.treesEnabled || c.treesUnlockNotified2026) {
+    return { sent: false, reason: 'disabled_or_already_notified' };
+  }
+  if (!isTreeUnlocked(CRINGELANDIA_GUILD_ID, now)) {
+    return { sent: false, reason: 'locked_until_christmas_eve', unlockDate: c.treesUnlockDate };
+  }
+  const recipients = Object.entries(c.trees || {}).filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+  if (!recipients.length) {
+    return { sent: false, reason: 'no_letters' };
+  }
+  if (!client || (!client.users && !client.channels)) {
+    return { sent: false, reason: 'no_client' };
+  }
+
+  c.treesUnlockNotified2026 = true;
+  saveGuildState(CRINGELANDIA_GUILD_ID, state);
+
+  const E = HOLIDAY_EMOJIS;
+  let dmsSent = 0;
+  for (const [uid, arr] of recipients) {
+    try {
+      const user = await client.users?.fetch?.(uid).catch(() => null);
+      if (user && typeof user.send === 'function') {
+        await user.send(
+          `${E.pinkTree} Ei! Chegou a **Véspera de Natal** e você tem **${arr.length}** cartinha(s) esperando na sua árvore da Cringelândia! Corre lá e usa \`/py-arvore abrir\` pra ler tudo!`
+        ).catch(() => null);
+        dmsSent++;
+      }
+    } catch (_) {}
+  }
+
+  let channelNotified = false;
+  if (c.announceChannelId && client.channels) {
+    const channel = await client.channels.fetch(c.announceChannelId).catch(() => null);
+    if (channel && typeof channel.send === 'function') {
+      const totalLetters = recipients.reduce((acc, [, arr]) => acc + arr.length, 0);
+      const embed = new EmbedBuilder()
+        .setColor(0x22c55e)
+        .setTitle(`${E.pinkTree}  Cartinhas de Natal Liberadas!`)
+        .setDescription(
+          [
+            `Chegou a **Véspera de Natal (24/12)**! Tsc... não vai me dizer que você esqueceu da sua árvore?  ${E.sleigh}`,
+            '',
+            `Tem **\`${totalLetters}\` cartinha(s)** esperando por **\`${recipients.length}\` pessoa(s)** na Cringelândia!`,
+            `Clique no botão abaixo ou use \`/py-arvore abrir\` para ler todas as mensagens e imagens que penduraram pra você!  ${E.gifts}`,
+          ].join('\n')
+        )
+        .setFooter({ text: 'Pyxie • Véspera de Natal • Cringelândia' });
+      await channel.send({ embeds: [embed], components: [buildTreeDiscoveryRow('pt')], allowedMentions: { parse: [] } }).catch(() => null);
+      channelNotified = true;
+    }
+  }
+
+  return { sent: true, recipientsCount: recipients.length, dmsSent, channelNotified };
 }
 
 /**
@@ -1038,6 +1537,7 @@ async function checkDec25Reminder(client, { now = new Date() } = {}) {
 function startHolidayScheduler(client) {
   if (holidaySchedulerTimer) clearInterval(holidaySchedulerTimer);
   const tick = () => {
+    checkChristmasEveTreeUnlock(client).catch((err) => console.warn('[HolidayEvents] Erro na liberação das árvores 24/12:', err.message));
     checkDec25Reminder(client).catch((err) => console.warn('[HolidayEvents] Erro no lembrete 25/12:', err.message));
   };
   setTimeout(tick, 60 * 1000).unref();
@@ -1049,11 +1549,21 @@ module.exports = {
   HOLIDAY_EMOJIS,
   NOTICE_AUTO_DELETE_MS,
   PYXIE_STATUS_CHANNEL_ID,
+  MAX_LETTERS_PER_SENDER_PER_TREE,
   getGuildState,
   serializeGuildState,
   updateConfig,
   adjustChristmasParticipant,
   drawChristmasWinner,
+  isTreeUnlocked,
+  addTreeLetter,
+  getUserTree,
+  deleteTreeLetter,
+  buildTreeDiscoveryRow,
+  buildTreeActionRows,
+  buildTreeEmbed,
+  buildTreeLetterReaderPayload,
+  checkChristmasEveTreeUnlock,
   addNewYearSubmission,
   updateNewYearSubmission,
   drawNewYearParticipant,
@@ -1064,6 +1574,8 @@ module.exports = {
   publishAnnouncement,
   isHolidayButton,
   handleHolidayButton,
+  isHolidayModal,
+  handleHolidayModal,
   checkDec25Reminder,
   startHolidayScheduler,
   computeTickets,

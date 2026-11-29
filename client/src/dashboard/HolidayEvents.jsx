@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Gift, History, Palette, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Award, Gift, History, Palette, Plus, Sparkles, Trash2, TreePine } from 'lucide-react';
 import { api } from './api';
 import { Badge, Button, Card, Notice, Spinner, Toggle } from './ui';
 import { errorText } from './i18n';
@@ -194,6 +194,20 @@ export default function HolidayEvents({ t, guildId }) {
     setErr(null);
     try {
       const res = await api.clearNewYearVotes(guildId, subId);
+      setData(res.data);
+      flash(t('autosave.saved'));
+    } catch (e) {
+      setErr(e.code || 'generic');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeTreeLetter = async (ownerId, letterId) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await api.deleteHolidayTreeLetter(guildId, ownerId, letterId);
       setData(res.data);
       flash(t('autosave.saved'));
     } catch (e) {
@@ -446,6 +460,71 @@ export default function HolidayEvents({ t, guildId }) {
                 </ul>
               </div>
             )}
+          </Card>
+
+          <Card title={`${t('holiday.treesTitle')} (${xmas.totalTreeLetters || 0} ${t('holiday.treeLettersCount')})`} icon={TreePine}>
+            <p className="mb-3 text-sm text-white/70">{t('holiday.treesHint')}</p>
+            <div className="space-y-3">
+              <Toggle
+                label={t('holiday.treesEnabled')}
+                checked={xmas.treesEnabled !== false}
+                onChange={(v) => saveConfig({ christmas: { treesEnabled: v } })}
+              />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.treesUnlockDate')}</span>
+                  <input
+                    value={xmas.treesUnlockDate || '2026-12-24'}
+                    onChange={(e) => setData({ ...data, christmas: { ...xmas, treesUnlockDate: e.target.value } })}
+                    onBlur={() => saveConfig({ christmas: { treesUnlockDate: xmas.treesUnlockDate } })}
+                    placeholder="2026-12-24"
+                    className={field}
+                  />
+                </label>
+                <div className="flex items-end pb-1">
+                  <Toggle
+                    label={t('holiday.treesForceUnlock')}
+                    checked={Boolean(xmas.treesForceUnlocked)}
+                    onChange={(v) => saveConfig({ christmas: { treesForceUnlocked: v } })}
+                  />
+                </div>
+              </div>
+
+              {!(xmas.treesList || []).length ? (
+                <p className="text-sm text-white/50">{t('holiday.treesEmpty')}</p>
+              ) : (
+                <div className="space-y-2">
+                  {(xmas.treesList || []).map((tree) => (
+                    <div key={tree.ownerUserId} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                      <div className="mb-2 flex items-center justify-between text-xs font-semibold text-white">
+                        <span>🎄 <span className="font-mono">{tree.ownerUserId}</span></span>
+                        <Badge tone="green">{tree.count} {t('holiday.treeLettersCount')}</Badge>
+                      </div>
+                      <ul className="space-y-1.5 text-xs text-white/80">
+                        {tree.letters.map((ltr) => (
+                          <li key={ltr.id} className="flex items-start justify-between gap-2 rounded-lg bg-black/25 px-2.5 py-2">
+                            <div className="space-y-0.5">
+                              <div className="font-mono text-white/60">
+                                De {ltr.fromName || ltr.fromUserId} ({ltr.fromUserId}) · {new Date(ltr.at).toLocaleString()}
+                              </div>
+                              {ltr.text && <p className="text-white">{ltr.text}</p>}
+                              {ltr.imageUrl && (
+                                <a href={ltr.imageUrl} target="_blank" rel="noreferrer" className="text-pyxie-glow underline">
+                                  {ltr.imageUrl}
+                                </a>
+                              )}
+                            </div>
+                            <Button variant="ghost" disabled={busy} onClick={() => removeTreeLetter(tree.ownerUserId, ltr.id)}>
+                              <Trash2 size={14} aria-hidden="true" />
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </Card>
         </div>
       )}

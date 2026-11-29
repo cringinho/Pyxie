@@ -2349,6 +2349,16 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     }
   });
 
+  router.delete('/api/dashboard/guilds/:guildId/holiday-events/christmas/trees/:ownerId/:letterId', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
+    const svc = require('../services/holidayEventsService');
+    try {
+      const data = svc.deleteTreeLetter(req.params.guildId, String(req.params.ownerId), String(req.params.letterId), actorFromReq(req));
+      return res.json({ success: true, data });
+    } catch (err) {
+      return res.status(404).json({ success: false, error: err.code || 'letter_not_found' });
+    }
+  });
+
   router.post('/api/dashboard/guilds/:guildId/holiday-events/newyear/submissions', requireSession, requireGuild, requireCringelandiaAdmin, (req, res) => {
     const svc = require('../services/holidayEventsService');
     try {

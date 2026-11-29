@@ -1850,16 +1850,16 @@
       "exitCode": 0,
       "timedOut": false,
       "checks": [
-        "resumo: 136 execuções: 136 ok, 0 avisos, 0 sem resposta, 0 erros de código."
+        "resumo: 138 execuções: 138 ok, 0 avisos, 0 sem resposta, 0 erros de código."
       ],
       "checkCount": 1,
       "failures": [],
-      "summary": "136 execuções: 136 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
+      "summary": "138 execuções: 138 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
       "summaryNumbers": {
-        "line": "136 execuções: 136 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
+        "line": "138 execuções: 138 ok, 0 avisos, 0 sem resposta, 0 erros de código.",
         "numbers": [
-          136,
-          136,
+          138,
+          138,
           0,
           0,
           0
