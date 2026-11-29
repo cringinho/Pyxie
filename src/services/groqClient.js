@@ -29,8 +29,12 @@ function getGroqLogsFile() {
   return path.join(dir, 'groqMessageLogs.json');
 }
 
-function recordGroqLog({ label, model, ok, status, error, rateLimited, preview }) {
+function recordGroqLog({ label, model, ok, status, error, rateLimited, preview, force = false }) {
   try {
+    // Nunca polui o log real de produção durante testes automatizados ou CI
+    if (!force && (process.env.PYXIE_CI_FIXTURES === '1' || process.env.NODE_ENV === 'test' || process.env.GROQ_API_KEY === 'test-key')) {
+      return;
+    }
     const file = getGroqLogsFile();
     const list = readJson(file, []);
     const arr = Array.isArray(list) ? list : [];

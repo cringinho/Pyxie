@@ -43,7 +43,7 @@ async function run() {
 
   // 2. Groq Message Logs: ring buffer de no máximo 50
   for (let i = 0; i < 60; i++) {
-    groqClient.recordGroqLog({ label: `test-${i}`, model: 'llama-test', ok: true, status: 200, preview: `Msg #${i}` });
+    groqClient.recordGroqLog({ label: `test-${i}`, model: 'llama-test', ok: true, status: 200, preview: `Msg #${i}`, force: true });
   }
   const groqLogs = groqClient.getGroqMessageLogs({ limit: 50 });
   assert.strictEqual(groqLogs.length, 50, 'Groq logs devem manter no máximo 50 itens');
