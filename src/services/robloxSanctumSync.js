@@ -13,6 +13,8 @@ const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
 
 const DEFAULT_PYXIE_DEVS_GUILD_ID = '1564375898851909653';
 const DEFAULT_GAME_UPDATES_CHANNEL_ID = '1571906025756299334';
+const DEFAULT_SANCTUM_UNIVERSE_ID = '10770601662';
+const DEFAULT_UPDATES_PING_ROLE_ID = '1571905996517810236';
 const ROBLOX_GAMES_API = 'https://games.roblox.com/v1/games';
 const POLL_INTERVAL_MS = 30 * 60 * 1000; // checa a cada 30 min (nunca posta mais de 1x/dia)
 const MAX_HISTORY = 30;
@@ -42,8 +44,8 @@ function defaultState() {
     enabled: true,
     guildId: process.env.PYXIE_DEVS_GUILD_ID || DEFAULT_PYXIE_DEVS_GUILD_ID,
     channelId: process.env.SANCTUM_UPDATES_CHANNEL_ID || DEFAULT_GAME_UPDATES_CHANNEL_ID,
-    universeId: String(process.env.SANCTUM_UNIVERSE_ID || '').trim(),
-    pingRoleId: String(process.env.SANCTUM_UPDATES_PING_ROLE_ID || '').trim(),
+    universeId: String(process.env.SANCTUM_UNIVERSE_ID || DEFAULT_SANCTUM_UNIVERSE_ID).trim(),
+    pingRoleId: String(process.env.SANCTUM_UPDATES_PING_ROLE_ID || DEFAULT_UPDATES_PING_ROLE_ID).trim(),
     lastPostedDay: null,
     lastPostedAt: null,
     lastVersionKey: null,
@@ -186,7 +188,9 @@ async function pollRobloxUniverse({ client, fetchImpl = fetch, now = new Date() 
     if (!res.ok) return { ok: false, reason: `roblox_http_${res.status}` };
     const json = await res.json();
     const game = Array.isArray(json?.data) ? json.data[0] : null;
-    if (!game || !game.updated) return { ok: false, reason: 'game_not_found' };
+    if (!game || !game.id || !game.updated || String(game.updated).startsWith('0001-') || game.isContentRestricted) {
+      return { ok: false, reason: 'experience_private_or_unavailable' };
+    }
 
     const updatedIso = String(game.updated);
     // Primeira leitura: apenas memoriza o estado atual para não postar um update antigo no boot.
