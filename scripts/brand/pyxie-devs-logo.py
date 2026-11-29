@@ -20,10 +20,11 @@ Regras visuais garantidas matematicamente:
 import argparse
 import math
 import os
+import random
 import shutil
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 FORJA_ROOT = r'E:\BRAIN\forja'
 if os.path.isdir(FORJA_ROOT) and FORJA_ROOT not in sys.path:
@@ -634,6 +635,125 @@ def build_wordmark_lockup(icon_64, light_mode=False):
     return lockup
 
 
+def load_ui_font(size, bold=False):
+    candidates = (
+        ['C:/Windows/Fonts/segoeuib.ttf', 'C:/Windows/Fonts/arialbd.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf']
+        if bold
+        else ['C:/Windows/Fonts/segoeui.ttf', 'C:/Windows/Fonts/arial.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']
+    )
+    for fp in candidates:
+        if os.path.exists(fp):
+            try:
+                return ImageFont.truetype(fp, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def build_og_devs(logo_dark_img, hero_path):
+    """Gera public/assets/brand/og-devs.png (1200x630) com a nova logo Pyxie Devs + mascote Pyxie."""
+    ow, oh = 1200, 630
+    bg = Image.new('RGBA', (ow, oh), (13, 6, 26, 255))
+    draw = ImageDraw.Draw(bg)
+
+    # Brilho radial violeta-magenta suave atrás do mascote à direita
+    px = bg.load()
+    for y in range(oh):
+        for x in range(ow):
+            d = math.hypot((x - 930) / 1.15, y - 320)
+            if d < 390:
+                f = (1.0 - d / 390.0) ** 2
+                r = min(255, int(13 + 72 * f))
+                g = min(255, int(6 + 22 * f))
+                b = min(255, int(26 + 108 * f))
+                px[x, y] = (r, g, b, 255)
+
+    # Grade retro-dev violeta sutil
+    grid_col = (56, 28, 110, 120)
+    for gx in range(0, ow, 32):
+        draw.line([(gx, 0), (gx, oh)], fill=grid_col, width=1)
+    for gy in range(0, oh, 32):
+        draw.line([(0, gy), (ow, gy)], fill=grid_col, width=1)
+
+    # Nova logo horizontal Pyxie Devs (nítida nearest-neighbor)
+    logo_scaled = logo_dark_img.resize((logo_dark_img.width * 4, logo_dark_img.height * 4), Image.Resampling.NEAREST)
+    bg.alpha_composite(logo_scaled, (48, 118))
+
+    # Subtítulo e idiomas
+    f_sub = load_ui_font(38, bold=True)
+    f_lang = load_ui_font(24, bold=False)
+    draw.text((64, 386), 'Roblox game studio', fill=(255, 248, 255, 255), font=f_sub)
+    draw.text((64, 444), '> EN  ·  ES  ·  PT', fill=(162, 242, 255, 255), font=f_lang)
+
+    # Mascote Pyxie oficial à direita
+    if os.path.exists(hero_path):
+        hero = Image.open(hero_path).convert('RGBA')
+        target_h = 590
+        target_w = int(hero.width * (target_h / hero.height))
+        hero_r = hero.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        bg.alpha_composite(hero_r, (ow - target_w - 28, oh - target_h))
+
+    return bg.convert('RGB')
+
+
+def build_og_home(logo_dark_img, hero_path):
+    """Gera public/assets/brand/og-home.png (1200x630) com a nova logo Pyxie Devs, Cringelândia, Hyperfokus e Pyxie."""
+    ow, oh = 1200, 630
+    bg = Image.new('RGBA', (ow, oh), (17, 9, 34, 255))
+    px = bg.load()
+    for y in range(oh):
+        for x in range(ow):
+            d1 = math.hypot((x - 950) / 1.1, y - 300)
+            d2 = math.hypot((x - 210) / 1.2, y - 520)
+            f1 = max(0.0, 1.0 - d1 / 420.0) ** 2
+            f2 = max(0.0, 1.0 - d2 / 360.0) ** 2
+            r = min(255, int(17 + 88 * f1 + 44 * f2))
+            g = min(255, int(9 + 18 * f1 + 22 * f2))
+            b = min(255, int(34 + 78 * f1 + 92 * f2))
+            px[x, y] = (r, g, b, 255)
+
+    draw = ImageDraw.Draw(bg)
+    rng = random.Random(42)
+    for _ in range(95):
+        sx = rng.randint(10, ow - 10)
+        sy = rng.randint(10, oh - 10)
+        sz = rng.choice((1, 1, 2, 2, 3))
+        col = rng.choice([(255, 255, 255, 210), (249, 168, 212, 190), (162, 242, 255, 190)])
+        draw.ellipse([sx, sy, sx + sz, sy + sz], fill=col)
+
+    f_h1 = load_ui_font(58, bold=True)
+    f_lead = load_ui_font(26, bold=False)
+    f_sec = load_ui_font(34, bold=True)
+    f_desc = load_ui_font(24, bold=False)
+
+    draw.text((70, 56), 'Pyxie', fill=(255, 255, 255, 255), font=f_h1)
+    draw.text((70, 130), 'A casa da Pyxie na internet', fill=(214, 198, 238, 255), font=f_lead)
+
+    # Nova logo horizontal Pyxie Devs (escala 2.5x -> ~428x145)
+    lw_s, lh_s = logo_dark_img.width * 3, logo_dark_img.height * 3
+    logo_s = logo_dark_img.resize((lw_s, lh_s), Image.Resampling.NEAREST)
+    # Redimensiona suavemente para encaixar perfeito (428x145) mantendo nitidez
+    logo_home = logo_dark_img.resize((logo_dark_img.width * 2, logo_dark_img.height * 2), Image.Resampling.NEAREST)
+    bg.alpha_composite(logo_home, (68, 194))
+
+    draw.text((70, 344), 'Cringelândia', fill=(249, 136, 178, 255), font=f_sec)
+    draw.text((70, 388), 'comunidade de autoajuda no Discord', fill=(224, 214, 242, 255), font=f_desc)
+
+    draw.text((70, 446), 'Hyperfokus', fill=(251, 176, 36, 255), font=f_sec)
+    draw.text((70, 490), 'o blog de quem mergulha fundo', fill=(224, 214, 242, 255), font=f_desc)
+
+    draw.text((70, 558), 'pyxie.com.br', fill=(182, 166, 216, 255), font=f_desc)
+
+    if os.path.exists(hero_path):
+        hero = Image.open(hero_path).convert('RGBA')
+        target_h = 590
+        target_w = int(hero.width * (target_h / hero.height))
+        hero_r = hero.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        bg.alpha_composite(hero_r, (ow - target_w - 28, oh - target_h))
+
+    return bg.convert('RGB')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--preview-dir', default='', help='Copia todas as entregas para esta pasta')
@@ -747,6 +867,13 @@ def main():
     logo_preview_path = os.path.join(out_dir, 'pyxie-devs-logo-dark-preview.png')
     logo_preview.save(logo_preview_path)
 
+    # 6. Cards OpenGraph oficiais (og-devs.png e og-home.png, 1200x630) com a logo nova
+    hero_path = os.path.join(out_dir, 'pyxie-hero.png')
+    og_devs_path = os.path.join(out_dir, 'og-devs.png')
+    og_home_path = os.path.join(out_dir, 'og-home.png')
+    build_og_devs(logo_dark, hero_path).save(og_devs_path, optimize=True)
+    build_og_home(logo_dark, hero_path).save(og_home_path, optimize=True)
+
     outputs = [
         static_trans_path,
         static_trans_alias,
@@ -762,6 +889,8 @@ def main():
         logo_light_png_path,
         logo_light_svg_path,
         logo_preview_path,
+        og_devs_path,
+        og_home_path,
     ]
     if args.preview_dir:
         os.makedirs(args.preview_dir, exist_ok=True)

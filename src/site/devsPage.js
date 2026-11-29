@@ -363,7 +363,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <meta property="og:url" content="${canonical}" />
   <meta property="og:title" content="${escapeHtml(c.title)}" />
   <meta property="og:description" content="${escapeHtml(c.description)}" />
-  <meta property="og:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=3" />
+  <meta property="og:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="${escapeHtml(c.logoAlt)}" />
@@ -373,7 +373,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(c.title)}" />
   <meta name="twitter:description" content="${escapeHtml(c.description)}" />
-  <meta name="twitter:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=3" />
+  <meta name="twitter:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=4" />
   <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
   <link rel="icon" type="image/png" href="/assets/brand/pyxie-devs-icon.png?v=3" />
   <link rel="preload" as="image" href="/assets/brand/pyxie-hero.webp" type="image/webp" />
