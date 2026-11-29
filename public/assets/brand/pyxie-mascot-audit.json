@@ -1,5 +1,5 @@
 {
- "peca": "pyxie_mascot_v3",
+ "peca": "pyxie_mascot_v4",
  "ok": true,
  "resumo": {
   "G1_corpo": {
@@ -33,13 +33,29 @@
   "G8_animacao": {
    "total": 1,
    "reprovados": 0
+  },
+  "G9_laco": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G10_sombreado": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G11_ponta_varinha": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G12_ritmo": {
+   "total": 1,
+   "reprovados": 0
   }
  },
  "itens": [
   {
    "componentes": 1,
    "tamanhos": [
-    9293
+    9472
    ],
    "ok": true,
    "portao": "G1_corpo",
@@ -51,7 +67,7 @@
    "fora_da_paleta": 0,
    "pixels_semitransparentes": 0,
    "ok": true,
-   "ruido_orfao_ratio": 0.0246,
+   "ruido_orfao_ratio": 0.0018,
    "portao": "G2_paleta",
    "nome": "paleta_e_ruido"
   },
@@ -64,8 +80,8 @@
   },
   {
    "ok": true,
-   "px": 145,
-   "max_desvio_perp_px": 1.837,
+   "px": 147,
+   "max_desvio_perp_px": 1.826,
    "std_perp_px": 0.536,
    "dist_cor_ac35e3": 0.0,
    "portao": "G4_varinha",
@@ -73,14 +89,14 @@
   },
   {
    "ok": true,
-   "head_extent": 0.8361,
-   "body_extent": 0.7533,
+   "head_extent": 0.8297,
+   "body_extent": 0.7459,
    "portao": "G5_forma",
    "nome": "cabeca_e_corpo_arredondados"
   },
   {
    "ok": true,
-   "assimetria_ratio": 0.2472,
+   "assimetria_ratio": 0.2511,
    "portao": "G6_pernas",
    "nome": "assimetria_natural"
   },
@@ -97,7 +113,7 @@
    "nome": "franja_intacta_todas_reacoes"
   },
   {
-   "quadros": 24,
+   "quadros": 36,
    "tamanhos": [
     [
      128,
@@ -128,15 +144,58 @@
     144,
     144,
     144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
     144
    ],
    "variacao_pe_px": 0,
    "ok": true,
-   "iou_loop_f23_f0": 0.9767,
-   "movimento_f0_f12": 0.0429,
-   "deslocamento_varinha_px": 23.76,
+   "iou_loop_f_last_f0": 0.9626,
+   "movimento_f0_fmid": 0.0427,
+   "deslocamento_varinha_px": 21.57,
    "portao": "G8_animacao",
    "nome": "vida_e_pes_no_chao"
+  },
+  {
+   "ok": true,
+   "drift_x_px": 0.607,
+   "drift_y_px": 0.384,
+   "max_bow_dy_param": 0.0,
+   "portao": "G9_laco",
+   "nome": "laco_estatico"
+  },
+  {
+   "ok": true,
+   "max_run_horizontal_px": 5,
+   "max_run_vertical_px": 3,
+   "limite_px": 7,
+   "portao": "G10_sombreado",
+   "nome": "sem_cortes_retos_jaqueta"
+  },
+  {
+   "ok": true,
+   "max_erro_angulo_deg": 3.59,
+   "max_erro_centro_px": 0.488,
+   "max_batida_miniasa": 0.7333,
+   "portao": "G11_ponta_varinha",
+   "nome": "alinhamento_e_miniasas"
+  },
+  {
+   "ok": true,
+   "ciclos_asa_por_laco": 9.0,
+   "duracao_expressao_ms": 1280,
+   "portao": "G12_ritmo",
+   "nome": "asas_rapidas_e_expressao_legivel"
   }
  ],
  "nota_10": 10.0,
