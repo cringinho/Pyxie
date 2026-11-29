@@ -1,0 +1,144 @@
+{
+ "peca": "pyxie_mascot_v3",
+ "ok": true,
+ "resumo": {
+  "G1_corpo": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G2_paleta": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G3_margem": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G4_varinha": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G5_forma": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G6_pernas": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G7_franja": {
+   "total": 1,
+   "reprovados": 0
+  },
+  "G8_animacao": {
+   "total": 1,
+   "reprovados": 0
+  }
+ },
+ "itens": [
+  {
+   "componentes": 1,
+   "tamanhos": [
+    9293
+   ],
+   "ok": true,
+   "portao": "G1_corpo",
+   "nome": "componente_unico"
+  },
+  {
+   "cores": 24,
+   "maximo": 30,
+   "fora_da_paleta": 0,
+   "pixels_semitransparentes": 0,
+   "ok": true,
+   "ruido_orfao_ratio": 0.0246,
+   "portao": "G2_paleta",
+   "nome": "paleta_e_ruido"
+  },
+  {
+   "pixels_na_borda": 0,
+   "margem_px": 2,
+   "ok": true,
+   "portao": "G3_margem",
+   "nome": "dentro_do_quadro"
+  },
+  {
+   "ok": true,
+   "px": 145,
+   "max_desvio_perp_px": 1.837,
+   "std_perp_px": 0.536,
+   "dist_cor_ac35e3": 0.0,
+   "portao": "G4_varinha",
+   "nome": "retilineidade_e_cor"
+  },
+  {
+   "ok": true,
+   "head_extent": 0.8361,
+   "body_extent": 0.7533,
+   "portao": "G5_forma",
+   "nome": "cabeca_e_corpo_arredondados"
+  },
+  {
+   "ok": true,
+   "assimetria_ratio": 0.2472,
+   "portao": "G6_pernas",
+   "nome": "assimetria_natural"
+  },
+  {
+   "ok": true,
+   "pixels_cortados_por_reacao": {
+    "smug": 0,
+    "happy": 0,
+    "blush": 0,
+    "grumpy": 0,
+    "surprised": 0
+   },
+   "portao": "G7_franja",
+   "nome": "franja_intacta_todas_reacoes"
+  },
+  {
+   "quadros": 24,
+   "tamanhos": [
+    [
+     128,
+     160
+    ]
+   ],
+   "linha_do_pe": [
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144,
+    144
+   ],
+   "variacao_pe_px": 0,
+   "ok": true,
+   "iou_loop_f23_f0": 0.9767,
+   "movimento_f0_f12": 0.0429,
+   "deslocamento_varinha_px": 23.76,
+   "portao": "G8_animacao",
+   "nome": "vida_e_pes_no_chao"
+  }
+ ],
+ "nota_10": 10.0,
+ "falhas": 0
+}
