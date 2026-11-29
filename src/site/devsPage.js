@@ -340,7 +340,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
         '@id': `${SITE_ORIGIN}/devs#org`,
         name: 'Pyxie Devs',
         url: urlFor(DEFAULT_LANG),
-        logo: `${SITE_ORIGIN}/assets/brand/pyxie-devs-logo.png?v=3`,
+        logo: `${SITE_ORIGIN}/assets/brand/pyxie-devs-logo.png?v=4`,
         description: c.description,
         knowsAbout: ['Roblox', 'Luau', 'Game development'],
       },
@@ -456,7 +456,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <header class="site-header">
     <div class="wrap">
       <a class="brand devs-brand" href="${meta.path}">
-        <img src="/assets/brand/pyxie-devs-logo.svg?v=3" width="110" height="34" alt="Pyxie Devs" />
+        <img src="/assets/brand/pyxie-devs-logo.svg?v=4" width="110" height="37" alt="Pyxie Devs" />
       </a>
       <nav class="nav" aria-label="${escapeHtml(c.navLabel)}">
         <a class="nav-link" href="#games">${escapeHtml(c.navGames)}</a>
@@ -470,7 +470,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <main id="content">
     <section class="wrap hero">
       <div>
-        <img class="hero-logo" src="/assets/brand/pyxie-devs-logo.svg?v=3" width="684" height="212" alt="${escapeHtml(c.logoAlt)}" />
+        <img class="hero-logo" src="/assets/brand/pyxie-devs-logo.svg?v=4" width="684" height="232" alt="${escapeHtml(c.logoAlt)}" />
         <span class="eyebrow">${escapeHtml(c.eyebrow)}</span>
         <h1>${c.h1}</h1>
         <p class="lead">${escapeHtml(c.lead)}</p>

@@ -486,6 +486,154 @@ def save_transparent_gif(rgba_frames, out_path, duration_ms=83):
     )
 
 
+def img_to_crisp_svg(img, scale=4, title='Pyxie Devs'):
+    """Converte uma imagem pixel-art RGBA em SVG ultra-nítido agrupando runs horizontais por cor."""
+    w, h = img.size
+    px = img.load()
+    by_color = {}
+    for y in range(h):
+        x = 0
+        while x < w:
+            r, g, b, a = px[x, y]
+            if a == 0:
+                x += 1
+                continue
+            x0 = x
+            while x < w and px[x, y] == (r, g, b, a):
+                x += 1
+            hexc = f'#{r:02X}{g:02X}{b:02X}'
+            by_color.setdefault(hexc, []).append(f'M{x0} {y}h{x - x0}v1h-{x - x0}z')
+    paths = ''.join(f'<path fill="{col}" d="{"".join(ds)}"/>' for col, ds in by_color.items())
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" '
+        f'width="{w * scale}" height="{h * scale}" shape-rendering="crispEdges" role="img" aria-labelledby="t">'
+        f'<title id="t">{title}</title>{paths}</svg>'
+    )
+
+
+# Fonte pixel-art 5x7 limpa para o lockup "PYXIE" / "DEVS" (ampliada 3x em pixels nativos = 15x21 por letra)
+PIXEL_FONT_5X7 = {
+    'P': ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    'Y': ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    'X': ['10001', '10001', '01010', '00100', '01010', '10001', '10001'],
+    'I': ['11111', '00100', '00100', '00100', '00100', '00100', '11111'],
+    'E': ['11111', '10000', '10000', '11110', '10000', '10000', '11111'],
+    'D': ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+    'V': ['10001', '10001', '10001', '10001', '10001', '01010', '00100'],
+    'S': ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+}
+
+
+def draw_pixel_word(canvas, word, x0, y0, scale, top_col, mid_col, shadow_col, outline_col=None):
+    """Desenha uma palavra pixel-art com gradiente superior, sombra 3D e contorno opcional."""
+    px = canvas.load()
+    cw, ch = canvas.size
+    step_x = 6 * scale  # 5 cols + 1 col de respiro
+
+    # 1. Sombra 3D deslocada (+2, +2)
+    for idx, ch_letter in enumerate(word):
+        glyph = PIXEL_FONT_5X7[ch_letter]
+        lx = x0 + idx * step_x
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit != '1':
+                    continue
+                for dy in range(scale):
+                    for dx in range(scale):
+                        sx = lx + gx * scale + dx + 2
+                        sy = y0 + gy * scale + dy + 2
+                        if 0 <= sx < cw and 0 <= sy < ch:
+                            px[sx, sy] = shadow_col
+
+    # 2. Corpo da letra com brilho superior (top_col nas 2 primeiras linhas do glifo) e mid_col no resto
+    for idx, ch_letter in enumerate(word):
+        glyph = PIXEL_FONT_5X7[ch_letter]
+        lx = x0 + idx * step_x
+        for gy, row in enumerate(glyph):
+            for gx, bit in enumerate(row):
+                if bit != '1':
+                    continue
+                col = top_col if gy <= 1 else mid_col
+                for dy in range(scale):
+                    for dx in range(scale):
+                        sx = lx + gx * scale + dx
+                        sy = y0 + gy * scale + dy
+                        if 0 <= sx < cw and 0 <= sy < ch:
+                            px[sx, sy] = col
+
+    # 3. Contorno fino opcional para contraste extremo
+    if outline_col:
+        src = canvas.copy().load()
+        for y in range(max(0, y0 - 2), min(ch, y0 + 7 * scale + 4)):
+            for x in range(max(0, x0 - 2), min(cw, x0 + len(word) * step_x + 4)):
+                if src[x, y][3] == 0:
+                    for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        nx, ny = x + ox, y + oy
+                        if 0 <= nx < cw and 0 <= ny < ch and src[nx, ny][3] > 0:
+                            px[x, y] = outline_col
+                            break
+
+
+def build_wordmark_lockup(icon_64, light_mode=False):
+    """
+    Gera o lockup horizontal oficial (171x58 nativo -> 684x232 em 4x) com o novo mascote da Forja
+    e cores de fonte baseadas em psicologia das cores:
+    - PYXIE: Branco pérola/rosa luminoso + sombra magenta (criatividade, magia, identidade, carisma).
+    - DEVS:  Ciano elétrico feérico + sombra violeta real (tecnologia, engenharia de jogos, confiança).
+    """
+    lw, lh = 171, 58
+    lockup = Image.new('RGBA', (lw, lh), (0, 0, 0, 0))
+    # Encaixa o novo ícone 64x64 recortado (sem margem vazia superior/inferior) no lado esquerdo
+    icon_crop = icon_64.crop((1, 4, 63, 60))  # 62x56
+    lockup.alpha_composite(icon_crop, (2, 1))
+
+    if not light_mode:
+        # Dark mode (site oficial): máximo contraste + harmonia com olhos magenta e pontas ciano das asas
+        draw_pixel_word(
+            lockup,
+            'PYXIE',
+            x0=70,
+            y0=4,
+            scale=3,
+            top_col=(255, 245, 252, 255),   # Branco pérola luminoso (clareza e magia)
+            mid_col=(249, 168, 212, 255),   # Rosa-quartzo criativo (carisma e energia lúdica)
+            shadow_col=(230, 0, 103, 255),  # Magenta assinatura da Pyxie (paixão e destaque)
+        )
+        draw_pixel_word(
+            lockup,
+            'DEVS',
+            x0=70,
+            y0=31,
+            scale=3,
+            top_col=(162, 242, 255, 255),   # Ciano feérico brilhante (inovação e código)
+            mid_col=(56, 189, 248, 255),    # Azul-ciano tecnológico (confiança e precisão)
+            shadow_col=(109, 40, 217, 255), # Violeta real (estúdio indie e fantasia)
+        )
+    else:
+        # Light mode (fundos claros): contraste WCAG alto mantendo a mesma psicologia das cores
+        draw_pixel_word(
+            lockup,
+            'PYXIE',
+            x0=70,
+            y0=4,
+            scale=3,
+            top_col=(190, 24, 93, 255),     # Magenta profundo
+            mid_col=(134, 25, 143, 255),    # Roxo-ameixa criativo
+            shadow_col=(244, 114, 182, 255),# Rosa suave de profundidade
+        )
+        draw_pixel_word(
+            lockup,
+            'DEVS',
+            x0=70,
+            y0=31,
+            scale=3,
+            top_col=(2, 132, 199, 255),     # Azul-ciano técnico
+            mid_col=(91, 33, 182, 255),     # Violeta real
+            shadow_col=(165, 243, 252, 255),# Ciano luminoso de apoio
+        )
+    return lockup
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--preview-dir', default='', help='Copia todas as entregas para esta pasta')
@@ -577,6 +725,28 @@ def main():
     vis_path = os.path.join(out_dir, 'pyxie-devs-icon-visibility-48px.png')
     vis.save(vis_path)
 
+    # 5. Lockup horizontal oficial do site (novo mascote + fontes com psicologia das cores)
+    logo_dark = build_wordmark_lockup(native_trans_frames[0], light_mode=False)
+    logo_light = build_wordmark_lockup(native_trans_frames[0], light_mode=True)
+
+    logo_png_path = os.path.join(out_dir, 'pyxie-devs-logo.png')
+    logo_svg_path = os.path.join(out_dir, 'pyxie-devs-logo.svg')
+    logo_light_png_path = os.path.join(out_dir, 'pyxie-devs-logo-light.png')
+    logo_light_svg_path = os.path.join(out_dir, 'pyxie-devs-logo-light.svg')
+
+    logo_dark.resize((logo_dark.width * 4, logo_dark.height * 4), Image.Resampling.NEAREST).save(logo_png_path)
+    logo_light.resize((logo_light.width * 4, logo_light.height * 4), Image.Resampling.NEAREST).save(logo_light_png_path)
+    with open(logo_svg_path, 'w', encoding='utf-8') as f:
+        f.write(img_to_crisp_svg(logo_dark, scale=4, title='Pyxie Devs'))
+    with open(logo_light_svg_path, 'w', encoding='utf-8') as f:
+        f.write(img_to_crisp_svg(logo_light, scale=4, title='Pyxie Devs'))
+
+    # Prova visual do lockup sobre o fundo escuro real do site (#090512)
+    logo_preview = Image.new('RGBA', (logo_dark.width * 4 + 48, logo_dark.height * 4 + 48), (9, 5, 18, 255))
+    logo_preview.alpha_composite(logo_dark.resize((logo_dark.width * 4, logo_dark.height * 4), Image.Resampling.NEAREST), (24, 24))
+    logo_preview_path = os.path.join(out_dir, 'pyxie-devs-logo-dark-preview.png')
+    logo_preview.save(logo_preview_path)
+
     outputs = [
         static_trans_path,
         static_trans_alias,
@@ -587,6 +757,11 @@ def main():
         gif_trans_path,
         strip_path,
         vis_path,
+        logo_png_path,
+        logo_svg_path,
+        logo_light_png_path,
+        logo_light_svg_path,
+        logo_preview_path,
     ]
     if args.preview_dir:
         os.makedirs(args.preview_dir, exist_ok=True)
