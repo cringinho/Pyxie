@@ -177,6 +177,9 @@ assert.ok(parsedHtml.includes('<h2 class="article-h2">Título Principal</h2>'), 
 assert.ok(parsedHtml.includes('<h3 class="article-h3">Seção Detalhada</h3>'), 'Headers de nível 3 viram h3');
 assert.ok(parsedHtml.includes('rel="nofollow ugc noopener"'), 'Links devem ter atributos seguros');
 assert.ok(parsedHtml.includes('<pre class="code-block" data-language="javascript">'), 'Blocos de código devem ter classe formatada');
+const mdWithImg = 'Texto antes ![foto](https://cdn.discordapp.com/attachments/1/2/a.png) e texto depois.';
+const htmlNoImg = markdownToHtml(mdWithImg);
+assert.ok(!htmlNoImg.includes('<img') && !htmlNoImg.includes('!['), 'Hyperfokus em texto puro remove imagens inline');
 console.log('    ✅ 6. Sanitização anti-XSS e estrutura de cabeçalhos validada com sucesso.');
 
 // 7. Testando Thread Guard (Fase 1: Fluxo Discord & Trava de Digitação)
@@ -413,7 +416,12 @@ const articleSeo = seoEngine.buildArticleSeo({
   lang: 'pt',
 });
 assert.ok(articleSeo.canonical.includes('/hyperfokus/hiperfoco-astronomia-amadora'), 'Canonical sem query params');
-assert.equal(articleSeo.hreflangs.length, 3, 'Hreflang PT, EN e x-default obrigatórios');
+assert.equal(articleSeo.hreflangs.length, 2, 'Artigo só em PT-BR deve emitir apenas pt-BR e x-default');
+const bilingualSeo = seoEngine.buildArticleSeo({
+  article: { ...sampleArt, metadata: { hasEnglishTranslation: true } },
+  lang: 'en',
+});
+assert.equal(bilingualSeo.hreflangs.length, 3, 'Artigo com tradução EN deve emitir pt-BR, en e x-default');
 const graph = articleSeo.jsonLd['@graph'];
 const blogPosting = graph.find((g) => g['@type'] === 'BlogPosting');
 assert.ok(blogPosting, 'JSON-LD deve conter esquema BlogPosting');
@@ -491,24 +499,60 @@ console.log('  🌐 14. Testando SSR do Blog, Leitor Acessível e Rotas Web...')
 const renderer = require('../src/modules/hyperfokus/renderer');
 const { createHyperfokusRouter } = require('../src/routes/hyperfokusRoutes');
 
-// Home do Blog
+// Home do Blog (PT) com prévias reais do Museu e cards tipográficos sem imagens de capa
 const homeHtml = renderer.renderHomePage({
-  articles: [sampleArt],
-  total: 1,
+  articles: [
+    { ...sampleArt, coverImage: 'https://cdn.discordapp.com/attachments/1/2/capa.png' },
+    { ...sampleArt, id: 'art_img_test_02', slug: 'segundo-hiperfoco', title: 'Segundo Artigo', coverImage: 'https://cdn.discordapp.com/attachments/1/2/capa2.png' },
+  ],
+  total: 2,
   page: 1,
   totalPages: 1,
   lang: 'pt',
+  museumTotal: 2,
+  museumArts: [
+    { id: 'art_1', title: 'Estrela Pixelada', author: 'Luna', imageUrl: '/api/museum/art-image/art_1.webp' },
+    { id: 'art_2', title: 'Bosque Roxinho', author: 'Sol', imageUrl: '/api/museum/art-image/art_2.webp' },
+  ],
 });
 assert.ok(homeHtml.includes('<h1'), 'Home deve conter h1 sem duplicata');
 assert.strictEqual(homeHtml.match(/<h1/g).length, 1, 'Exatamente um h1 na home');
 assert.ok(homeHtml.includes('Pyxie Hyperfokus'), 'Título e identidade da marca presentes');
 assert.ok(homeHtml.includes('Comunidade Cringelândia'), 'Widget de convite do Discord na sidebar');
+assert.ok(homeHtml.includes('card-editorial-featured') && homeHtml.includes('card-editorial'), 'Home usa cards tipográficos sem foto');
+assert.ok(!homeHtml.includes('class="card-thumb"') && !homeHtml.includes('capa.png') && !homeHtml.includes('capa2.png'), 'Home do Hyperfokus não renderiza imagens de capa');
+assert.ok(homeHtml.includes('href="/cringelandia"'), 'Botão para a página da Cringelândia em PT');
+assert.ok(homeHtml.includes('href="/devs/pt"'), 'Botão para Pyxie Devs em PT');
+assert.ok(homeHtml.includes('href="/museu?art=art_1"'), 'Prévia do Museu aponta direto para a obra');
+assert.ok(homeHtml.includes('alt="Estrela Pixelada — por Luna"'), 'Imagem do preview do Museu tem alt descritivo');
+assert.ok(
+  homeHtml.indexOf('museum-preview-widget') > 0 &&
+    homeHtml.indexOf('museum-preview-widget') < homeHtml.indexOf('Sobre o Projeto'),
+  'Preview do Museu fica acima de Sobre o Projeto na lateral direita',
+);
 
-// Página do Artigo
+// Home do Blog (EN) e zero-mock quando não há artes
+const homeEnEmpty = renderer.renderHomePage({
+  articles: [sampleArt],
+  total: 1,
+  page: 1,
+  totalPages: 1,
+  lang: 'en',
+  museumArts: [],
+  museumTotal: 0,
+});
+assert.ok(homeEnEmpty.includes('href="/en/cringelandia"'), 'Botão Cringelândia localizado em EN');
+assert.ok(homeEnEmpty.includes('href="/devs"'), 'Botão Pyxie Devs localizado em EN');
+assert.ok(homeEnEmpty.includes('href="/en/museum"'), 'Link do Museu localizado em EN');
+const museumWidgetEnMatch = homeEnEmpty.match(/class="widget museum-preview-widget"[\s\S]*?<\/div>/);
+assert.ok(museumWidgetEnMatch && !museumWidgetEnMatch[0].includes('<img'), 'Zero-mock: sem artes no Museu, nenhuma imagem falsa é exibida');
+
+// Página do Artigo (somente texto formatado, barra de leitura e sumário clicável >= 2 seções)
 const articlePageHtml = renderer.renderArticlePage({
   article: {
     ...sampleArt,
-    contentHtml: '<h2>Primeiro Telescópio</h2><p>Comece com um refrator de 70mm.</p>',
+    coverImage: 'https://cdn.discordapp.com/attachments/1/2/capa-artigo.png',
+    contentHtml: '<h2>Primeiro Telescópio</h2><p>Comece com um refrator de 70mm.</p><h2>Como Observar</h2><p>Escolha um céu escuro.</p>',
     contentMarkdown: 'Texto',
     categoryTags: ['ciência'],
   },
@@ -516,6 +560,9 @@ const articlePageHtml = renderer.renderArticlePage({
 });
 assert.strictEqual(articlePageHtml.match(/<h1/g).length, 1, 'Exatamente um h1 na página do artigo');
 assert.ok(articlePageHtml.includes('Guia de Astronomia Amadora para Céus Urbanos'), 'Título no h1');
+assert.ok(!articlePageHtml.includes('capa-artigo.png'), 'Página do artigo não renderiza imagem de capa');
+assert.ok(articlePageHtml.includes('id="hf-reading-progress"'), 'Barra de progresso de leitura presente');
+assert.ok(articlePageHtml.includes('class="article-toc"') && articlePageHtml.includes('href="#sec-1"') && articlePageHtml.includes('href="#sec-2"'), 'Sumário automático presente para >= 2 seções');
 assert.ok(articlePageHtml.includes('aria-label="Ferramentas de leitura"'), 'Barra de leitura acessível presente');
 assert.ok(articlePageHtml.includes('setReaderSize'), 'Controles de tamanho de texto (A-/A+) presentes');
 assert.ok(articlePageHtml.includes('setReaderTheme'), 'Controles de tema (Escuro/Sépia/Contraste) presentes');
@@ -967,6 +1014,148 @@ console.log('  📣 19. Testando divulgação pelo site, Minhas divulgações e 
   }
 }
 console.log('    ✅ 19. Divulgação pelo site, Minhas divulgações, bordas no mural e vitrine única.');
+
+// 20. Rota rápida Agent Publish + Ponte automática para #radar da Cringelândia + Schema enriquecido
+console.log('  🤖 20. Testando POST /api/hyperfokus/agent/publish e ponte automática para #radar...');
+{
+  const express = require('express');
+  const { createHyperfokusRouter } = require('../src/routes/hyperfokusRoutes');
+  const radarBridge = require('../src/modules/hyperfokus/radarBridge');
+  const { buildArticleSeo } = require('../src/modules/hyperfokus/seoEngine');
+
+  const radarSent = [];
+  const fakeBridge = {
+    client: {
+      channels: {
+        fetch: async (cid) => ({
+          send: async (payload) => {
+            radarSent.push({ channelId: cid, payload });
+            return { id: `radar-msg-${radarSent.length}` };
+          },
+        }),
+      },
+    },
+  };
+
+  const prevAgentToken = process.env.HYPERFOKUS_AGENT_TOKEN;
+  process.env.HYPERFOKUS_AGENT_TOKEN = 'test-agent-secret-token';
+  const app2 = express();
+  app2.use('/', createHyperfokusRouter({ bridge: fakeBridge }));
+  const srv2 = await new Promise((resolve) => { const s = app2.listen(0, () => resolve(s)); });
+  const base3 = `http://127.0.0.1:${srv2.address().port}`;
+  let createdId = null;
+
+  try {
+    // Sem token deve retornar 401
+    const unauth = await fetch(`${base3}/api/hyperfokus/agent/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Teste sem token', contentMarkdown: 'x'.repeat(150) }),
+    });
+    assert.equal(unauth.status, 401, 'Rota agent/publish deve exigir token válido');
+
+    // Com token válido publica artigo e anuncia no #radar
+    const sampleMd = 'Abertura forte sobre adaptação neurodivergente no mercado.\n\n## Como funciona na prática?\n\nTexto detalhado com argumentos concretos para validar a leitura editorial e o cálculo de tempo de leitura com mais de cem caracteres.';
+    const pubRes = await fetch(`${base3}/api/hyperfokus/agent/publish`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Agent-Token': 'test-agent-secret-token',
+      },
+      body: JSON.stringify({
+        title: 'Ensaio Rápido via Agent sobre Adaptação',
+        slug: `ensaio-agent-adaptacao-${Date.now()}`,
+        seoTitle: 'Adaptação na prática • Hyperfokus',
+        metaDescription: 'Resumo afiado para SEO e card do canal radar na Cringelândia.',
+        contentMarkdown: sampleMd,
+        categoryTags: ['Neurodivergência', 'Ciência'],
+        radarSummary: 'Resumo chamativo exclusivo para o canal #radar!',
+      }),
+    });
+    assert.equal(pubRes.status, 201, 'Publicação nova via Agent deve retornar 201');
+    const pubJson = await pubRes.json();
+    assert.equal(pubJson.success, true);
+    assert.equal(pubJson.article.status, 'PUBLISHED');
+    assert.equal(pubJson.radar.sent, true);
+    assert.equal(pubJson.radar.channelId, radarBridge.CRINGELANDIA_RADAR_CHANNEL_ID);
+    assert.equal(radarSent.length, 1);
+    assert.equal(radarSent[0].channelId, '1564847297236434944');
+    assert.ok(radarSent[0].payload.embeds[0].toJSON().title.startsWith('📰 '));
+    assert.ok(radarSent[0].payload.embeds[0].toJSON().description.includes('Resumo chamativo exclusivo'));
+    assert.deepStrictEqual(radarSent[0].payload.allowedMentions, { parse: [] });
+    createdId = pubJson.article.id;
+
+    // Re-anúncio sem force deve ser idempotente (não duplicar no #radar)
+    const dupRadar = await radarBridge.announceToRadar(articleStore.getArticleById(createdId), { bridge: fakeBridge });
+    assert.equal(dupRadar.sent, false);
+    assert.equal(dupRadar.reason, 'already_announced');
+    assert.equal(radarSent.length, 1);
+
+    // Schema BlogPosting enriquecido (wordCount, timeRequired, articleSection)
+    const seo = buildArticleSeo({ article: articleStore.getArticleById(createdId), lang: 'pt' });
+    const blogSchema = seo.jsonLd['@graph'].find((g) => g['@type'] === 'BlogPosting');
+    assert.ok(blogSchema.wordCount > 10, 'BlogPosting deve incluir wordCount');
+    assert.ok(/^PT\d+M$/.test(blogSchema.timeRequired), 'BlogPosting deve incluir timeRequired ISO-8601');
+    assert.equal(blogSchema.articleSection, 'Neurodivergência');
+
+    // Publicador agendado (hyperfokus_auto_publisher.js): publica 1 vencido por vez
+    const autoPub = require('../scripts/hyperfokus_auto_publisher');
+    const qFile = path.join(os.tmpdir(), `hf-sched-test-${Date.now()}.json`);
+    try {
+      autoPub.saveQueue({
+        articles: [
+          {
+            slug: `sched-futuro-${Date.now()}`,
+            title: 'Artigo Futuro',
+            contentMarkdown: 'Conteúdo futuro longo '.repeat(12),
+            publishAt: '2099-01-01T12:00:00Z',
+            status: 'PENDING',
+          },
+          {
+            slug: `sched-vencido-${Date.now()}`,
+            title: 'Artigo Agendado Vencido',
+            seoTitle: 'Artigo Agendado Vencido',
+            metaDescription: 'Resumo do artigo vencido na fila agendada para teste.',
+            contentMarkdown: 'Parágrafo de teste longo para validar o agendador de artigos do Hyperfokus. '.repeat(6),
+            categoryTags: ['Ciência'],
+            publishAt: '2026-12-01T10:00:00Z',
+            status: 'PENDING',
+            announceRadar: false,
+          },
+        ],
+      }, qFile);
+      const dryRes = await autoPub.runScheduledPublish({ queueFile: qFile, dryRun: true });
+      assert.equal(dryRes.action, 'dry_run');
+      const liveRes = await autoPub.runScheduledPublish({
+        queueFile: qFile,
+        apiBaseUrl: base3,
+        agentToken: 'test-agent-secret-token',
+      });
+      assert.equal(liveRes.action, 'published');
+      assert.ok(liveRes.articleId, 'Agendador deve salvar publishedArticleId');
+      const afterQ = autoPub.loadQueue(qFile);
+      assert.equal(afterQ.articles.filter((a) => a.status === 'PUBLISHED').length, 1);
+      // Limpa artigo publicado pelo teste
+      const stCleanup = articleStore.loadJsonStore();
+      delete stCleanup.articles[liveRes.articleId];
+      delete stCleanup.authors[liveRes.articleId];
+      articleStore.saveJsonStore(stCleanup);
+    } finally {
+      if (fs.existsSync(qFile)) fs.unlinkSync(qFile);
+    }
+  } finally {
+    srv2.close();
+    if (prevAgentToken === undefined) delete process.env.HYPERFOKUS_AGENT_TOKEN;
+    else process.env.HYPERFOKUS_AGENT_TOKEN = prevAgentToken;
+    if (createdId) {
+      const store = articleStore.loadJsonStore();
+      delete store.articles[createdId];
+      delete store.authors[createdId];
+      articleStore.saveJsonStore(store);
+    }
+  }
+}
+console.log('    ✅ 20. Rota POST /api/hyperfokus/agent/publish, ponte #radar idempotente e BlogPosting enriquecido validados.');
 
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 

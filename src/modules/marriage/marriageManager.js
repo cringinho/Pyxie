@@ -113,7 +113,7 @@ function writeData(data) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
   const tempPath = `${filePath}.tmp.${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tempPath, JSON.stringify(data), 'utf8');
   // Backup rotativo (no máximo 1 por minuto) para a leitura protegida ter de onde restaurar.
   const now = Date.now();
   if (now - lastMarriageBackupAt >= 60 * 1000 && fs.existsSync(filePath)) {

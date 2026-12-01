@@ -46,6 +46,7 @@ function extractFaqFromHtml(html) {
  */
 function buildArticleSeo({ article, lang = 'pt' }) {
   const isEn = lang === 'en';
+  const hasEnTranslation = Boolean(article.metadata?.hasEnglishTranslation);
   const slug = article.slug || article.id;
   const canonical = `${SITE_URL}/hyperfokus/${slug}`;
   const hreflangPt = canonical;
@@ -53,7 +54,7 @@ function buildArticleSeo({ article, lang = 'pt' }) {
 
   const title = article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
   const description = article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
-  const coverImage = article.coverImage || `${SITE_URL}/api/hyperfokus/og/${article.id}`;
+  const coverImage = `${SITE_URL}/api/hyperfokus/og/${article.id}`;
   const publishedIso = article.publishedAt ? new Date(article.publishedAt).toISOString() : new Date().toISOString();
   const updatedIso = article.updatedAt ? new Date(article.updatedAt).toISOString() : publishedIso;
 
@@ -95,8 +96,11 @@ function buildArticleSeo({ article, lang = 'pt' }) {
           url: `${SITE_URL}/assets/pyxie/sticker/sticker_smile.png`,
         },
       },
-      inLanguage: isEn ? 'en-US' : 'pt-BR',
+      inLanguage: hasEnTranslation && isEn ? 'en-US' : 'pt-BR',
       keywords: (article.categoryTags || []).join(', '),
+      articleSection: (article.categoryTags && article.categoryTags[0]) || 'Hyperfokus',
+      wordCount: String(article.contentMarkdown || '').trim().split(/\s+/).filter(Boolean).length || undefined,
+      timeRequired: `PT${Math.max(1, Number(article.readingTimeMinutes) || 1)}M`,
     },
     {
       '@type': 'BreadcrumbList',
@@ -143,11 +147,16 @@ function buildArticleSeo({ article, lang = 'pt' }) {
     title,
     description,
     canonical,
-    hreflangs: [
-      { lang: 'pt-BR', href: hreflangPt },
-      { lang: 'en', href: hreflangEn },
-      { lang: 'x-default', href: hreflangPt },
-    ],
+    hreflangs: hasEnTranslation
+      ? [
+          { lang: 'pt-BR', href: hreflangPt },
+          { lang: 'en', href: hreflangEn },
+          { lang: 'x-default', href: hreflangPt },
+        ]
+      : [
+          { lang: 'pt-BR', href: hreflangPt },
+          { lang: 'x-default', href: hreflangPt },
+        ],
     coverImage,
     publishedIso,
     updatedIso,
@@ -170,8 +179,8 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
     : (isEn ? 'Pyxie Hyperfokus • Community Editorial Portal & Authentic Stories' : 'Pyxie Hyperfokus • Portal Editorial da Comunidade & Hiperfocos Autênticos');
 
   const description = isEn
-    ? 'Authentic community-written articles, neurodivergent hyperfocus, and deep technical or artistic guides from the Cringelândia Discord sanctuary.'
-    : 'Portal editorial de hiperfocos e artigos aprofundados escritos pela comunidade da Cringelândia e Pyxie. Conteúdo autêntico e 100% humano.';
+    ? 'In-depth community dossiers, neurodivergent hyperfocus, and sharp cultural or technical essays from the Cringelândia Discord sanctuary.'
+    : 'Portal editorial de hiperfocos, dossiês culturais e artigos aprofundados da comunidade da Cringelândia e Pyxie.';
 
   return {
     title,
@@ -332,11 +341,11 @@ function generateSitemapXml() {
     const lastmod = art.updatedAt ? new Date(art.updatedAt).toISOString().slice(0, 10) : nowIso;
     const cover = art.coverImage ? `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}` : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
 
+    const hasEn = Boolean(art.metadata?.hasEnglishTranslation);
     xml += `  <url>
     <loc>${escapeXml(loc)}</loc>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="${escapeXml(loc)}" />
-    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(loc)}?lang=en" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(loc)}" />
+${hasEn ? `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(loc)}?lang=en" />\n` : ''}    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(loc)}" />
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -360,8 +369,8 @@ function generateBlogRssXml(lang = 'pt') {
   const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 50 });
   const feedTitle = isEn ? 'Pyxie Hyperfokus • Community Blog' : 'Pyxie Hyperfokus • Portal de Hiperfocos';
   const feedDesc = isEn
-    ? 'Authentic community-written articles, neurodivergent perspectives, and deep-dive technical explorations.'
-    : 'Artigos autênticos escritos pela comunidade da Cringelândia e Pyxie. Hiperfocos reais sem inteligência artificial.';
+    ? 'In-depth community dossiers, neurodivergent perspectives, and sharp cultural or technical explorations.'
+    : 'Dossiês editoriais, ensaios culturais e artigos aprofundados do portal Pyxie Hyperfokus na Cringelândia.';
   const feedUrl = `${SITE_URL}/hyperfokus/rss.xml${isEn ? '?lang=en' : ''}`;
   const siteUrl = `${SITE_URL}/hyperfokus${isEn ? '?lang=en' : ''}`;
 

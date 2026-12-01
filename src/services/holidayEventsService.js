@@ -8,9 +8,11 @@
  * - Controle administrativo totalitário via /dashboard (adicionar/remover/definir saldo, desclassificar, sortear).
  */
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -28,6 +30,7 @@ const CHAT_MESSAGES_PER_QUEST = 5;
 const NOTICE_AUTO_DELETE_MS = 5 * 60 * 1000; // 5 minutos exatos
 const DISBOARD_BOT_ID = '302050872383242240';
 const PYXIE_STATUS_CHANNEL_ID = process.env.STARTUP_CHANNEL_ID || HOMOLOGATION_CHANNEL_ID || '1461937203214024891';
+const CRINGELANDIA_AVISOS_CHANNEL_ID = '1472269616431628408';
 const NY_VOTE_PREFIX = 'holiday_ny_vote:';
 const TREE_WRITE_PREFIX = 'holiday_tree_write:';
 const TREE_OPEN_PREFIX = 'holiday_tree_open:';
@@ -36,6 +39,8 @@ const TREE_MINE_ID = 'holiday_tree_mine';
 const TREE_MODAL_PREFIX = 'holiday_tree_modal:';
 const MAX_LETTERS_PER_SENDER_PER_TREE = 2;
 const MAX_LETTER_TEXT_LENGTH = 800;
+const BADGE_GACHA_GIF_PATH = path.join(__dirname, '..', '..', 'public', 'assets', 'badges', 'natal-2026-gacha.gif');
+const BADGE_PISCA_GIF_PATH = path.join(__dirname, '..', '..', 'public', 'assets', 'badges', 'natal-2026-pisca-132px.gif');
 
 let holidaySchedulerTimer = null;
 
@@ -105,6 +110,8 @@ function defaultGuildState() {
       uniqueRoleId: '',
       badgeLabel: '🎄 Natal 2026',
       announceChannelId: '',
+      officialAnnounceChannelId: CRINGELANDIA_AVISOS_CHANNEL_ID,
+      mentionEveryone: true,
       recurringNoticeEnabled: true,
       recurringIntervalMinutes: 180,
       lastRecurringNoticeAt: 0,
@@ -128,6 +135,8 @@ function defaultGuildState() {
       prizeTitle: '1x Gift Card de R$ 25,00',
       uniqueRoleId: '',
       announceChannelId: '',
+      officialAnnounceChannelId: CRINGELANDIA_AVISOS_CHANNEL_ID,
+      mentionEveryone: true,
       submissionChannelId: '',
       votingChannelId: '',
       votingOpen: false,
@@ -273,7 +282,7 @@ function getUserProgress(guildId, userId, now = new Date()) {
  * - Não desclassificado
  * - Máximo 1x por quest por dia e teto diário (dailyCap, padrão 3)
  */
-function recordQuestAction(guildId, userId, questKey, { now = new Date() } = {}) {
+function recordQuestAction(guildId, userId, questKey, { now = new Date(), client = null } = {}) {
   if (guildId !== CRINGELANDIA_GUILD_ID) return { credited: false, reason: 'wrong_guild' };
   if (!['chat', 'ritual', 'support'].includes(questKey)) return { credited: false, reason: 'invalid_quest' };
   const state = getGuildState(guildId);
@@ -286,6 +295,7 @@ function recordQuestAction(guildId, userId, questKey, { now = new Date() } = {})
     coupons: 0,
     disqualified: false,
     badgeGranted: false,
+    badgeAnnounced: false,
     note: '',
     updatedAt: null,
   };
@@ -296,23 +306,38 @@ function recordQuestAction(guildId, userId, questKey, { now = new Date() } = {})
   if (daily.quests[questKey]) return { credited: false, reason: 'already_done_today' };
   if (daily.earnedToday >= state.christmas.dailyCap) return { credited: false, reason: 'daily_cap' };
 
+  const wasGranted = Boolean(p.badgeGranted);
   daily.quests[questKey] = true;
   daily.earnedToday += 1;
   p.coupons = Math.max(0, Math.floor(Number(p.coupons) || 0)) + 1;
   if (p.coupons >= state.christmas.minCoupons) p.badgeGranted = true;
+  const badgeJustUnlocked = !wasGranted && Boolean(p.badgeGranted) && !p.badgeAnnounced;
   p.updatedAt = now.toISOString();
 
   state.christmas.participants[cleanUser] = p;
   saveGuildState(guildId, state);
-  return { credited: true, questKey, coupons: p.coupons, earnedToday: daily.earnedToday, tickets: computeTickets(p.coupons, state.christmas) };
+
+  const tickets = computeTickets(p.coupons, state.christmas);
+  if (badgeJustUnlocked && client) {
+    announceChristmasBadgeUnlock(client, guildId, cleanUser, { coupons: p.coupons, tickets }).catch(() => null);
+  }
+  return {
+    credited: true,
+    questKey,
+    coupons: p.coupons,
+    earnedToday: daily.earnedToday,
+    tickets,
+    badgeGranted: Boolean(p.badgeGranted),
+    badgeJustUnlocked,
+  };
 }
 
 /**
  * Contabiliza mensagem no chat da Cringelândia para:
  * 1) Histograma real de horários de movimento (0..23 BRT)
- * 2) Quest diária de chat (5 mensagens >= 15 chars com >= 20s entre si -> +1 cupom)
+ * 2) Quest diária de chat (5 mensagens >= 8 chars com >= 20s entre si -> +1 cupom)
  */
-function recordChatMessage(guildId, userId, content, { now = new Date() } = {}) {
+function recordChatMessage(guildId, userId, content, { now = new Date(), client = null } = {}) {
   if (guildId !== CRINGELANDIA_GUILD_ID) return { counted: false, reason: 'wrong_guild' };
   const state = getGuildState(guildId);
   const hour = getBrtHour(now);
@@ -332,6 +357,7 @@ function recordChatMessage(guildId, userId, content, { now = new Date() } = {}) 
       coupons: 0,
       disqualified: false,
       badgeGranted: false,
+      badgeAnnounced: false,
       note: '',
       updatedAt: null,
     };
@@ -343,11 +369,22 @@ function recordChatMessage(guildId, userId, content, { now = new Date() } = {}) 
         daily.chatCount = (daily.chatCount || 0) + 1;
         daily.lastChatAt = ts;
         if (daily.chatCount >= CHAT_MESSAGES_PER_QUEST) {
+          const wasGranted = Boolean(p.badgeGranted);
           daily.quests.chat = true;
           daily.earnedToday += 1;
           p.coupons = Math.max(0, Math.floor(Number(p.coupons) || 0)) + 1;
           if (p.coupons >= state.christmas.minCoupons) p.badgeGranted = true;
-          questResult = { credited: true, questKey: 'chat', coupons: p.coupons, earnedToday: daily.earnedToday };
+          const badgeJustUnlocked = !wasGranted && Boolean(p.badgeGranted) && !p.badgeAnnounced;
+          const tickets = computeTickets(p.coupons, state.christmas);
+          questResult = {
+            credited: true,
+            questKey: 'chat',
+            coupons: p.coupons,
+            earnedToday: daily.earnedToday,
+            tickets,
+            badgeGranted: Boolean(p.badgeGranted),
+            badgeJustUnlocked,
+          };
         } else {
           questResult = { credited: false, chatCount: daily.chatCount, needed: CHAT_MESSAGES_PER_QUEST };
         }
@@ -358,6 +395,12 @@ function recordChatMessage(guildId, userId, content, { now = new Date() } = {}) 
   }
 
   saveGuildState(guildId, state);
+  if (questResult?.badgeJustUnlocked && client) {
+    announceChristmasBadgeUnlock(client, guildId, userId, {
+      coupons: questResult.coupons,
+      tickets: questResult.tickets,
+    }).catch(() => null);
+  }
   return { counted: true, hour, recentCount15m: list.length, questResult };
 }
 
@@ -409,6 +452,94 @@ async function maybeSendRecurringQuestNotice(client, guildId, { now = new Date()
 }
 
 /**
+ * Monta o payload de comemoração automática quando alguém desbloqueia a Insígnia Natal 2026:
+ * menciona a pessoa no mesmo canal do aviso recorrente e anexa os GIFs de Lootbox Gacha + Pisca-Pisca.
+ */
+function buildChristmasBadgeUnlockPayload(userId, { coupons = 0, tickets = 1, cfg = {} } = {}) {
+  const cleanUser = String(userId || '').trim();
+  const safeCoupons = Math.max(0, Math.floor(Number(coupons) || 0));
+  const safeTickets = Math.max(0, Math.floor(Number(tickets) || 0));
+  const prizeLabel = cfg.prizeLabel || '1x Gift Card de R$ 25,00 + Cargo Único';
+
+  const embed = new EmbedBuilder()
+    .setColor(0xFF4D94)
+    .setTitle('🎄 Insígnia Natal 2026 Desbloqueada!')
+    .setDescription(
+      `Tsc... não é como se eu estivesse contando seus cupons nem nada, <@${cleanUser}>, mas você completou os passos e abriu o presente dourado!\n\n` +
+      `### ${HOLIDAY_EMOJIS.purpleGift} Recompensa Garantida\n` +
+      `• **Insígnia Exclusiva:** \`🎄 Natal 2026\` *(equipe e ostente no seu perfil!)*\n` +
+      `• **Progresso no Sorteio:** \`${safeCoupons}\` cupons • \`${safeTickets}\` ${safeTickets === 1 ? 'bilhete' : 'bilhetes'} para **${prizeLabel}**\n\n` +
+      `-# Continue fazendo as missões diárias até \`25/12\` para somar mais bilhetes — e não deixa isso subir à cabeça, tá?!`
+    )
+    .setFooter({ text: 'Evento Natal Cringelândia 2026 • Insígnia Exclusiva' })
+    .setTimestamp();
+
+  const files = [];
+  if (fs.existsSync(BADGE_GACHA_GIF_PATH)) {
+    files.push(new AttachmentBuilder(BADGE_GACHA_GIF_PATH, { name: 'natal-2026-gacha.gif' }));
+    embed.setImage('attachment://natal-2026-gacha.gif');
+  }
+  if (fs.existsSync(BADGE_PISCA_GIF_PATH)) {
+    files.push(new AttachmentBuilder(BADGE_PISCA_GIF_PATH, { name: 'natal-2026-pisca.gif' }));
+    embed.setThumbnail('attachment://natal-2026-pisca.gif');
+  }
+
+  return {
+    content: `<@${cleanUser}>`,
+    embeds: [embed],
+    files,
+    allowedMentions: { users: [cleanUser] },
+  };
+}
+
+/**
+ * Envia menção automática no canal configurado do aviso recorrente (`state.christmas.announceChannelId`)
+ * quando o participante atinge `minCoupons` pela primeira vez (idempotente por `badgeAnnounced`).
+ */
+async function announceChristmasBadgeUnlock(client, guildId, userId, { coupons, tickets } = {}) {
+  if (guildId !== CRINGELANDIA_GUILD_ID) return { announced: false, reason: 'wrong_guild' };
+  if (!client || !client.channels) return { announced: false, reason: 'no_client' };
+
+  const cleanUser = String(userId || '').trim();
+  if (!/^\d{17,20}$/.test(cleanUser)) return { announced: false, reason: 'invalid_user' };
+
+  const state = getGuildState(guildId);
+  const c = state.christmas;
+  if (!c.enabled) return { announced: false, reason: 'disabled' };
+  if (!c.announceChannelId) return { announced: false, reason: 'no_announce_channel' };
+
+  const p = c.participants?.[cleanUser];
+  if (!p || p.disqualified || !p.badgeGranted) return { announced: false, reason: 'not_eligible' };
+  if (p.badgeAnnounced) return { announced: false, reason: 'already_announced' };
+
+  const channel = await client.channels.fetch(c.announceChannelId).catch(() => null);
+  if (!channel || typeof channel.send !== 'function') return { announced: false, reason: 'channel_not_found' };
+
+  // Marca antes do envio para evitar duplicidade concorrente; desfaz se o envio falhar
+  p.badgeAnnounced = true;
+  p.badgeAnnouncedAt = new Date().toISOString();
+  saveGuildState(guildId, state);
+
+  const finalCoupons = Number.isFinite(Number(coupons)) ? Number(coupons) : Math.max(0, Math.floor(Number(p.coupons) || 0));
+  const finalTickets = Number.isFinite(Number(tickets)) ? Number(tickets) : computeTickets(finalCoupons, c);
+  const payload = buildChristmasBadgeUnlockPayload(cleanUser, {
+    coupons: finalCoupons,
+    tickets: finalTickets,
+    cfg: c,
+  });
+
+  try {
+    const sent = await channel.send(payload);
+    return { announced: true, channelId: c.announceChannelId, messageId: sent?.id || null };
+  } catch (err) {
+    p.badgeAnnounced = false;
+    delete p.badgeAnnouncedAt;
+    saveGuildState(guildId, state);
+    return { announced: false, reason: 'send_failed', error: err?.message || 'unknown_error' };
+  }
+}
+
+/**
  * Handler unificado de `messageCreate` para a Cringelândia:
  * - Contabiliza bumps do DISBOARD para a quest `support`
  * - Registra histograma horário + quest de chat
@@ -424,7 +555,7 @@ async function onMessageCreate(message) {
     const embedText = (message.embeds || []).map((e) => `${e.title || ''} ${e.description || ''}`).join(' ');
     const isSuccess = /bump done|bump feito|thumbsup|bem-sucedido|sucesso|check it out/i.test(embedText);
     if (bumperId && isSuccess) {
-      recordQuestAction(message.guildId, bumperId, 'support');
+      recordQuestAction(message.guildId, bumperId, 'support', { client: message.client });
     }
     return;
   }
@@ -432,7 +563,7 @@ async function onMessageCreate(message) {
   if (message.author?.bot) return;
 
   // 1) Histograma real + quest de chat (reage com 🎟️ ao completar a quest de 5 msgs)
-  const chatRes = recordChatMessage(message.guildId, message.author.id, message.content);
+  const chatRes = recordChatMessage(message.guildId, message.author.id, message.content, { client: message.client });
   if (chatRes?.questResult?.credited) {
     await message.react('🎟️').catch(() => null);
   }
@@ -528,6 +659,8 @@ function updateConfig(guildId, patch = {}, actor = {}) {
     if (typeof c.uniqueRoleId === 'string') dst.uniqueRoleId = c.uniqueRoleId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof c.badgeLabel === 'string') dst.badgeLabel = c.badgeLabel.trim().slice(0, 64);
     if (typeof c.announceChannelId === 'string') dst.announceChannelId = c.announceChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof c.officialAnnounceChannelId === 'string') dst.officialAnnounceChannelId = c.officialAnnounceChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof c.mentionEveryone === 'boolean') dst.mentionEveryone = c.mentionEveryone;
     if (typeof c.recurringNoticeEnabled === 'boolean') dst.recurringNoticeEnabled = c.recurringNoticeEnabled;
     if (Number.isFinite(Number(c.recurringIntervalMinutes))) dst.recurringIntervalMinutes = Math.max(30, Math.min(720, Math.floor(Number(c.recurringIntervalMinutes))));
     if (Number.isFinite(Number(c.minCoupons))) dst.minCoupons = Math.max(1, Math.min(100, Math.floor(Number(c.minCoupons))));
@@ -550,6 +683,8 @@ function updateConfig(guildId, patch = {}, actor = {}) {
     if (typeof n.prizeTitle === 'string') dst.prizeTitle = n.prizeTitle.trim().slice(0, 160);
     if (typeof n.uniqueRoleId === 'string') dst.uniqueRoleId = n.uniqueRoleId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof n.announceChannelId === 'string') dst.announceChannelId = n.announceChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof n.officialAnnounceChannelId === 'string') dst.officialAnnounceChannelId = n.officialAnnounceChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
+    if (typeof n.mentionEveryone === 'boolean') dst.mentionEveryone = n.mentionEveryone;
     if (typeof n.submissionChannelId === 'string') dst.submissionChannelId = n.submissionChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof n.votingChannelId === 'string') dst.votingChannelId = n.votingChannelId.trim().replace(/[^\d]/g, '').slice(0, 20);
     if (typeof n.votingOpen === 'boolean') dst.votingOpen = n.votingOpen;
@@ -978,7 +1113,7 @@ function closeNewYearVoting(guildId, actor = {}) {
 async function publishAnnouncement(client, guildId, kind = 'christmas', actor = {}) {
   const state = getGuildState(guildId);
   const cfg = kind === 'newYear' ? state.newYear : state.christmas;
-  const channelId = cfg.announceChannelId;
+  const channelId = cfg.officialAnnounceChannelId || cfg.announceChannelId;
   if (!channelId) throw Object.assign(new Error('announce_channel_missing'), { code: 'announce_channel_missing' });
   if (!client || !client.channels) throw Object.assign(new Error('bot_unavailable'), { code: 'bot_unavailable' });
 
@@ -987,10 +1122,21 @@ async function publishAnnouncement(client, guildId, kind = 'christmas', actor = 
 
   const embed = kind === 'newYear' ? buildNewYearContestEmbed(cfg) : buildChristmasAnnouncementEmbed(cfg);
   const components = kind === 'newYear' ? [] : [buildTreeDiscoveryRow('pt')];
-  const sent = await channel.send({ embeds: [embed], components, allowedMentions: { parse: [] } });
-  pushAdminLog(state, { ...actor, action: `publish_${kind}`, detail: `Anúncio publicado em ${channelId} (msg ${sent.id})` });
+  const mentionEveryone = cfg.mentionEveryone !== false;
+  const payload = {
+    embeds: [embed],
+    components,
+    allowedMentions: mentionEveryone ? { parse: ['everyone'] } : { parse: [] },
+  };
+  if (mentionEveryone) payload.content = '@everyone';
+  const sent = await channel.send(payload);
+  pushAdminLog(state, {
+    ...actor,
+    action: `publish_${kind}`,
+    detail: `Anúncio publicado em ${channelId}${mentionEveryone ? ' (@everyone)' : ''} (msg ${sent.id})`,
+  });
   saveGuildState(guildId, state);
-  return { ok: true, messageId: sent.id, channelId };
+  return { ok: true, messageId: sent.id, channelId, mentionEveryone };
 }
 
 function isTreeUnlocked(guildId, now = new Date()) {
@@ -1547,6 +1693,8 @@ function startHolidayScheduler(client) {
 
 module.exports = {
   HOLIDAY_EMOJIS,
+  BADGE_GACHA_GIF_PATH,
+  BADGE_PISCA_GIF_PATH,
   NOTICE_AUTO_DELETE_MS,
   PYXIE_STATUS_CHANNEL_ID,
   MAX_LETTERS_PER_SENDER_PER_TREE,
@@ -1589,6 +1737,8 @@ module.exports = {
   onMessageCreate,
   buildChristmasAnnouncementEmbed,
   buildDailyQuestsNoticeEmbed,
+  buildChristmasBadgeUnlockPayload,
+  announceChristmasBadgeUnlock,
   buildChristmasPassportPreviewEmbed,
   buildNewYearContestEmbed,
   buildNewYearNoticeEmbed,

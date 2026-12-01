@@ -295,13 +295,13 @@ function exportBackup(dateStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Am
   const backupFile = path.join(backupDir, `backup_${dateStr}.json`);
   writeJsonAtomic(backupFile, store);
 
-  // Limpeza de backups antigos (mantém os últimos 30)
+  // Limpeza de backups antigos (mantém os últimos 7 para economizar disco na VM)
   try {
     const files = fs.readdirSync(backupDir)
       .filter((f) => f.startsWith('backup_') && f.endsWith('.json'))
       .sort();
-    if (files.length > 30) {
-      const toRemove = files.slice(0, files.length - 30);
+    if (files.length > 7) {
+      const toRemove = files.slice(0, files.length - 7);
       for (const rem of toRemove) {
         fs.unlinkSync(path.join(backupDir, rem));
       }

@@ -97,7 +97,7 @@ function atomicWriteJson(filePath, data) {
   }
   const tempPath = `${filePath}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
   try {
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.writeFileSync(tempPath, JSON.stringify(data), 'utf8');
     fs.renameSync(tempPath, filePath);
     return true;
   } catch (err) {

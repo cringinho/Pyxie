@@ -25,6 +25,32 @@ function formatDate(date, lang = 'pt') {
   }).format(d);
 }
 
+/** Extrai resumo limpo em texto puro para cards editoriais sem artefatos Markdown. */
+function extractExcerpt(art, maxLen = 180) {
+  const raw = String(art?.metaDescription || art?.contentMarkdown || '')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return '';
+  return raw.length > maxLen ? `${raw.slice(0, maxLen).trimEnd()}…` : raw;
+}
+
+/** Injeta IDs deterministicos nos <h2> e monta sumario clicavel para retencao e SEO. */
+function buildArticleToc(html = '') {
+  const tocItems = [];
+  const htmlWithIds = String(html || '').replace(/<h2(\b[^>]*)>([\s\S]*?)<\/h2>/gi, (_, attrs, inner) => {
+    const cleanText = inner.replace(/<[^>]+>/g, '').trim();
+    const id = `sec-${tocItems.length + 1}`;
+    if (cleanText) tocItems.push({ id, title: cleanText });
+    const hasId = /\bid=/.test(attrs);
+    return `<h2${hasId ? attrs : `${attrs} id="${id}"`}>${inner}</h2>`;
+  });
+  return { htmlWithIds, tocItems };
+}
+
 /**
  * Base Shell CSS compartilhado para todas as páginas do Hyperfokus.
  */
@@ -94,9 +120,60 @@ function getSharedStyles() {
       padding: 0 1rem;
     }
 
-    .hf-nav { display: flex; gap: 1.25rem; font-size: 0.875rem; font-weight: 700; }
+    .hf-nav { display: flex; align-items: center; gap: 1.25rem; font-size: 0.875rem; font-weight: 700; }
     .hf-nav a { color: var(--text-muted); text-decoration: none; }
     .hf-nav a:hover, .hf-nav a:focus-visible { color: #fff; }
+    .hf-nav a.hf-nav-btn {
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: #f1f5f9;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .hf-nav a.hf-nav-btn--cringelandia {
+      border-color: rgba(230, 0, 103, 0.35);
+      color: #fb7185;
+    }
+    .hf-nav a.hf-nav-btn--cringelandia:hover {
+      background: rgba(230, 0, 103, 0.14);
+      border-color: rgba(230, 0, 103, 0.6);
+      color: #fff;
+    }
+    .hf-nav a.hf-nav-btn--devs {
+      border-color: rgba(139, 92, 246, 0.4);
+      color: #c084fc;
+    }
+    .hf-nav a.hf-nav-btn--devs:hover {
+      background: rgba(139, 92, 246, 0.14);
+      border-color: rgba(139, 92, 246, 0.65);
+      color: #fff;
+    }
+    .hf-eco-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.625rem;
+      margin-top: 1rem;
+    }
+    .hf-eco-btn--cringelandia {
+      border-color: rgba(230, 0, 103, 0.45);
+      background: rgba(230, 0, 103, 0.08);
+    }
+    .hf-eco-btn--cringelandia:hover {
+      border-color: rgba(230, 0, 103, 0.75);
+      background: rgba(230, 0, 103, 0.18);
+    }
+    .hf-eco-btn--devs {
+      border-color: rgba(139, 92, 246, 0.45);
+      background: rgba(139, 92, 246, 0.08);
+    }
+    .hf-eco-btn--devs:hover {
+      border-color: rgba(139, 92, 246, 0.75);
+      background: rgba(139, 92, 246, 0.18);
+    }
     .nav-actions { display: flex; align-items: center; gap: 0.5rem; }
     .hf-auth { font-size: 0.8rem; white-space: nowrap; }
     @media (max-width: 860px) { .hf-nav { display: none; } }
@@ -320,6 +397,49 @@ function getSharedStyles() {
       font-weight: 800;
     }
 
+    /* Museum Sidebar Preview */
+    .museum-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+      margin-bottom: 0.9rem;
+    }
+    .museum-preview-item {
+      position: relative;
+      display: block;
+      aspect-ratio: 1 / 1;
+      border-radius: 0.65rem;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      background: #1a0b36;
+      text-decoration: none;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .museum-preview-item:hover {
+      transform: translateY(-2px);
+      border-color: rgba(230, 0, 103, 0.6);
+    }
+    .museum-preview-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .museum-preview-author {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0.3rem 0.45rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(transparent, rgba(8, 4, 16, 0.88));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     /* Leitor Acessível do Artigo */
     .reader-toolbar {
       position: sticky;
@@ -384,15 +504,124 @@ function getSharedStyles() {
       border-bottom: 1px solid var(--card-border);
     }
 
+    /* Editorial Text-Only Cards (Retencao & SEO) */
+    .card-editorial {
+      position: relative;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 1.25rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 1.5rem;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .card-editorial::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-pink), var(--accent-purple));
+      opacity: 0.78;
+    }
+    .card-editorial:hover {
+      transform: translateY(-3px);
+      border-color: rgba(230, 0, 103, 0.45);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+    .card-editorial-featured {
+      position: relative;
+      background: linear-gradient(135deg, #18092e 0%, #0d041a 100%);
+      border: 1px solid rgba(230, 0, 103, 0.42);
+      border-radius: 1.35rem;
+      overflow: hidden;
+      padding: clamp(1.5rem, 3vw, 2.5rem);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .card-editorial-featured::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent-pink), var(--accent-purple), #38bdf8);
+    }
+    .card-excerpt {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      margin: 0.35rem 0 1rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .reading-progress-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 150;
+      background: transparent;
+      pointer-events: none;
+    }
+    .reading-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #E60067, #8B5CF6);
+      transition: width 0.08s linear;
+    }
+    .article-toc {
+      margin: 1.75rem 0 2rem;
+      padding: 1.1rem 1.35rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-left: 3px solid var(--accent-purple);
+      border-radius: 0.9rem;
+    }
+    .article-toc-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 800;
+      color: #c084fc;
+      margin-bottom: 0.65rem;
+    }
+    .article-toc ol {
+      margin: 0;
+      padding-left: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.92rem;
+    }
+    .article-toc a {
+      color: var(--reader-text);
+      font-weight: 600;
+    }
+    .article-toc a:hover {
+      color: var(--accent-pink);
+    }
+
     .article-content {
       font-size: var(--reader-font-size);
       line-height: var(--reader-line-height);
       color: var(--reader-text);
     }
-    .article-content p { margin-bottom: 1.5rem; }
-    .article-content h2 { font-size: 1.75rem; font-weight: 900; color: #fff; margin: 2.5rem 0 1rem; }
-    .article-content h3 { font-size: 1.35rem; font-weight: 800; color: #f1f5f9; margin: 2rem 0 0.75rem; }
-    .article-content img { max-width: 100%; height: auto; border-radius: 1rem; margin: 1.5rem 0; }
+    .article-content p { margin-bottom: 1.4rem; }
+    .article-content h2 {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: #fff;
+      margin: 2.5rem 0 1rem;
+      padding-left: 0.85rem;
+      border-left: 3px solid var(--accent-pink);
+    }
+    .article-content h3 { font-size: 1.3rem; font-weight: 800; color: #f1f5f9; margin: 2rem 0 0.75rem; }
+    .article-content ul, .article-content ol { padding-left: 1.4rem; margin-bottom: 1.4rem; }
+    .article-content li { margin-bottom: 0.45rem; }
     .article-content blockquote {
       border-left: 4px solid var(--accent-pink);
       padding: 0.75rem 1.25rem;
@@ -505,6 +734,9 @@ function renderSiteHeader({ lang = 'pt', user = null, path = '/hyperfokus', bran
   const q = isEn ? '?lang=en' : '';
   const here = `${path}${q}`;
   const langHref = isEn ? path : `${path}?lang=en`;
+  const homeHref = isEn ? '/en/' : '/';
+  const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
+  const devsHref = isEn ? '/devs' : '/devs/pt';
   const authHtml = user
     ? `<a href="/meu-perfil/escrever${q}" class="btn btn-pink hf-auth">✍️ <span class="hf-hide-sm">${isEn ? 'Write' : 'Escrever'}</span></a>
         <a href="/meu-perfil${q}" class="btn btn-outline hf-auth">${isEn ? 'My profile' : 'Meu perfil'}</a>`
@@ -518,9 +750,11 @@ function renderSiteHeader({ lang = 'pt', user = null, path = '/hyperfokus', bran
         <span><span class="hf-brand-prefix">Pyxie </span><span style="color:var(--accent-pink);">${escapeHtml(brandLabel)}</span></span>
       </a>
       <nav class="hf-nav" aria-label="${isEn ? 'Blog navigation' : 'Navegação do blog'}">
-        <a href="/${q}">${isEn ? 'Pyxie home' : 'Início da Pyxie'}</a>
+        <a href="${homeHref}">${isEn ? 'Pyxie home' : 'Início da Pyxie'}</a>
         <a href="/hyperfokus${q}">${isEn ? 'Articles' : 'Artigos'}</a>
         <a href="/hyperfokus/como-participar${q}">${isEn ? 'How to publish' : 'Como publicar'}</a>
+        <a href="${cringelandiaHref}" class="hf-nav-btn hf-nav-btn--cringelandia">🌺 Cringelândia</a>
+        <a href="${devsHref}" class="hf-nav-btn hf-nav-btn--devs">🎮 Pyxie Devs</a>
       </nav>
       <div class="nav-actions">
         <a href="${langHref}" class="btn btn-outline hf-lang" hreflang="${isEn ? 'pt-BR' : 'en'}" aria-label="${isEn ? 'Ler em português' : 'Read in English'}">🌐 <span class="hf-hide-sm">${isEn ? 'Português' : 'English'}</span></a>
@@ -606,11 +840,14 @@ function getReaderScriptBody() {
 /**
  * Renderiza a Home do Blog (/hyperfokus).
  */
-function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, activeTab = 'recent', activeTag = null, lang = 'pt', user = null, tags = [] } = {}) {
+function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, activeTab = 'recent', activeTag = null, lang = 'pt', user = null, tags = [], museumArts = null, museumTotal = null } = {}) {
   const isEn = lang === 'en';
   const seo = buildHomeSeo({ lang, tag: activeTag });
   const featured = articles[0] || null;
   const list = featured ? articles.slice(1) : [];
+  const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
+  const devsHref = isEn ? '/devs' : '/devs/pt';
+  const museumHref = isEn ? '/en/museum' : '/museu';
 
   const shopeeProducts = getContextualProducts(activeTag ? [activeTag] : ['tecnologia', 'autismo'], 4);
   // Projetos da comunidade: as 3 divulgações aprovadas mais recentes do mural de Parcerias.
@@ -618,6 +855,18 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   try {
     communityProjects = require('../partnerships/partnershipManager').getPartnershipCatalog().catalog.slice(0, 3);
   } catch (_) {}
+
+  // Prévia do Museu de Artes: carrega até 4 obras reais sem dados inventados (Zero-Mock).
+  let museumPreview = Array.isArray(museumArts) ? museumArts.slice(0, 4) : [];
+  let totalMuseumCount = typeof museumTotal === 'number' ? museumTotal : museumPreview.length;
+  if (!Array.isArray(museumArts)) {
+    try {
+      const mm = require('../museum/museumManager');
+      const listed = mm.listArts(1, 4);
+      museumPreview = Array.isArray(listed?.arts) ? listed.arts.slice(0, 4) : [];
+      totalMuseumCount = Number(listed?.total) || museumPreview.length;
+    } catch (_) {}
+  }
 
 
   const tagPillsHtml = tags.map((t) => {
@@ -627,28 +876,23 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   }).join(' ');
 
   const cardsHtml = list.map((art) => {
-    const cover = art.coverImage || `/api/hyperfokus/og/${art.id}`;
     const author = art.authors && art.authors[0] ? art.authors[0] : { username: 'Comunidade Pyxie' };
     const dateStr = formatDate(art.publishedAt || art.createdAt, lang);
     const readingTime = `${art.readingTimeMinutes || 2} min`;
+    const excerpt = extractExcerpt(art, 155);
 
     return `
-      <article class="card">
-        <a href="/hyperfokus/${encodeURIComponent(art.slug)}${isEn ? '?lang=en' : ''}">
-          <img src="${escapeHtml(cover)}" alt="Capa do artigo: ${escapeHtml(art.title)}" class="card-thumb" loading="lazy" />
-        </a>
-        <div class="card-body">
-          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            ${(art.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
-          </div>
-          <h2 class="card-title">
-            <a href="/hyperfokus/${encodeURIComponent(art.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(art.title)}</a>
-          </h2>
-          <div class="card-meta">
-            <img src="${escapeHtml(author.cachedAvatarWebp || '/assets/pyxie/sticker/sticker_smile.png')}" alt="Foto de perfil de ${escapeHtml(author.username)}" class="author-avatar" loading="lazy" />
-            <span>${escapeHtml(author.username)}</span>
-            <span style="margin-left:auto;">${dateStr} • ⏳ ${readingTime}</span>
-          </div>
+      <article class="card-editorial">
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+          ${(art.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
+        </div>
+        <h2 class="card-title">
+          <a href="/hyperfokus/${encodeURIComponent(art.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(art.title)}</a>
+        </h2>
+        ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
+        <div class="card-meta">
+          <span>✍️ ${escapeHtml(author.username)}</span>
+          <span style="margin-left:auto;">${dateStr} • ⏳ ${readingTime}</span>
         </div>
       </article>
     `;
@@ -705,6 +949,12 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
           : 'Escrito 100% por humanos da comunidade da Cringelândia. Nada de textos gerados por IA, apenas pura paixão autêntica.'}
       </p>
 
+      <!-- Ecosystem Quick Navigation Buttons -->
+      <div class="hf-eco-actions">
+        <a href="${cringelandiaHref}" class="btn btn-outline hf-eco-btn--cringelandia" onclick="trackClick('nav:cringelandia')">🌺 ${isEn ? 'Cringelândia Page' : 'Página da Cringelândia'}</a>
+        <a href="${devsHref}" class="btn btn-outline hf-eco-btn--devs" onclick="trackClick('nav:devs')">🎮 Pyxie Devs</a>
+      </div>
+
       <!-- Category Filter Pills -->
       <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.25rem;">
         <a href="/hyperfokus${isEn ? '?lang=en' : ''}" class="tag-pill" style="${!activeTag ? 'background: var(--accent-pink); color: #fff;' : ''}">#${isEn ? 'ALL' : 'TODOS'}</a>
@@ -712,30 +962,28 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
       </div>
     </div>
 
-    <!-- Featured Hero Card (se houver) -->
+    <!-- Featured Hero Card (Editorial Text-Only) -->
     ${featured ? `
-      <section style="margin-bottom: 3rem;">
-        <div class="card" style="border-color: rgba(230,0,103,0.4); background: linear-gradient(135deg, #18092e 0%, #0d041a 100%);">
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));">
-            <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}">
-              <img src="${escapeHtml(featured.coverImage || `/api/hyperfokus/og/${featured.id}`)}" alt="Capa destaque: ${escapeHtml(featured.title)}" style="width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; display: block;" />
-            </a>
-            <div class="card-body" style="padding: 2rem;">
-              <span class="brand-tag" style="align-self: flex-start;">🌟 ${isEn ? 'Featured Hyperfocus' : 'Hiperfoco em Destaque'}</span>
-              <h2 class="card-title" style="font-size: clamp(1.5rem, 3vw, 2.2rem); margin: 1rem 0;">
-                <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(featured.title)}</a>
-              </h2>
-              <p style="color: var(--text-muted); font-size: 1rem; margin-bottom: 1.5rem;">
-                ${escapeHtml((featured.metaDescription || featured.contentMarkdown || '').slice(0, 180))}...
-              </p>
-              <div class="card-meta">
-                <img src="${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].cachedAvatarWebp) || '/assets/pyxie/sticker/sticker_smile.png')}" alt="Foto de perfil de ${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].username) || 'Autor')}" class="author-avatar" />
-                <span>${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].username) || 'Comunidade Pyxie')}</span>
-                <span style="margin-left:auto;">${formatDate(featured.publishedAt, lang)} • ⏳ ${featured.readingTimeMinutes || 3} min</span>
-              </div>
-            </div>
+      <section style="margin-bottom: 2.5rem;">
+        <article class="card-editorial-featured">
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <span class="brand-tag">🌟 ${isEn ? 'Featured Hyperfocus' : 'Hiperfoco em Destaque'}</span>
+            ${(featured.categoryTags || []).slice(0, 3).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
           </div>
-        </div>
+          <h2 class="card-title" style="font-size: clamp(1.6rem, 3.4vw, 2.3rem); margin: 0.25rem 0;">
+            <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(featured.title)}</a>
+          </h2>
+          <p style="color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; max-width: 780px;">
+            ${escapeHtml(extractExcerpt(featured, 240))}
+          </p>
+          <div class="card-meta" style="margin-top:0.5rem;">
+            <span>✍️ ${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].username) || 'Comunidade Pyxie')}</span>
+            <span>📅 ${formatDate(featured.publishedAt || featured.createdAt, lang)} • ⏳ ${featured.readingTimeMinutes || 3} min</span>
+            <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}" class="btn btn-pink" style="margin-left:auto; padding:0.45rem 0.95rem; font-size:0.8rem;">
+              ${isEn ? 'Read article →' : 'Ler artigo →'}
+            </a>
+          </div>
+        </article>
       </section>
     ` : ''}
 
@@ -813,6 +1061,37 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
           </div>
         ` : ''}
 
+        <!-- Museum Preview Widget -->
+        <div class="widget museum-preview-widget">
+          <h3 class="widget-title">🎨 ${isEn ? 'Art Museum' : 'Museu de Artes'}</h3>
+          ${museumPreview.length > 0 ? `
+            <div class="museum-preview-grid">
+              ${museumPreview.map((art) => {
+                const artImg = art.imageUrl || `/api/museum/art-image/${encodeURIComponent(art.id)}.webp`;
+                const artAuthor = art.author || (isEn ? 'Artist' : 'Artista');
+                const artTitle = art.title || (isEn ? 'Community artwork' : 'Arte da comunidade');
+                const artAlt = isEn ? `${artTitle} — by ${artAuthor}` : `${artTitle} — por ${artAuthor}`;
+                return `
+                <a href="${museumHref}?art=${encodeURIComponent(art.id)}" class="museum-preview-item" onclick="trackClick('museum:sidebar-art')">
+                  <img src="${escapeHtml(artImg)}" alt="${escapeHtml(artAlt)}" class="museum-preview-thumb" loading="lazy" />
+                  <span class="museum-preview-author">${escapeHtml(artAuthor)}</span>
+                </a>`;
+              }).join('')}
+            </div>
+          ` : `
+            <p style="font-size:0.875rem; color:var(--text-muted); margin-bottom:0.9rem;">
+              ${isEn
+                ? 'Original artworks created by our community, archived in a permanent gallery.'
+                : 'Artes originais feitas pela comunidade, guardadas em exposição permanente na galeria.'}
+            </p>
+          `}
+          <a href="${museumHref}" class="btn btn-outline" style="width:100%;" onclick="trackClick('museum:sidebar')">
+            🖼️ ${isEn
+              ? (totalMuseumCount > 0 ? `Open Museum (${totalMuseumCount})` : 'Visit Art Museum')
+              : (totalMuseumCount > 0 ? `Ver o Museu (${totalMuseumCount})` : 'Acessar Museu de Artes')}
+          </a>
+        </div>
+
         <!-- Institutional Links -->
         <div class="widget">
           <h3 class="widget-title">📖 ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
@@ -834,8 +1113,8 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Written with authentic passion by a real human in our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Escrito por quem realmente vive o tema, 100% livre de IA. Faça parte da Cringelândia no Discord ou compartilhe seu próprio relato!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
     <div style="display:flex; gap:0.5rem;">
       <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
@@ -861,6 +1140,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const isEn = lang === 'en';
   const seo = buildArticleSeo({ article, lang });
   const processedHtml = applyInternalLinks(article.contentHtml, article.id);
+  const { htmlWithIds, tocItems } = buildArticleToc(processedHtml);
   const primaryAuthor = (article.authors && article.authors[0]) || { username: 'Comunidade Pyxie', userId: 'community' };
   const coAuthors = (article.authors || []).slice(1);
   const publishedDate = formatDate(article.publishedAt || article.createdAt, lang);
@@ -904,6 +1184,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   ${SITE_CHROME_ASSETS}
 </head>
 <body>
+  <div class="reading-progress-wrap" aria-hidden="true"><div id="hf-reading-progress" class="reading-progress-bar"></div></div>
   <!-- Header do Site -->
   ${renderSiteHeader({ lang, user, path: `/hyperfokus/${encodeURIComponent(article.slug)}` })}
 
@@ -959,19 +1240,21 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       ` : ''}
 
       <span>📅 ${publishedDate}</span>
-      <span>⏳ ${readingTime} de leitura</span>
+      <span>⏳ ${readingTime} ${isEn ? 'read' : 'de leitura'}</span>
     </div>
 
-    <!-- Capa do Artigo (Sem marca d'água dentro do artigo) -->
-    ${article.coverImage ? `
-      <figure style="margin: 2rem 0;">
-        <img src="${escapeHtml(article.coverImage)}" alt="Ilustração de capa do artigo: ${escapeHtml(article.title)}" style="width:100%; max-height:500px; object-fit:cover; border-radius:1rem;" />
-      </figure>
+    ${tocItems.length >= 2 ? `
+      <nav class="article-toc" aria-label="${isEn ? 'Article sections' : 'Sumário do artigo'}">
+        <p class="article-toc-title">🧭 ${isEn ? 'In this article' : 'Neste artigo'}</p>
+        <ol>
+          ${tocItems.map((item) => `<li><a href="#${escapeHtml(item.id)}">${escapeHtml(item.title)}</a></li>`).join('')}
+        </ol>
+      </nav>
     ` : ''}
 
-    <!-- Corpo do Artigo Sanitizado Anti-XSS e com Auto-Internal Links -->
+    <!-- Corpo do Artigo Sanitizado Anti-XSS (Texto Puro Formatado para Retenção & SEO) -->
     <article class="article-content" id="article-body">
-      ${processedHtml}
+      ${htmlWithIds}
     </article>
 
     <!-- Ações e Engajamento (Curtidas & Compartilhamento) -->
@@ -1094,8 +1377,8 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Written with authentic passion by a real human in our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Escrito por quem realmente vive o tema, 100% livre de IA. Faça parte da Cringelândia no Discord ou compartilhe seu próprio relato!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
     <div style="display:flex; gap:0.5rem;">
       <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
@@ -1115,8 +1398,8 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Written with authentic passion by a real human in our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Escrito por quem realmente vive o tema, 100% livre de IA. Faça parte da Cringelândia no Discord ou compartilhe seu próprio relato!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
     <div style="display:flex; gap:0.5rem;">
       <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
@@ -1224,7 +1507,9 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     window.addEventListener('scroll', function() {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       if (docHeight <= 0) return;
-      const scrolled = (window.scrollY / docHeight) * 100;
+      const scrolled = Math.max(0, Math.min(100, (window.scrollY / docHeight) * 100));
+      const bar = document.getElementById('hf-reading-progress');
+      if (bar) bar.style.width = scrolled.toFixed(1) + '%';
 
       [25, 50, 75, 100].forEach(function(depth) {
         if (scrolled >= depth && !trackedScroll[depth]) {
@@ -1404,8 +1689,8 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Written with authentic passion by a real human in our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Escrito por quem realmente vive o tema, 100% livre de IA. Faça parte da Cringelândia no Discord ou compartilhe seu próprio relato!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
     <div style="display:flex; gap:0.5rem;">
       <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
@@ -1682,8 +1967,8 @@ function renderRegisterPage({ lang = 'pt', redirect = '/meu-perfil', error = nul
             <input type="checkbox" required style="margin-top:2px;" />
             <span>
               ${isEn
-                ? 'I pledge to write 100% human-authored content and agree to the <a href="/hyperfokus/termos-e-regras?lang=en" target="_blank">Anti-AI Terms</a>.'
-                : 'Concordo em escrever conteúdo 100% autoral humano e aceito os <a href="/hyperfokus/termos-e-regras" target="_blank">Termos Anti-IA</a>.'}
+                ? 'I agree to publish original, respectful community content and accept the <a href="/hyperfokus/termos-e-regras?lang=en" target="_blank">Editorial Terms</a>.'
+                : 'Concordo em publicar conteúdo autoral e respeitoso e aceito os <a href="/hyperfokus/termos-e-regras" target="_blank">Termos Editoriais</a>.'}
             </span>
           </label>
         </div>
@@ -2254,10 +2539,10 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
     </h1>
 
     <div class="anti-ai-banner">
-      🛡️ <b>${isEn ? '100% Human-Authored Commitment:' : 'Compromisso 100% Humano:'}</b>
+      🛡️ <b>${isEn ? 'Editorial Quality Standard:' : 'Padrão Editorial Hyperfokus:'}</b>
       ${isEn
-        ? 'Pyxie Hyperfokus celebrates authentic passion and real experiences. Pure AI-generated texts will be rejected during moderation.'
-        : 'O Pyxie Hyperfokus celebra a paixão autêntica e a pesquisa aprofundada. Artigos puramente gerados por IA são terminantemente recusados na moderação.'}
+        ? 'Pyxie Hyperfokus celebrates deep research, real perspectives, and thoughtful community writing. Every piece goes through editorial review.'
+        : 'O Pyxie Hyperfokus valoriza pesquisa aprofundada, repertório crítico e escrita cuidadosa. Todo texto passa por curadoria editorial antes da publicação.'}
     </div>
 
     <div class="editor-layout">
@@ -2268,15 +2553,9 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
           <input type="text" id="inp-title" class="form-input" value="${escapeHtml(titleVal)}" placeholder="${isEn ? 'E.g., Complete Guide to Backyard Astronomy' : 'Ex: Guia Completo de Astronomia Amadora'}" />
         </div>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem;">
-          <div class="form-group">
-            <label class="form-label" for="inp-tags">${isEn ? 'Tags / Categories (comma separated)' : 'Tags / Categorias (separadas por vírgula)'}</label>
-            <input type="text" id="inp-tags" class="form-input" value="${escapeHtml(tagsVal)}" placeholder="ciência, espaço, hobbies" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="inp-cover">${isEn ? 'Cover Image URL (Optional)' : 'URL da Capa (Opcional)'}</label>
-            <input type="text" id="inp-cover" class="form-input" value="${escapeHtml(coverVal)}" placeholder="https://..." />
-          </div>
+        <div class="form-group">
+          <label class="form-label" for="inp-tags">${isEn ? 'Tags / Categories (comma separated)' : 'Tags / Categorias (separadas por vírgula)'}</label>
+          <input type="text" id="inp-tags" class="form-input" value="${escapeHtml(tagsVal)}" placeholder="ciência, espaço, hobbies" />
         </div>
 
         <!-- Ferramenta de Importação do GitHub -->
@@ -2375,7 +2654,7 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
       const title = inpTitle.value.trim();
       const contentMarkdown = currentMarkdown();
       const categoryTags = document.getElementById('inp-tags').value.split(',').map(s => s.trim()).filter(Boolean);
-      const coverImage = document.getElementById('inp-cover').value.trim();
+      const coverImage = '';
 
       const btn = document.getElementById('btn-save-draft');
       btn.innerText = 'Salvando...';
@@ -2463,23 +2742,19 @@ function renderAuthorPage({ author, articles = [], lang = 'pt', user = null } = 
   const isSelf = Boolean(user && user.discordUserId && user.discordUserId === author.userId);
 
   const cardsHtml = articles.map((art) => {
-    const cover = art.coverImage || `/api/hyperfokus/og/${art.id}`;
     const role = (art.authors || []).find((a) => a.userId === author.userId)?.role;
+    const excerpt = extractExcerpt(art, 140);
     return `
-      <article class="card">
-        <a href="/hyperfokus/${encodeURIComponent(art.slug)}${q}">
-          <img src="${escapeHtml(cover)}" alt="${isEn ? 'Article cover' : 'Capa do artigo'}: ${escapeHtml(art.title)}" class="card-thumb" loading="lazy" />
-        </a>
-        <div class="card-body">
-          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            ${(art.categoryTags || []).slice(0, 2).map((tg) => `<a href="/hyperfokus/categoria/${encodeURIComponent(tg)}${q}" class="tag-pill">#${escapeHtml(tg)}</a>`).join('')}
-            ${role === 'COLLABORATOR' ? `<span class="tag-pill">${isEn ? 'co-author' : 'coautoria'}</span>` : ''}
-          </div>
-          <h2 class="card-title"><a href="/hyperfokus/${encodeURIComponent(art.slug)}${q}">${escapeHtml(art.title)}</a></h2>
-          <div class="card-meta">
-            <span>${formatDate(art.publishedAt || art.createdAt, lang)} • ⏳ ${art.readingTimeMinutes || 2} min</span>
-            <span style="margin-left:auto;">❤️ ${Number(art.likesCount || 0)}</span>
-          </div>
+      <article class="card-editorial">
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+          ${(art.categoryTags || []).slice(0, 2).map((tg) => `<a href="/hyperfokus/categoria/${encodeURIComponent(tg)}${q}" class="tag-pill">#${escapeHtml(tg)}</a>`).join('')}
+          ${role === 'COLLABORATOR' ? `<span class="tag-pill">${isEn ? 'co-author' : 'coautoria'}</span>` : ''}
+        </div>
+        <h2 class="card-title"><a href="/hyperfokus/${encodeURIComponent(art.slug)}${q}">${escapeHtml(art.title)}</a></h2>
+        ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
+        <div class="card-meta">
+          <span>${formatDate(art.publishedAt || art.createdAt, lang)} • ⏳ ${art.readingTimeMinutes || 2} min</span>
+          <span style="margin-left:auto;">❤️ ${Number(art.likesCount || 0)}</span>
         </div>
       </article>`;
   }).join('');

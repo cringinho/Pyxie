@@ -478,6 +478,11 @@ client.once(Events.ClientReady, async () => {
   } catch (err) {
     console.warn('[HolidayEvents] Não foi possível iniciar agendador:', err.message);
   }
+  try {
+    require('./src/services/diskHygiene').scheduleDiskHygiene();
+  } catch (err) {
+    console.warn('[DiskHygiene] Não foi possível agendar limpeza:', err.message);
+  }
   setInterval(() => {
     checkAndDispatchBatch(client).catch((err) => console.error('[welcomeCheckin] Erro no agendador:', err.message));
   }, 15 * 60 * 1000);
@@ -757,9 +762,9 @@ client.on(Events.MessageCreate, async (message) => {
       try {
         const lowerCmd = String(cmd || '').toLowerCase();
         if (['daily', 'diario', 'tarot'].includes(lowerCmd)) {
-          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'ritual');
+          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'ritual', { client: message.client });
         } else if (['votar', 'vote'].includes(lowerCmd)) {
-          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'support');
+          require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'support', { client: message.client });
         }
       } catch (_) {}
     }
@@ -929,7 +934,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       recordUniqueUser(interaction.user.id);
       await tarotCommand.executeButton({ interaction });
       try {
-        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual', { client: interaction.client });
       } catch (_) {}
       return;
     }
@@ -960,7 +965,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       recordUniqueUser(interaction.user.id);
       await dailyCommand.handleDailyInteraction(interaction);
       try {
-        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+        require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual', { client: interaction.client });
       } catch (_) {}
       return;
     }
@@ -1140,9 +1145,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
         try {
           const cmdName = String(interaction.commandName || '').toLowerCase();
           if (cmdName === 'py-daily' || cmdName === 'py-tarot') {
-            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual');
+            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'ritual', { client: interaction.client });
           } else if (cmdName === 'py-votar' || cmdName === 'py-vote') {
-            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'support');
+            require('./src/services/holidayEventsService').recordQuestAction(interaction.guildId, interaction.user.id, 'support', { client: interaction.client });
           }
         } catch (_) {}
       }

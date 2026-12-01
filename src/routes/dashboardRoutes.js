@@ -1709,6 +1709,9 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
       editedBy: req.session?.userId || 'owner',
     });
 
+    const baseUrl = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
+    const articleUrl = `${baseUrl}/hyperfokus/${published.slug}`;
+
     // Enfileira Pin no Pinterest (Orçamento de 3 pins/dia)
     try {
       const pinScheduler = require('../modules/hyperfokus/pinScheduler');
@@ -1736,10 +1739,14 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     } catch (_) {}
 
     // Notifica IndexNow
-    const baseUrl = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
-    const articleUrl = `${baseUrl}/hyperfokus/${published.slug}`;
     try {
       await indexNow.submitIndexNowUrls([articleUrl]);
+    } catch (_) {}
+
+    // Ponte automática para o canal #radar da Cringelândia (idempotente)
+    try {
+      const radarBridge = require('../modules/hyperfokus/radarBridge');
+      await radarBridge.announceToRadar(published, { bridge, baseUrl });
     } catch (_) {}
 
     // Notifica Discord se houver thread associada

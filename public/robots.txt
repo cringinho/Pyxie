@@ -11,6 +11,7 @@ Disallow: /auth/
 Disallow: /console
 Disallow: /dashboard
 Disallow: /api/dashboard/
+Disallow: /api/hyperfokus/agent/
 Disallow: /mary
 Disallow: /meu-perfil
 Disallow: /boas-vindas

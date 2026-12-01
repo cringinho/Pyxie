@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+/**
+ * Publicador agendado do Pyxie Hyperfokus para rodar no cron da VPS (ex: a cada 15 min).
+ *
+ * Lê `data/hyperfokus/scheduled_articles.json`, verifica se existe algum artigo com
+ * `status === 'PENDING'` cujo `publishAt` já chegou, envia via
+ * `POST /api/hyperfokus/agent/publish` (publicando como Pyxie + IndexNow + Pinterest + #radar)
+ * e atualiza a fila de forma atômica.
+ *
+ * Uso:
+ *   node scripts/hyperfokus_auto_publisher.js            # publica 1 artigo vencido por execução
+ *   node scripts/hyperfokus_auto_publisher.js --dry-run  # apenas simula sem publicar
+ *   node scripts/hyperfokus_auto_publisher.js --list     # lista status da fila
+ */
+require('dotenv').config();
+const path = require('node:path');
+const { readJson, writeJsonAtomic } = require('../src/utils/atomicJson');
+
+function getQueueFile() {
+  const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', 'data');
+  return path.join(baseDir, 'hyperfokus', 'scheduled_articles.json');
+}
+
+function loadQueue(queueFile = getQueueFile()) {
+  const data = readJson(queueFile, { articles: [] });
+  if (!Array.isArray(data.articles)) data.articles = [];
+  return data;
+}
+
+function saveQueue(data, queueFile = getQueueFile()) {
+  return writeJsonAtomic(queueFile, data);
+}
+
+/**
+ * Seleciona no máximo 1 artigo vencido por rodada (em ordem cronológica de `publishAt`)
+ * para evitar rajadas caso a VPS fique offline por algumas horas.
+ */
+function pickNextDueArticle(queue, nowMs = Date.now()) {
+  const pending = (queue.articles || [])
+    .filter((item) => item && item.status === 'PENDING' && item.publishAt)
+    .map((item) => ({ item, dueMs: Date.parse(item.publishAt) }))
+    .filter((x) => Number.isFinite(x.dueMs) && x.dueMs <= nowMs)
+    .sort((a, b) => a.dueMs - b.dueMs);
+  return pending.length > 0 ? pending[0].item : null;
+}
+
+async function runScheduledPublish({
+  queueFile = getQueueFile(),
+  nowMs = Date.now(),
+  dryRun = false,
+  apiBaseUrl = process.env.HYPERFOKUS_INTERNAL_URL || `http://127.0.0.1:${process.env.PORT || 3000}`,
+  agentToken = process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '',
+  fetchImpl = global.fetch,
+} = {}) {
+  const queue = loadQueue(queueFile);
+  const due = pickNextDueArticle(queue, nowMs);
+  if (!due) {
+    return { action: 'noop', reason: 'no_due_article', pendingCount: queue.articles.filter((a) => a.status === 'PENDING').length };
+  }
+
+  if (dryRun) {
+    return { action: 'dry_run', slug: due.slug, title: due.title, publishAt: due.publishAt };
+  }
+
+  if (!agentToken) {
+    return { action: 'error', reason: 'missing_agent_token', slug: due.slug };
+  }
+
+  const endpoint = `${String(apiBaseUrl).replace(/\/+$/, '')}/api/hyperfokus/agent/publish`;
+  const resp = await fetchImpl(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Agent-Token': agentToken,
+    },
+    body: JSON.stringify({
+      title: due.title,
+      slug: due.slug,
+      seoTitle: due.seoTitle,
+      metaDescription: due.metaDescription,
+      contentMarkdown: due.contentMarkdown,
+      categoryTags: due.categoryTags,
+      featured: Boolean(due.featured),
+      radarSummary: due.radarSummary || '',
+      announceRadar: due.announceRadar !== false,
+      metadata: {
+        ...(due.metadata || {}),
+        audience: due.audience || null,
+        scheduledPublishAt: due.publishAt,
+      },
+    }),
+  });
+
+  const body = await resp.json().catch(() => ({}));
+  if (!resp.ok || !body.success) {
+    due.lastAttemptAt = new Date(nowMs).toISOString();
+    due.lastError = body.error || `http_${resp.status}`;
+    saveQueue(queue, queueFile);
+    return { action: 'error', reason: due.lastError, status: resp.status, slug: due.slug };
+  }
+
+  due.status = 'PUBLISHED';
+  due.publishedAt = new Date(nowMs).toISOString();
+  due.publishedArticleId = body.article?.id || null;
+  due.publishedUrl = body.article?.url || null;
+  due.radarMessageId = body.radar?.messageId || null;
+  delete due.lastError;
+  saveQueue(queue, queueFile);
+
+  return {
+    action: 'published',
+    slug: due.slug,
+    articleId: due.publishedArticleId,
+    url: due.publishedUrl,
+    radar: body.radar || null,
+  };
+}
+
+if (require.main === module) {
+  const args = new Set(process.argv.slice(2));
+  if (args.has('--list')) {
+    const q = loadQueue();
+    console.log(JSON.stringify(q.articles.map((a) => ({
+      slug: a.slug,
+      audience: a.audience,
+      status: a.status,
+      publishAt: a.publishAt,
+      publishedUrl: a.publishedUrl || null,
+    })), null, 2));
+    process.exit(0);
+  }
+
+  runScheduledPublish({ dryRun: args.has('--dry-run') })
+    .then((res) => {
+      console.log(JSON.stringify(res));
+      process.exit(res.action === 'error' ? 1 : 0);
+    })
+    .catch((err) => {
+      console.error('[HyperfokusAutoPublisher] Erro:', err.message);
+      process.exit(1);
+    });
+}
+
+module.exports = {
+  getQueueFile,
+  loadQueue,
+  saveQueue,
+  pickNextDueArticle,
+  runScheduledPublish,
+};

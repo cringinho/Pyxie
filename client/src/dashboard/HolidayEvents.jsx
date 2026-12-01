@@ -322,7 +322,17 @@ export default function HolidayEvents({ t, guildId }) {
                   />
                 </label>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.officialAnnounceChannel')}</span>
+                  <input
+                    value={xmas.officialAnnounceChannelId || ''}
+                    onChange={(e) => setData({ ...data, christmas: { ...xmas, officialAnnounceChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ christmas: { officialAnnounceChannelId: xmas.officialAnnounceChannelId } })}
+                    placeholder="Channel ID (#avisos)"
+                    className={field}
+                  />
+                </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.announceChannel')}</span>
                   <input
@@ -347,12 +357,17 @@ export default function HolidayEvents({ t, guildId }) {
                 </label>
               </div>
               <Toggle
+                label={t('holiday.mentionEveryone')}
+                checked={xmas.mentionEveryone !== false}
+                onChange={(v) => saveConfig({ christmas: { mentionEveryone: v } })}
+              />
+              <Toggle
                 label={t('holiday.recurringNotice')}
                 checked={xmas.recurringNoticeEnabled !== false}
                 onChange={(v) => saveConfig({ christmas: { recurringNoticeEnabled: v } })}
               />
               <div className="flex flex-wrap gap-2">
-                <Button variant="ghost" disabled={busy || !xmas.announceChannelId} onClick={() => publishOfficial('christmas')}>
+                <Button variant="ghost" disabled={busy || !(xmas.officialAnnounceChannelId || xmas.announceChannelId)} onClick={() => publishOfficial('christmas')}>
                   📢 {t('holiday.publishAnnouncement')}
                 </Button>
               </div>
@@ -580,14 +595,24 @@ export default function HolidayEvents({ t, guildId }) {
                   />
                 </label>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.officialAnnounceChannel')}</span>
+                  <input
+                    value={ny.officialAnnounceChannelId || ''}
+                    onChange={(e) => setData({ ...data, newYear: { ...ny, officialAnnounceChannelId: e.target.value } })}
+                    onBlur={() => saveConfig({ newYear: { officialAnnounceChannelId: ny.officialAnnounceChannelId } })}
+                    placeholder="Channel ID (#avisos)"
+                    className={field}
+                  />
+                </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-white/70">{t('holiday.announceChannel')}</span>
                   <input
                     value={ny.announceChannelId || ''}
                     onChange={(e) => setData({ ...data, newYear: { ...ny, announceChannelId: e.target.value } })}
                     onBlur={() => saveConfig({ newYear: { announceChannelId: ny.announceChannelId } })}
-                    placeholder="Channel ID (anúncio / aviso)"
+                    placeholder="Channel ID (chat / lembretes)"
                     className={field}
                   />
                 </label>
@@ -615,6 +640,11 @@ export default function HolidayEvents({ t, guildId }) {
                 </label>
               </div>
               <Toggle
+                label={t('holiday.mentionEveryone')}
+                checked={ny.mentionEveryone !== false}
+                onChange={(v) => saveConfig({ newYear: { mentionEveryone: v } })}
+              />
+              <Toggle
                 label={t('holiday.recurringNotice')}
                 checked={Boolean(ny.recurringNoticeEnabled)}
                 onChange={(v) => saveConfig({ newYear: { recurringNoticeEnabled: v } })}
@@ -623,7 +653,7 @@ export default function HolidayEvents({ t, guildId }) {
                 <Badge tone={ny.votingOpen ? 'green' : 'yellow'}>
                   {ny.votingOpen ? t('holiday.votingOpenBadge') : t('holiday.votingClosedBadge')}
                 </Badge>
-                <Button variant="ghost" disabled={busy || !ny.announceChannelId} onClick={() => publishOfficial('newYear')}>
+                <Button variant="ghost" disabled={busy || !(ny.officialAnnounceChannelId || ny.announceChannelId)} onClick={() => publishOfficial('newYear')}>
                   📢 {t('holiday.publishAnnouncement')}
                 </Button>
                 {!ny.votingOpen ? (

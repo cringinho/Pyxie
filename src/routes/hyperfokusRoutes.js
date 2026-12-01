@@ -1,6 +1,9 @@
 const express = require('express');
+const crypto = require('node:crypto');
 const path = require('node:path');
 const articleStore = require('../modules/hyperfokus/articleStore');
+const { markdownToHtml } = require('../modules/hyperfokus/markdown');
+const radarBridge = require('../modules/hyperfokus/radarBridge');
 const analyticsEngine = require('../modules/hyperfokus/analyticsEngine');
 const accountStore = require('../modules/accounts/accountStore');
 const webDraftStore = require('../modules/hyperfokus/webDraftStore');
@@ -298,6 +301,156 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
         readingTimeMinutes: a.readingTimeMinutes || 2,
       })),
     });
+  });
+
+  // 9d. Rota rápida autenticada para publicação direta via Agent (POST /api/hyperfokus/agent/publish)
+  router.post('/api/hyperfokus/agent/publish', express.json({ limit: '512kb' }), async (req, res) => {
+    const expectedToken = String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
+    if (!expectedToken) {
+      return res.status(503).json({ success: false, error: 'agent_token_not_configured' });
+    }
+
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const provided = String(req.headers['x-agent-token'] || bearer || '').trim();
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expectedToken);
+    if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ success: false, error: 'unauthorized' });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const title = String(body.title || '').trim();
+    const contentMarkdown = String(body.contentMarkdown || body.markdown || '').trim();
+    if (!title || title.length < 5) {
+      return res.status(400).json({ success: false, error: 'invalid_title' });
+    }
+    if (!contentMarkdown || contentMarkdown.length < 100) {
+      return res.status(400).json({ success: false, error: 'invalid_content' });
+    }
+
+    const slugify = (str) => String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 96);
+
+    const slug = slugify(body.slug || title) || `artigo-${Date.now()}`;
+    const existing = articleStore.getArticleBySlug(slug);
+    const status = body.status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'PUBLISHED';
+    const seoTitle = body.seoTitle ? String(body.seoTitle).trim().slice(0, 65) : null;
+    const metaDescription = body.metaDescription ? String(body.metaDescription).trim().slice(0, 160) : null;
+    const categoryTags = Array.isArray(body.categoryTags) && body.categoryTags.length > 0
+      ? body.categoryTags.map((t) => String(t || '').trim()).filter(Boolean).slice(0, 5)
+      : ['Ciência'];
+
+    const words = contentMarkdown.split(/\s+/).filter(Boolean).length;
+    const readingTimeMinutes = Math.max(1, Number(body.readingTimeMinutes) || Math.ceil(words / 200));
+    const contentHtml = markdownToHtml(contentMarkdown);
+
+    const rawAuthor = body.author && typeof body.author === 'object' ? body.author : {};
+    const authorEntry = {
+      userId: String(rawAuthor.userId || '1543650200718155897'),
+      username: String(rawAuthor.username || 'Pyxie'),
+      globalName: rawAuthor.globalName || 'Pyxie',
+      cachedAvatarWebp: rawAuthor.cachedAvatarWebp || 'https://cdn.discordapp.com/avatars/1543650200718155897/a704c10839882c6de163b14683065617.webp?size=256',
+      role: 'AUTHOR',
+    };
+
+    try {
+      const saved = await articleStore.saveArticle(
+        {
+          id: existing ? existing.id : undefined,
+          slug,
+          title,
+          seoTitle,
+          metaDescription,
+          contentMarkdown,
+          contentHtml,
+          coverImage: null,
+          categoryTags,
+          status,
+          readingTimeMinutes,
+          featured: body.featured ? 1 : 0,
+          publishedAt: status === 'PUBLISHED' ? (existing?.publishedAt || new Date()) : null,
+          editedBy: authorEntry.userId,
+          metadata: {
+            ...(existing?.metadata || {}),
+            ...(body.metadata && typeof body.metadata === 'object' ? body.metadata : {}),
+            publishedVia: 'agent_api',
+          },
+        },
+        [authorEntry]
+      );
+
+      const baseUrl = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
+      const articleUrl = `${baseUrl}/hyperfokus/${saved.slug}`;
+      let indexNowResult = { skipped: true };
+      let radarResult = { skipped: true };
+
+      if (status === 'PUBLISHED') {
+        try {
+          const pinScheduler = require('../modules/hyperfokus/pinScheduler');
+          pinScheduler.enqueuePin({
+            source: 'hyperfokus',
+            sourceId: saved.id,
+            title: saved.seoTitle || saved.title,
+            description: saved.metaDescription || saved.title,
+            imageUrl: `${baseUrl}/api/hyperfokus/pin/${saved.id}`,
+            targetUrl: articleUrl,
+            altText: `Pin do artigo: ${saved.title}`,
+          });
+        } catch (_) {}
+
+        try {
+          const linkSentinel = require('../services/linkSentinel');
+          const matches = (saved.contentHtml || '').match(/href="(https?:\/\/[^"#]+)"/g) || [];
+          for (const m of matches) {
+            const extUrl = m.replace(/^href="|"/g, '');
+            if (!extUrl.includes('pyxie.com.br') && !extUrl.includes('discord.com')) {
+              linkSentinel.upsertLink({ url: extUrl, label: saved.title, source: `hyperfokus:${saved.id}` });
+            }
+          }
+        } catch (_) {}
+
+        try {
+          const indexNow = require('../services/indexNowService');
+          indexNowResult = await indexNow.submitIndexNowUrls([articleUrl]);
+        } catch (err) {
+          indexNowResult = { ok: false, error: err?.message || 'indexnow_error' };
+        }
+
+        if (body.announceRadar !== false) {
+          radarResult = await radarBridge.announceToRadar(saved, {
+            bridge,
+            baseUrl,
+            summary: body.radarSummary || '',
+            force: Boolean(body.forceRadar),
+          });
+        }
+      }
+
+      return res.status(existing ? 200 : 201).json({
+        success: true,
+        updated: Boolean(existing),
+        article: {
+          id: saved.id,
+          slug: saved.slug,
+          title: saved.title,
+          status: saved.status,
+          readingTimeMinutes: saved.readingTimeMinutes,
+          words,
+          url: articleUrl,
+        },
+        indexNow: indexNowResult,
+        radar: radarResult,
+      });
+    } catch (err) {
+      console.error('[API Hyperfokus Agent Publish] Erro:', err.message);
+      return res.status(500).json({ success: false, error: 'publish_failed' });
+    }
   });
 
   // 10. Artigo Completo (/hyperfokus/:slug)

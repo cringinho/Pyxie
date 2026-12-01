@@ -311,11 +311,10 @@ async function concludeDraft({ thread, user, interaction, client }) {
     title: thread.name,
     contentMarkdown: fullMarkdown,
     contentHtml: fullHtml,
-    coverImage: allMediaUrls[0] || null,
+    coverImage: null,
     categoryTags,
     status: 'PENDING_REVIEW',
     metadata: {
-      mediaUrls: allMediaUrls,
       concludedAt: Date.now(),
       concludedBy: userId,
     },

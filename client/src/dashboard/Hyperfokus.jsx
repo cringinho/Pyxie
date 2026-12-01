@@ -783,20 +783,7 @@ export default function Hyperfokus({ t, lang, guildId }) {
                   />
                 </div>
 
-                {/* Imagem de Capa e Tags */}
-                <div>
-                  <label className="block text-xs font-semibold text-white/70">
-                    {lang === 'pt' ? 'URL da Imagem de Capa' : 'Cover Image URL'}
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.coverImage}
-                    onChange={(e) => setEditForm({ ...editForm, coverImage: e.target.value })}
-                    className={`${field} mt-1`}
-                  />
-                </div>
-
-                <div>
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-white/70">
                     {lang === 'pt' ? 'Categorias / Tags (separadas por vírgula)' : 'Tags (comma separated)'}
                   </label>
@@ -806,6 +793,11 @@ export default function Hyperfokus({ t, lang, guildId }) {
                     onChange={(e) => setEditForm({ ...editForm, categoryTags: e.target.value })}
                     className={`${field} mt-1`}
                   />
+                  <p className="mt-1.5 text-[11px] text-white/50">
+                    {lang === 'pt'
+                      ? 'Modo editorial sem imagens: foque em subtítulos (# / ## / ###), citações e leitura fluida.'
+                      : 'Text-only editorial mode: focus on clear headings (# / ## / ###), blockquotes and scannable paragraphs.'}
+                  </p>
                 </div>
               </div>
 

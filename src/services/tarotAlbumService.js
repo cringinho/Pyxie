@@ -38,7 +38,7 @@ function writeAlbumDataAtomic(data) {
   ensureDataDirectory();
   const dir = path.dirname(ALBUM_FILE);
   const tempFile = path.join(dir, `tarot_album.tmp.${process.pid}.${Date.now()}`);
-  fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tempFile, JSON.stringify(data), 'utf8');
   fs.renameSync(tempFile, ALBUM_FILE);
 }
 

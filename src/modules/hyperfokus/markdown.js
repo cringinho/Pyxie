@@ -75,6 +75,9 @@ function markdownToHtml(markdown = '') {
   // 7. Riscado (~~texto~~)
   text = text.replace(/~~(.*?)~~/g, '<del>$1</del>');
 
+  // 7b. Imagens Markdown ![alt](url) removidas: Hyperfokus eh portal editorial em texto formatado
+  text = text.replace(/!\[[^\]]*\]\([^)]+\)/g, '');
+
   // 8. Links no formato [texto](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
     const safeUrl = sanitizeUrl(url);

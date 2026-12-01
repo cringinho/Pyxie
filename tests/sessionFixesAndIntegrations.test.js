@@ -238,6 +238,144 @@ async function run() {
   // Botão de descoberta da árvore presente no aviso de 5 min e /py-natal
   assert.ok(holidayEvents.buildDailyQuestsNoticeEmbed().data.description.includes('/py-arvore'));
 
+  // 9. Anúncio oficial (#avisos + @everyone) separado do lembrete recorrente de chat + botão Tarot 00h
+  const sentMessages = [];
+  const fakePublishClient = {
+    channels: {
+      fetch: async (cid) => ({
+        send: async (payload) => {
+          sentMessages.push({ channelId: cid, payload });
+          return { id: `pub-${sentMessages.length}` };
+        },
+      }),
+    },
+  };
+  holidayEvents.updateConfig(
+    hg,
+    { christmas: { officialAnnounceChannelId: '1472269616431628408', announceChannelId: '1453890870288973825', mentionEveryone: true } },
+    { actorId: u1 }
+  );
+  const pubWithPing = await holidayEvents.publishAnnouncement(fakePublishClient, hg, 'christmas', { actorId: u1 });
+  assert.strictEqual(pubWithPing.channelId, '1472269616431628408');
+  assert.strictEqual(sentMessages[0].channelId, '1472269616431628408');
+  assert.strictEqual(sentMessages[0].payload.content, '@everyone');
+  assert.deepStrictEqual(sentMessages[0].payload.allowedMentions, { parse: ['everyone'] });
+
+  holidayEvents.updateConfig(hg, { christmas: { mentionEveryone: false } }, { actorId: u1 });
+  await holidayEvents.publishAnnouncement(fakePublishClient, hg, 'christmas', { actorId: u1 });
+  assert.strictEqual(sentMessages[1].payload.content, undefined);
+  assert.deepStrictEqual(sentMessages[1].payload.allowedMentions, { parse: [] });
+
+  holidayEvents.updateConfig(hg, { christmas: { lastRecurringNoticeAt: 0 } }, { actorId: u1 });
+  await holidayEvents.maybeSendRecurringQuestNotice(fakePublishClient, hg, { now: new Date('2026-12-10T22:00:00Z') });
+  const recurringCall = sentMessages.find((m) => m.channelId === '1453890870288973825');
+  assert.ok(recurringCall, 'Aviso recorrente continua indo para o chat');
+  assert.strictEqual(recurringCall.payload.content, undefined);
+  assert.deepStrictEqual(recurringCall.payload.allowedMentions, { parse: [] });
+
+  const tarotCmd = require('../src/commands/tarot');
+  assert.strictEqual(tarotCmd.isTarotButton({ isButton: () => true, customId: 'tarot:draw' }), true);
+
+  // 10. diskHygiene: poda caches, .tmp antigos, .corrupt-* excedentes e backups >7d sem tocar dados reais
+  const { runDiskHygiene } = require('../src/services/diskHygiene');
+  const hygData = path.join(tmpDir, 'hygiene-data');
+  const hygPub = path.join(tmpDir, 'hygiene-pub');
+  fs.mkdirSync(path.join(hygData, 'backups', 'hyperfokus'), { recursive: true });
+  fs.mkdirSync(path.join(hygData, 'museumWatermarks'), { recursive: true });
+  fs.mkdirSync(path.join(hygPub, 'uploads', 'hyperfokus'), { recursive: true });
+
+  const protectedFiles = ['economy.json', 'holidayEventsState.json', 'tarot_album.json', 'homes.json', 'marriageData.json', 'partnershipsData.json'];
+  for (const pf of protectedFiles) fs.writeFileSync(path.join(hygData, pf), '{"keep":true}');
+
+  const oldTmp = path.join(hygData, 'economy.json.999.tmp');
+  fs.writeFileSync(oldTmp, 'stale');
+  const oldTime = new Date(Date.now() - 2 * 60 * 60 * 1000);
+  fs.utimesSync(oldTmp, oldTime, oldTime);
+
+  for (let i = 1; i <= 5; i++) {
+    const cf = path.join(hygData, `economy.json.corrupt-100${i}`);
+    fs.writeFileSync(cf, 'corrupt');
+    const t = new Date(Date.now() - (10 - i) * 1000);
+    fs.utimesSync(cf, t, t);
+  }
+  for (let i = 1; i <= 9; i++) {
+    fs.writeFileSync(path.join(hygData, 'backups', 'hyperfokus', `backup_2026-11-0${i}.json`), '{}');
+  }
+  for (let i = 1; i <= 3; i++) {
+    const wf = path.join(hygData, 'museumWatermarks', `art_${i}.webp`);
+    fs.writeFileSync(wf, Buffer.alloc(600, i));
+    const t = new Date(Date.now() - (10 - i) * 1000);
+    fs.utimesSync(wf, t, t);
+  }
+  fs.writeFileSync(path.join(hygPub, 'uploads', 'hyperfokus', 'old-cover.webp'), 'img');
+
+  const hygRes = runDiskHygiene({
+    dataDir: hygData,
+    publicDir: hygPub,
+    watermarkMaxBytes: 1300,
+    watermarkMaxFiles: 10,
+    maxHyperfokusBackups: 7,
+    maxCorruptFiles: 3,
+  });
+  assert.ok(hygRes.removedFiles >= 7, 'Limpeza deve podar tmp/corrupt/backups/watermarks/uploads');
+  for (const pf of protectedFiles) assert.ok(fs.existsSync(path.join(hygData, pf)), `${pf} nunca pode ser apagado`);
+  assert.strictEqual(fs.existsSync(oldTmp), false);
+  assert.strictEqual(fs.readdirSync(path.join(hygData, 'backups', 'hyperfokus')).length, 7);
+  assert.strictEqual(fs.readdirSync(path.join(hygData, 'museumWatermarks')).length, 2);
+  assert.strictEqual(fs.readdirSync(path.join(hygPub, 'uploads', 'hyperfokus')).length, 0);
+
+  // 11. Insígnia Natal 2026 GIFs (pisca-pisca + gacha) + menção automática no canal recorrente ao completar passos
+  assert.ok(fs.existsSync(holidayEvents.BADGE_GACHA_GIF_PATH), 'natal-2026-gacha.gif deve existir em public/assets/badges');
+  assert.ok(fs.existsSync(holidayEvents.BADGE_PISCA_GIF_PATH), 'natal-2026-pisca-132px.gif deve existir em public/assets/badges');
+  assert.strictEqual(fs.readFileSync(holidayEvents.BADGE_GACHA_GIF_PATH).subarray(0, 6).toString('ascii'), 'GIF89a');
+  assert.strictEqual(fs.readFileSync(holidayEvents.BADGE_PISCA_GIF_PATH).subarray(0, 6).toString('ascii'), 'GIF89a');
+
+  const badgeSent = [];
+  const fakeBadgeClient = {
+    channels: {
+      fetch: async (cid) => ({
+        send: async (payload) => {
+          badgeSent.push({ channelId: cid, payload });
+          return { id: `badge-ann-${badgeSent.length}` };
+        },
+      }),
+    },
+  };
+  holidayEvents.updateConfig(
+    hg,
+    { christmas: { enabled: true, announceChannelId: '1453890870288973825', recurringNoticeEnabled: true, minCoupons: 10 } },
+    { actorId: u1 }
+  );
+
+  const u3 = '333333333333333333';
+  holidayEvents.adjustChristmasParticipant(hg, u3, { mode: 'set', amount: 9, reason: 'quase-la' }, { actorId: u1, actorName: 'dono' });
+  const unlockRes = holidayEvents.recordQuestAction(hg, u3, 'ritual', { now: new Date('2026-12-12T15:00:00Z'), client: fakeBadgeClient });
+  assert.strictEqual(unlockRes.coupons, 10);
+  assert.strictEqual(unlockRes.badgeGranted, true);
+  assert.strictEqual(unlockRes.badgeJustUnlocked, true);
+
+  await new Promise((r) => setTimeout(r, 40));
+  assert.strictEqual(badgeSent.length, 1, 'Deve disparar menção automática ao atingir 10 cupons');
+  assert.strictEqual(badgeSent[0].channelId, '1453890870288973825');
+  assert.strictEqual(badgeSent[0].payload.content, `<@${u3}>`);
+  assert.deepStrictEqual(badgeSent[0].payload.allowedMentions, { users: [u3] });
+  const embJson = badgeSent[0].payload.embeds[0].toJSON();
+  assert.strictEqual(embJson.image.url, 'attachment://natal-2026-gacha.gif');
+  assert.strictEqual(embJson.thumbnail.url, 'attachment://natal-2026-pisca.gif');
+  assert.strictEqual(badgeSent[0].payload.files.length, 2);
+
+  // Cupom 11 no mesmo usuário NÃO deve repetir nem retornar badgeJustUnlocked=true
+  const nextCouponRes = holidayEvents.recordQuestAction(hg, u3, 'support', { now: new Date('2026-12-12T15:05:00Z'), client: fakeBadgeClient });
+  assert.strictEqual(nextCouponRes.coupons, 11);
+  assert.strictEqual(nextCouponRes.badgeJustUnlocked, false);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.strictEqual(badgeSent.length, 1, 'Nunca deve mencionar duas vezes o mesmo usuário');
+
+  // Chamada explícita após anunciado deve retornar already_announced
+  const dupAnnounce = await holidayEvents.announceChristmasBadgeUnlock(fakeBadgeClient, hg, u3);
+  assert.strictEqual(dupAnnounce.announced, false);
+  assert.strictEqual(dupAnnounce.reason, 'already_announced');
+
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('✔ Todos os testes de auditoria, Groq logs, Sanctum 1 msg/dia e preview guard passaram.');
 }

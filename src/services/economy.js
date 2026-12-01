@@ -194,7 +194,7 @@ function writeEconomy(economy) {
   const directory = path.dirname(economyFile);
   if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
   const tmp = `${economyFile}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(economy, null, 2), 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(economy), 'utf8');
   const now = Date.now();
   if (now - lastEconomyBackupAt >= ECONOMY_BACKUP_INTERVAL_MS && fs.existsSync(economyFile)) {
     try {

@@ -423,8 +423,15 @@ class MuseumManager {
         return { redirectUrl: url };
       }
 
-      const width = metadata.width || 800;
-      const height = metadata.height || 800;
+      // Limita resolucao maxima a 1600px mantendo proporcao para economizar disco na VM
+      const oversized = (metadata.width || 0) > 1600 || (metadata.height || 0) > 1600;
+      const workingBuffer = oversized
+        ? await sharp(inputBuffer).resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).toBuffer()
+        : inputBuffer;
+      const workingMeta = oversized ? await sharp(workingBuffer).metadata() : metadata;
+
+      const width = workingMeta.width || 800;
+      const height = workingMeta.height || 800;
       const bannerHeight = Math.max(36, Math.min(84, Math.round(height * 0.08)));
       const fontSize = Math.max(12, Math.min(22, Math.round(bannerHeight * 0.35)));
       const strokeWidth = Math.max(1, Math.round(bannerHeight * 0.04));
@@ -447,21 +454,23 @@ class MuseumManager {
         </svg>
       `;
 
-      let sharpPipeline = sharp(inputBuffer)
+      let sharpPipeline = sharp(workingBuffer)
         .composite([{ input: Buffer.from(svgString), top: height - bannerHeight, left: 0 }]);
 
       let watermarked;
       if (cleanFmt === 'png') {
-        watermarked = await sharpPipeline.png().toBuffer();
+        watermarked = await sharpPipeline.png({ compressionLevel: 9, palette: true }).toBuffer();
       } else if (cleanFmt === 'webp') {
-        watermarked = await sharpPipeline.webp({ quality: 88 }).toBuffer();
+        watermarked = await sharpPipeline.webp({ quality: 80, effort: 4 }).toBuffer();
       } else {
-        watermarked = await sharpPipeline.jpeg({ quality: 90 }).toBuffer();
+        watermarked = await sharpPipeline.jpeg({ quality: 82, mozjpeg: true }).toBuffer();
       }
 
-      // Persistência Atômica em Disco: salva de forma indelével
+      // Persistência em Disco limitada por orçamento LRU (80 MB / 200 arquivos)
       try {
         fs.writeFileSync(diskPath, watermarked);
+        const { pruneDirByBudget } = require('../../services/diskHygiene');
+        pruneDirByBudget(watermarksDir);
       } catch (saveErr) {
         console.warn(`[Museum] Não foi possível persistir marca d'água no disco (${art.id}.${cleanFmt}):`, saveErr.message);
       }

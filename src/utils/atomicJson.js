@@ -17,7 +17,7 @@ function writeJsonAtomic(file, data) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
     fs.renameSync(tmp, file);
     return true;
   } catch (err) {
@@ -68,7 +68,7 @@ function writeJsonAtomicWithBackup(file, data) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(data), 'utf8');
     const now = Date.now();
     if (now - (lastBackupAt.get(file) || 0) >= BACKUP_INTERVAL_MS && fs.existsSync(file)) {
       try {
