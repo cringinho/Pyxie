@@ -530,6 +530,10 @@ assert.ok(
     homeHtml.indexOf('museum-preview-widget') < homeHtml.indexOf('Sobre o Projeto'),
   'Preview do Museu fica acima de Sobre o Projeto na lateral direita',
 );
+assert.ok(!/livre de IA|100% por humanos|AI sludge|gerados por IA/i.test(homeHtml), 'Home não pode exibir alegação antiga de 100% humano/livre de IA');
+assert.ok(homeHtml.includes('SearchAction') && homeHtml.includes('hf-community-eyebrow') && homeHtml.includes('hf-museum-strip'), 'Home traz SearchAction JSON-LD, faixa Cringelândia e vitrine sutil do Museu');
+assert.ok(homeHtml.includes('class="hf-ico') && homeHtml.includes('hf-search-bar'), 'Home usa ícones SVG modernos e barra de busca');
+assert.ok(homeHtml.includes('class="engagement-wall"'), 'Home usa parede de engajamento responsiva para mobile');
 
 // Home do Blog (EN) e zero-mock quando não há artes
 const homeEnEmpty = renderer.renderHomePage({
@@ -572,6 +576,10 @@ assert.ok(articlePageHtml.includes('comment-form'), 'Formulário de comentários
 assert.ok(articlePageHtml.includes('class="hf-mobile-nav"'), 'Navegação mobile horizontal presente');
 assert.ok(articlePageHtml.includes('id="hf-quote-share"'), 'Popover elegante de compartilhamento de citação presente');
 assert.ok(articlePageHtml.includes('class="article-shell"'), 'Shell responsivo com lateral de anúncios presente');
+assert.ok(articlePageHtml.includes('id="hf-eta-left"') && articlePageHtml.includes('hf-cringelandia-strip') && articlePageHtml.includes('Continue lendo'), 'Artigo traz tempo restante vivo, faixa Cringelândia e Continue lendo (relacionados)');
+assert.ok(articlePageHtml.includes('data-save-slug') && articlePageHtml.includes('IntersectionObserver'), 'Artigo traz salvar para ler depois e destaque ativo do sumário');
+const searchHits = articleStore.listArticles({ status: 'PUBLISHED', query: 'cancelamento' });
+assert.ok(searchHits.items.some((a) => a.slug === 'fones-com-cancelamento-de-ruido'), 'Busca ?q= no articleStore encontra artigos publicados');
 
 const shopeeMgr = require('../src/services/shopeeManager');
 const affUrl = shopeeMgr.buildAffiliateUrl('https://shope.ee/an_redir?origin_link=https%3A%2F%2Fshopee.com.br%2Fproduct%2F1%2F2', '999888', 'pyxie_blog');

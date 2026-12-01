@@ -127,7 +127,7 @@ function getArticleByThreadId(threadId) {
   return { ...target, authors: store.authors[target.id] || [] };
 }
 
-function listArticles({ status = null, tag = null, authorId = null, page = 1, limit = 20, sort = 'recent' } = {}) {
+function listArticles({ status = null, tag = null, authorId = null, query = null, page = 1, limit = 20, sort = 'recent' } = {}) {
   const store = loadJsonStore();
   let list = Object.values(store.articles);
 
@@ -136,6 +136,23 @@ function listArticles({ status = null, tag = null, authorId = null, page = 1, li
   }
   if (tag) {
     list = list.filter((a) => a.categoryTags && a.categoryTags.includes(tag));
+  }
+  if (query && String(query).trim()) {
+    const qNorm = String(query)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    const terms = qNorm.split(/\s+/).filter((t) => t.length >= 2);
+    if (terms.length > 0) {
+      list = list.filter((a) => {
+        const hay = `${a.title || ''} ${a.metaDescription || ''} ${(a.categoryTags || []).join(' ')} ${String(a.contentMarkdown || '').slice(0, 600)}`
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+        return terms.every((term) => hay.includes(term));
+      });
+    }
   }
   if (authorId) {
     const aid = String(authorId);

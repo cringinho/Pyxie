@@ -181,6 +181,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
   router.get('/hyperfokus', (req, res) => {
     const lang = req.query.lang === 'en' ? 'en' : 'pt';
     const tag = req.query.tag || null;
+    const searchQuery = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
     const sort = req.query.sort || 'recent';
     const page = Math.max(1, Number(req.query.page) || 1);
 
@@ -191,19 +192,20 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       userAgent: req.headers['user-agent'],
       referer: req.headers['referer'],
       utmSource: req.query.utm_source,
-      searchTerm: tag || req.query.q,
+      searchTerm: searchQuery || tag || undefined,
     });
 
     const { items: articles, total, totalPages } = articleStore.listArticles({
       status: 'PUBLISHED',
       tag,
+      query: searchQuery || null,
       sort,
       page,
       limit: 12,
     });
 
     res.setHeader('Content-Type', 'text/html; charset=UTF-8');
-    res.setHeader('Cache-Control', cacheFor(req, 300));
+    res.setHeader('Cache-Control', searchQuery ? 'private, no-cache' : cacheFor(req, 300));
     return res.send(renderHomePage({
       articles,
       total,
@@ -211,6 +213,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       totalPages,
       activeTab: sort,
       activeTag: tag,
+      searchQuery,
       lang,
       user: req.account || null,
       tags: articleStore.listPublishedTags(),

@@ -182,6 +182,21 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
     ? 'In-depth community dossiers, neurodivergent hyperfocus, and sharp cultural or technical essays from the Cringelândia Discord sanctuary.'
     : 'Portal editorial de hiperfocos, dossiês culturais e artigos aprofundados da comunidade da Cringelândia e Pyxie.';
 
+  const publisherOrg = {
+    '@type': 'Organization',
+    '@id': `${SITE_URL}/#organization`,
+    name: 'Pyxie & Cringelândia',
+    url: SITE_URL,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_URL}/assets/pyxie/sticker/sticker_smile.png`,
+    },
+    sameAs: [
+      `${SITE_URL}/cringelandia`,
+      `${SITE_URL}/discord`,
+    ],
+  };
+
   return {
     title,
     description,
@@ -194,15 +209,35 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
     coverImage: `${SITE_URL}/assets/pyxie/sticker/sticker_smile.png`,
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: title,
-      description,
-      url: canonical,
-      publisher: {
-        '@type': 'Organization',
-        name: 'Pyxie & Cringelândia',
-        url: SITE_URL,
-      },
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': `${SITE_URL}/hyperfokus#website`,
+          url: `${SITE_URL}/hyperfokus`,
+          name: 'Pyxie Hyperfokus',
+          description,
+          inLanguage: isEn ? 'en-US' : 'pt-BR',
+          publisher: { '@id': `${SITE_URL}/#organization` },
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: `${SITE_URL}/hyperfokus?q={search_term_string}`,
+            },
+            'query-input': 'required name=search_term_string',
+          },
+        },
+        {
+          '@type': 'CollectionPage',
+          '@id': `${canonical}#collection`,
+          name: title,
+          description,
+          url: canonical,
+          isPartOf: { '@id': `${SITE_URL}/hyperfokus#website` },
+          publisher: { '@id': `${SITE_URL}/#organization` },
+        },
+        publisherOrg,
+      ],
     },
   };
 }

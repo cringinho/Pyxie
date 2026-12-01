@@ -2,9 +2,84 @@ const { renderFooter } = require('../../utils/siteChrome');
 // Rodapé e fontes iguais aos do resto do site.
 const SITE_CHROME_ASSETS = '<link rel="stylesheet" href="/css/fonts.css" /><link rel="stylesheet" href="/css/site-chrome.css?v=2" /><script src="/js/site-chrome.js?v=2" defer></script>';
 const { SUPPORT_EMAIL } = require('../../config/support');
+const articleStore = require('./articleStore');
 const { buildArticleSeo, buildHomeSeo, buildAuthorSeo, applyInternalLinks } = require('./seoEngine');
 const { getContextualProducts } = require('./shopeeContext');
 const { markdownToHtml } = require('./markdown');
+
+/** Ícones vetoriais limpos (estilo Lucide) para manter UI moderna e consistente entre Android/iOS/Desktop. */
+const SVG_PATHS = {
+  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  discord: '<path d="M8.5 14.5c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5zm7 0c-.8 0-1.5-.7-1.5-1.5s.7-1.5 1.5-1.5 1.5.7 1.5 1.5-.7 1.5-1.5 1.5z"/><path d="M19 6.5a15.4 15.4 0 0 0-3.8-1.2l-.5 1a14 14 0 0 0-5.4 0l-.5-1A15.4 15.4 0 0 0 5 6.5C2.8 9.8 2.2 13 2.5 16.2a15.5 15.5 0 0 0 4.7 2.4l1-1.6a10 10 0 0 1-1.6-.8l.4-.3a11.3 11.3 0 0 0 10 0l.4.3a10 10 0 0 1-1.6.8l1 1.6a15.5 15.5 0 0 0 4.7-2.4c.4-3.6-.6-6.8-2.5-9.7z"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".8" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".8" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/>',
+  gamepad: '<line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.3 5H6.7A4.7 4.7 0 0 0 2 9.7v4.6a4 4 0 0 0 6.8 2.8l1.2-1.1h4l1.2 1.1a4 4 0 0 0 6.8-2.8V9.7A4.7 4.7 0 0 0 17.3 5z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+  bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  message: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  megaphone: '<path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+};
+
+function ico(name, size = 15, extraClass = '') {
+  const path = SVG_PATHS[name] || SVG_PATHS.sparkles;
+  return `<svg class="hf-ico${extraClass ? ` ${extraClass}` : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+/** Ângulo editorial e de conversão ética para anúncios contextuais da Shopee. */
+function getShopeeAngle(tags = [], isEn = false) {
+  const joined = (tags || []).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/autism|sensorial|neurodiverg/.test(joined)) {
+    return isEn ? 'Sensory comfort & quiet focus • Shopee Partner' : 'Conforto sensorial & pausa de ruído • Parceria Shopee';
+  }
+  if (/tdah|produtiv|educac/.test(joined)) {
+    return isEn ? 'Visual focus & frictionless routine • Shopee Partner' : 'Foco visual & rotina sem fricção • Parceria Shopee';
+  }
+  if (/arte|papelaria|livro/.test(joined)) {
+    return isEn ? 'Creative desk & sketchbook picks • Shopee Partner' : 'Setup criativo & caderno de ideias • Parceria Shopee';
+  }
+  if (/tecno|program|setup|game/.test(joined)) {
+    return isEn ? 'Ergonomic setup & study gear • Shopee Partner' : 'Setup ergonômico & conforto no PC • Parceria Shopee';
+  }
+  return isEn ? 'Curated for this topic • Shopee Partner' : 'Selecionado para este tema • Parceria Shopee';
+}
+
+/** Busca até 3 artigos reais publicados relacionados por afinidade de tags (Zero-Mock, retenção & linkagem interna). */
+function getRelatedArticles(article, limit = 3) {
+  if (!article) return [];
+  try {
+    const { items } = articleStore.listArticles({ status: 'PUBLISHED', sort: 'recent', page: 1, limit: 40 });
+    const currentTags = new Set((article.categoryTags || []).map((t) => String(t).toLowerCase()));
+    return items
+      .filter((item) => item.id !== article.id && item.slug !== article.slug)
+      .map((item) => {
+        const overlap = (item.categoryTags || []).reduce(
+          (acc, t) => acc + (currentTags.has(String(t).toLowerCase()) ? 2 : 0),
+          0,
+        );
+        return { item, score: overlap + (item.likesCount || 0) * 0.05 };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .map((x) => x.item);
+  } catch (_) {
+    return [];
+  }
+}
 
 function escapeHtml(str) {
   if (!str) return '';
@@ -52,21 +127,22 @@ function buildArticleToc(html = '') {
 }
 
 /** Injeta cards editoriais contextuais da Shopee no meio do artigo (após o 2º e 4º <h2>) sem quebrar o ritmo de leitura. */
-function injectInlineShopeeAds(html = '', products = [], isEn = false) {
+function injectInlineShopeeAds(html = '', products = [], isEn = false, tags = []) {
   if (!html || !Array.isArray(products) || products.length === 0) return html;
   const slots = [2, 4];
   let h2Count = 0;
   let adIdx = 0;
+  const angleLabel = getShopeeAngle(tags, isEn);
 
   return String(html).replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/gi, (match) => {
     h2Count += 1;
     if (adIdx < products.length && slots.includes(h2Count)) {
       const p = products[adIdx++];
       const badgeText = p.desconto || (isEn ? 'Partner Pick' : 'Achado Shopee');
-      const ratingHtml = p.avaliacao ? `<span class="inline-shopee-rating">★ ${escapeHtml(p.avaliacao)}</span>` : '';
+      const ratingHtml = p.avaliacao ? `<span class="inline-shopee-rating">${ico('star', 12)} ${escapeHtml(p.avaliacao)}</span>` : '';
       const adHtml = `
       <aside class="inline-shopee-ad" aria-label="${isEn ? 'Contextual recommendation' : 'Recomendação contextual'}">
-        <div class="inline-shopee-kicker">🛍️ ${isEn ? 'Curated for this topic • Partner' : 'Selecionado para este tema • Parceria Shopee'}</div>
+        <div class="inline-shopee-kicker">${ico('bag', 13)} ${escapeHtml(angleLabel)}</div>
         <a href="${escapeHtml(p.link)}" target="_blank" rel="${escapeHtml(p.rel || 'sponsored nofollow')}" onclick="trackClick('shopee:inline')" class="inline-shopee-card">
           <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" class="inline-shopee-img" loading="lazy" />
           <div class="inline-shopee-info">
@@ -76,8 +152,9 @@ function injectInlineShopeeAds(html = '', products = [], isEn = false) {
               <span class="inline-shopee-badge">${escapeHtml(badgeText)}</span>
               ${ratingHtml}
             </div>
+            <span class="shopee-trust-note">${isEn ? 'Supports Cringelândia at no extra cost' : 'Apoia a Cringelândia sem custo extra'}</span>
           </div>
-          <span class="inline-shopee-cta">${isEn ? 'View deal' : 'Ver oferta'} →</span>
+          <span class="inline-shopee-cta">${isEn ? 'View deal' : 'Ver oferta'} ${ico('arrowRight', 13)}</span>
         </a>
       </aside>`;
       return `${adHtml}\n${match}`;
@@ -112,13 +189,26 @@ function getSharedStyles() {
       --reader-text: #2c251e;
       --card-bg: #ebe2ce;
       --card-border: #d4c8af;
+      --text-main: #2c251e;
+      --text-muted: #5c5145;
     }
+    body.theme-sepia .article-title,
+    body.theme-sepia .article-content h2,
+    body.theme-sepia .article-content h3,
+    body.theme-sepia .hf-related-title,
+    body.theme-sepia .inline-shopee-title,
+    body.theme-sepia .rail-shopee-heading,
+    body.theme-sepia .rail-shopee-title { color: #1f1914 !important; }
+    body.theme-sepia .reader-toolbar { background: rgba(245, 238, 220, 0.95); }
+    body.theme-sepia .reader-btn { background: rgba(44, 37, 30, 0.08); color: #2c251e; border-color: #c8ba9f; }
+    body.theme-sepia .btn-outline { color: #2c251e; border-color: #c8ba9f; background: rgba(44, 37, 30, 0.05); }
 
     body.theme-contrast {
       --reader-bg: #000000;
       --reader-text: #ffffff;
       --card-bg: #111111;
       --card-border: #ffffff;
+      --text-muted: #e2e8f0;
     }
 
     body.font-dyslexic {
@@ -263,24 +353,266 @@ function getSharedStyles() {
       gap: 0.75rem;
     }
 
+    .hf-ico {
+      display: inline-block;
+      vertical-align: -0.18em;
+      flex-shrink: 0;
+    }
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 0.5rem;
-      padding: 0.5rem 1rem;
-      border-radius: 0.75rem;
+      gap: 0.45rem;
+      padding: 0.52rem 1rem;
+      border-radius: 0.8rem;
       font-size: 0.875rem;
       font-weight: 700;
       cursor: pointer;
-      border: none;
-      transition: all 0.2s;
+      border: 1px solid transparent;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s, border-color 0.18s, box-shadow 0.18s;
+      text-decoration: none;
+      touch-action: manipulation;
+    }
+    .btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent-pink);
+      outline-offset: 2px;
+    }
+    .btn-pink {
+      background: linear-gradient(135deg, #E60067, #c9005b);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(230, 0, 103, 0.28);
+    }
+    .btn-pink:hover {
+      background: linear-gradient(135deg, #f43f5e, #E60067);
+      color: #fff;
+      text-decoration: none;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(230, 0, 103, 0.4);
+    }
+    .btn-outline { background: rgba(255, 255, 255, 0.045); color: #f8fafc; border-color: var(--card-border); }
+    .btn-outline:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(168, 85, 247, 0.45); text-decoration: none; transform: translateY(-1px); }
+    .btn-pill-active {
+      background: rgba(230, 0, 103, 0.18) !important;
+      border-color: rgba(230, 0, 103, 0.65) !important;
+      color: #fff !important;
+    }
+
+    /* Faixa de Identidade da Comunidade Cringelândia no Hero */
+    .hf-community-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.38rem 0.85rem;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(230, 0, 103, 0.14), rgba(139, 92, 246, 0.14));
+      border: 1px solid rgba(230, 0, 103, 0.35);
+      color: #f8fafc;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
       text-decoration: none;
     }
-    .btn-pink { background: var(--accent-pink); color: #fff; }
-    .btn-pink:hover { background: #f43f5e; color: #fff; text-decoration: none; transform: translateY(-1px); }
-    .btn-outline { background: rgba(255, 255, 255, 0.05); color: #fff; border: 1px solid var(--card-border); }
-    .btn-outline:hover { background: rgba(255, 255, 255, 0.1); text-decoration: none; }
+    .hf-community-eyebrow:hover {
+      border-color: rgba(230, 0, 103, 0.7);
+      text-decoration: none;
+      color: #fff;
+    }
+    .hf-community-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+      flex-shrink: 0;
+    }
+
+    /* Busca rápida + filtros modernos */
+    .hf-search-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(18, 9, 36, 0.9);
+      border: 1px solid var(--card-border);
+      border-radius: 0.9rem;
+      padding: 0.35rem 0.5rem 0.35rem 0.85rem;
+      margin-bottom: 1.25rem;
+      transition: border-color 0.2s;
+    }
+    .hf-search-bar:focus-within { border-color: rgba(230, 0, 103, 0.65); }
+    .hf-search-bar input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.4rem 0.25rem;
+      outline: none;
+    }
+    .hf-search-bar input::placeholder { color: var(--text-muted); }
+
+    /* Botão Salvar (Bookmark em localStorage) */
+    .hf-bookmark-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.32rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s;
+      touch-action: manipulation;
+    }
+    .hf-bookmark-btn:hover { color: #fff; border-color: rgba(230, 0, 103, 0.55); }
+    .hf-bookmark-btn.is-saved {
+      background: rgba(230, 0, 103, 0.18);
+      border-color: rgba(230, 0, 103, 0.7);
+      color: #fda4af;
+    }
+    .hf-bookmark-btn.is-saved svg { fill: currentColor; }
+
+    /* Faixa editorial da Comunidade Cringelândia (visibilidade sem poluir) */
+    .hf-cringelandia-strip {
+      margin: 2.25rem 0;
+      padding: 1.4rem 1.5rem;
+      border-radius: 1.2rem;
+      background: linear-gradient(135deg, rgba(230, 0, 103, 0.11), rgba(18, 9, 36, 0.94) 55%, rgba(139, 92, 246, 0.13));
+      border: 1px solid rgba(230, 0, 103, 0.32);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.15rem;
+    }
+    .hf-cringelandia-strip-copy { flex: 1 1 320px; min-width: 0; }
+    .hf-cringelandia-strip-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fda4af;
+      margin-bottom: 0.35rem;
+    }
+    .hf-cringelandia-strip h3 {
+      font-size: 1.18rem;
+      font-weight: 900;
+      color: #fff;
+      margin-bottom: 0.3rem;
+    }
+    .hf-cringelandia-strip p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+    .hf-cringelandia-strip-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      align-items: center;
+    }
+
+    /* Vitrine Sutil do Museu de Artes (Home) */
+    .hf-museum-strip {
+      margin-top: 2.25rem;
+      padding: 1.35rem;
+      border-radius: 1.2rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+    }
+    .hf-museum-strip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .hf-museum-strip-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    @media (max-width: 680px) {
+      .hf-museum-strip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Continue Lendo (Artigos Relacionados para Retenção e SEO) */
+    .hf-related-section {
+      margin: 2.5rem 0;
+    }
+    .hf-related-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .hf-related-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: 1rem;
+    }
+    .hf-related-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding: 1.1rem;
+      border-radius: 1rem;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      text-decoration: none !important;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .hf-related-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(230, 0, 103, 0.55);
+    }
+    .hf-related-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.35;
+    }
+    .hf-related-meta {
+      margin-top: auto;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    /* Micro-confiança e badges de marketing Shopee */
+    .shopee-trust-note {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+    .reader-eta-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fda4af;
+      background: rgba(230, 0, 103, 0.14);
+      border: 1px solid rgba(230, 0, 103, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .article-toc a.is-active {
+      color: var(--accent-pink);
+      font-weight: 800;
+    }
 
     .main-container {
       max-width: 1200px;
@@ -1078,9 +1410,10 @@ function renderSiteHeader({ lang = 'pt', user = null, path = '/hyperfokus', bran
   const langHref = isEn ? path : `${path}?lang=en`;
   const homeHref = isEn ? '/en/' : '/';
   const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
+  const museumHref = isEn ? '/en/museum' : '/museu';
   const devsHref = isEn ? '/devs' : '/devs/pt';
   const authHtml = user
-    ? `<a href="/meu-perfil/escrever${q}" class="btn btn-pink hf-auth">✍️ <span class="hf-hide-sm">${isEn ? 'Write' : 'Escrever'}</span></a>
+    ? `<a href="/meu-perfil/escrever${q}" class="btn btn-pink hf-auth">${ico('pen', 14)} <span class="hf-hide-sm">${isEn ? 'Write' : 'Escrever'}</span></a>
         <a href="/meu-perfil${q}" class="btn btn-outline hf-auth">${isEn ? 'My profile' : 'Meu perfil'}</a>`
     : `<a href="/login?redirect=${encodeURIComponent(here)}${isEn ? '&lang=en' : ''}" class="btn btn-outline hf-auth">${isEn ? 'Sign in' : 'Entrar'}</a>
         <a href="/cadastro?redirect=${encodeURIComponent(here)}${isEn ? '&lang=en' : ''}" class="btn btn-pink hf-auth hf-signup">${isEn ? 'Create account' : 'Criar conta'}</a>`;
@@ -1094,22 +1427,24 @@ function renderSiteHeader({ lang = 'pt', user = null, path = '/hyperfokus', bran
       <nav class="hf-nav" aria-label="${isEn ? 'Blog navigation' : 'Navegação do blog'}">
         <a href="${homeHref}">${isEn ? 'Pyxie home' : 'Início da Pyxie'}</a>
         <a href="/hyperfokus${q}">${isEn ? 'Articles' : 'Artigos'}</a>
-        <a href="/hyperfokus/como-participar${q}">${isEn ? 'How to publish' : 'Como publicar'}</a>
-        <a href="${cringelandiaHref}" class="hf-nav-btn hf-nav-btn--cringelandia">🌺 Cringelândia</a>
-        <a href="${devsHref}" class="hf-nav-btn hf-nav-btn--devs">🎮 Pyxie Devs</a>
+        <a href="${museumHref}">${ico('palette', 14)} ${isEn ? 'Museum' : 'Museu'}</a>
+        <a href="/hyperfokus/como-participar${q}">${isEn ? 'Publish' : 'Publicar'}</a>
+        <a href="${cringelandiaHref}" class="hf-nav-btn hf-nav-btn--cringelandia">${ico('discord', 14)} Cringelândia</a>
+        <a href="${devsHref}" class="hf-nav-btn hf-nav-btn--devs">${ico('gamepad', 14)} Pyxie Devs</a>
       </nav>
       <div class="nav-actions">
-        <a href="${langHref}" class="btn btn-outline hf-lang" hreflang="${isEn ? 'pt-BR' : 'en'}" aria-label="${isEn ? 'Ler em português' : 'Read in English'}">🌐 <span class="hf-hide-sm">${isEn ? 'Português' : 'English'}</span></a>
+        <a href="${langHref}" class="btn btn-outline hf-lang" hreflang="${isEn ? 'pt-BR' : 'en'}" aria-label="${isEn ? 'Ler em português' : 'Read in English'}">${ico('globe', 14)} <span class="hf-hide-sm">${isEn ? 'Português' : 'English'}</span></a>
         ${authHtml}
       </div>
     </div>
   </header>
   <nav class="hf-mobile-nav" aria-label="${isEn ? 'Mobile quick links' : 'Atalhos mobile'}">
-    <a href="/hyperfokus${q}">📖 ${isEn ? 'Articles' : 'Artigos'}</a>
-    <a href="${cringelandiaHref}" class="hf-mob-pink">🌺 Cringelândia</a>
-    <a href="${devsHref}" class="hf-mob-violet">🎮 Pyxie Devs</a>
-    <a href="/hyperfokus/como-participar${q}">✍️ ${isEn ? 'Publish' : 'Publicar'}</a>
-    <a href="${homeHref}">🏠 Pyxie</a>
+    <a href="/hyperfokus${q}">${ico('book', 13)} ${isEn ? 'Articles' : 'Artigos'}</a>
+    <a href="${cringelandiaHref}" class="hf-mob-pink">${ico('discord', 13)} Cringelândia</a>
+    <a href="${museumHref}">${ico('palette', 13)} ${isEn ? 'Museum' : 'Museu'}</a>
+    <a href="${devsHref}" class="hf-mob-violet">${ico('gamepad', 13)} Pyxie Devs</a>
+    <a href="/hyperfokus/como-participar${q}">${ico('pen', 13)} ${isEn ? 'Publish' : 'Publicar'}</a>
+    <a href="${homeHref}">${ico('home', 13)} Pyxie</a>
   </nav>`;
 }
 
@@ -1134,6 +1469,21 @@ function getReaderScriptBody() {
         const SIZES = ['0.875rem', '1rem', '1.125rem', '1.25rem', '1.375rem'];
         const WIDTHS = { compact: '640px', normal: '780px', wide: '960px' };
 
+        function syncActiveButtons() {
+          document.querySelectorAll('[data-reader-width]').forEach(function(b) {
+            b.classList.toggle('active', b.getAttribute('data-reader-width') === prefs.width);
+          });
+          document.querySelectorAll('[data-reader-lh]').forEach(function(b) {
+            b.classList.toggle('active', b.getAttribute('data-reader-lh') === String(prefs.lineHeight));
+          });
+          document.querySelectorAll('[data-reader-theme]').forEach(function(b) {
+            b.classList.toggle('active', b.getAttribute('data-reader-theme') === prefs.theme);
+          });
+          document.querySelectorAll('[data-reader-dyslexic]').forEach(function(b) {
+            b.classList.toggle('active', prefs.font === 'dyslexic');
+          });
+        }
+
         function applyPrefs() {
           const root = document.documentElement;
           const body = document.body;
@@ -1148,6 +1498,8 @@ function getReaderScriptBody() {
 
           body.classList.remove('font-dyslexic');
           if (prefs.font === 'dyslexic') body.classList.add('font-dyslexic');
+
+          syncActiveButtons();
 
           try {
             localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
@@ -1189,16 +1541,23 @@ function getReaderScriptBody() {
 /**
  * Renderiza a Home do Blog (/hyperfokus).
  */
-function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, activeTab = 'recent', activeTag = null, lang = 'pt', user = null, tags = [], museumArts = null, museumTotal = null } = {}) {
+function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, activeTab = 'recent', activeTag = null, searchQuery = '', lang = 'pt', user = null, tags = [], museumArts = null, museumTotal = null } = {}) {
   const isEn = lang === 'en';
   const seo = buildHomeSeo({ lang, tag: activeTag });
-  const featured = articles[0] || null;
-  const list = featured ? articles.slice(1) : [];
+  const hasSearch = Boolean(searchQuery && String(searchQuery).trim());
+  const featured = !hasSearch ? (articles[0] || null) : null;
+  const list = featured ? articles.slice(1) : articles;
   const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
   const devsHref = isEn ? '/devs' : '/devs/pt';
   const museumHref = isEn ? '/en/museum' : '/museu';
 
-  const shopeeProducts = getContextualProducts(activeTag ? [activeTag] : ['tecnologia', 'autismo'], 4);
+  const shopeeProducts = getContextualProducts({
+    tags: activeTag ? [activeTag] : ['neurodivergencia', 'tecnologia', 'autismo'],
+    title: searchQuery || activeTag || '',
+    limit: 4,
+  });
+  const shopeeAngle = getShopeeAngle(activeTag ? [activeTag] : ['neurodivergencia'], isEn);
+
   // Projetos da comunidade: as 3 divulgações aprovadas mais recentes do mural de Parcerias.
   let communityProjects = [];
   try {
@@ -1217,7 +1576,6 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     } catch (_) {}
   }
 
-
   const tagPillsHtml = tags.map((t) => {
     const isActive = activeTag === t;
     const url = isActive ? `/hyperfokus${isEn ? '?lang=en' : ''}` : `/hyperfokus/categoria/${encodeURIComponent(t)}${isEn ? '?lang=en' : ''}`;
@@ -1231,17 +1589,22 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     const excerpt = extractExcerpt(art, 155);
 
     return `
-      <article class="card-editorial">
-        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
-          ${(art.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
+      <article class="card-editorial" data-article-slug="${escapeHtml(art.slug)}">
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:0.65rem;">
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            ${(art.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
+          </div>
+          <button type="button" class="hf-bookmark-btn" data-save-slug="${escapeHtml(art.slug)}" onclick="toggleSavedArticle('${escapeHtml(art.slug)}', this)" aria-label="${isEn ? 'Save to read later' : 'Salvar para ler depois'}" title="${isEn ? 'Save to read later' : 'Salvar para ler depois'}">
+            ${ico('bookmark', 13)} <span>${isEn ? 'Save' : 'Salvar'}</span>
+          </button>
         </div>
         <h2 class="card-title">
           <a href="/hyperfokus/${encodeURIComponent(art.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(art.title)}</a>
         </h2>
         ${excerpt ? `<p class="card-excerpt">${escapeHtml(excerpt)}</p>` : ''}
         <div class="card-meta">
-          <span>✍️ ${escapeHtml(author.username)}</span>
-          <span style="margin-left:auto;">${dateStr} • ⏳ ${readingTime}</span>
+          <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('pen', 13)} ${escapeHtml(author.username)}</span>
+          <span style="margin-left:auto; display:inline-flex; align-items:center; gap:0.35rem;">${dateStr} • ${ico('clock', 13)} ${readingTime}</span>
         </div>
       </article>
     `;
@@ -1252,11 +1615,12 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080410">
   <title>${escapeHtml(seo.title)}</title>
   <meta name="description" content="${escapeHtml(seo.description)}">
   <link rel="canonical" href="${escapeHtml(seo.canonical)}">
   ${seo.hreflangs.map((h) => `<link rel="alternate" hreflang="${h.lang}" href="${escapeHtml(h.href)}">`).join('\n  ')}
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="robots" content="${hasSearch ? 'noindex, follow' : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'}">
   <meta name="pinterest-rich-pin" content="true">
 
   <!-- OpenGraph & Twitter -->
@@ -1289,19 +1653,27 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   <main class="main-container">
     <!-- Header Hero Banner -->
     <div style="margin-bottom: 2rem; text-align: left;">
-      <h1 style="font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 900; line-height: 1.15; color: #fff;">
-        ${isEn ? 'Authentic Stories, Deep Guides & Neurodivergent Hyperfocus' : 'Histórias Autênticas, Guias Profundos & Hiperfocos Reais'}
+      <a href="${cringelandiaHref}" class="hf-community-eyebrow" onclick="trackClick('hero:cringelandia')">
+        <span class="hf-community-dot" aria-hidden="true"></span>
+        ${ico('discord', 14)}
+        <span>${isEn ? 'Official Blog of Cringelândia Discord • Neurodivergent & Creative Community' : 'Blog oficial da Cringelândia no Discord • Comunidade neurodivergente & criativa'}</span>
+        ${ico('arrowRight', 13)}
+      </a>
+      <h1 style="font-size: clamp(2.1rem, 5vw, 3.15rem); font-weight: 900; line-height: 1.14; color: #fff; letter-spacing: -0.02em;">
+        ${isEn ? 'Deep Dossiers, Sharp Guides & Real Hyperfocus' : 'Dossiês Profundos, Guias Diretos & Hiperfocos Reais'}
       </h1>
-      <p style="color: var(--text-muted); font-size: 1.125rem; margin-top: 0.75rem; max-width: 780px;">
-        ${isEn 
-          ? 'Written 100% by humans from the Cringelândia community. No generic AI sludge, just authentic passion.' 
-          : 'Escrito 100% por humanos da comunidade da Cringelândia. Nada de textos gerados por IA, apenas pura paixão autêntica.'}
+      <p style="color: var(--text-muted); font-size: 1.08rem; margin-top: 0.75rem; max-width: 760px; line-height: 1.6;">
+        ${isEn
+          ? 'The editorial portal of Cringelândia on Discord — sharp cultural dossiers, neurodivergent essays, and practical guides built to read without distraction.'
+          : 'O portal editorial da Cringelândia no Discord — dossiês culturais, guias práticos e hiperfocos com leitura acessível e profundidade real.'}
       </p>
 
       <!-- Ecosystem Quick Navigation Buttons -->
       <div class="hf-eco-actions">
-        <a href="${cringelandiaHref}" class="btn btn-outline hf-eco-btn--cringelandia" onclick="trackClick('nav:cringelandia')">🌺 ${isEn ? 'Cringelândia Page' : 'Página da Cringelândia'}</a>
-        <a href="${devsHref}" class="btn btn-outline hf-eco-btn--devs" onclick="trackClick('nav:devs')">🎮 Pyxie Devs</a>
+        <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" onclick="trackClick('hero:discord')">${ico('discord', 15)} ${isEn ? 'Join Cringelândia Discord' : 'Entrar na Cringelândia'}</a>
+        <a href="${cringelandiaHref}" class="btn btn-outline hf-eco-btn--cringelandia" onclick="trackClick('nav:cringelandia')">${ico('users', 15)} ${isEn ? 'Cringelândia Page' : 'Conheça a Cringelândia'}</a>
+        <a href="${museumHref}" class="btn btn-outline" onclick="trackClick('nav:museum')">${ico('palette', 15)} ${isEn ? 'Art Museum' : 'Museu de Artes'}</a>
+        <a href="${devsHref}" class="btn btn-outline hf-eco-btn--devs" onclick="trackClick('nav:devs')">${ico('gamepad', 15)} Pyxie Devs</a>
       </div>
 
       <!-- Category Filter Pills -->
@@ -1314,22 +1686,25 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     <!-- Featured Hero Card (Editorial Text-Only) -->
     ${featured ? `
       <section style="margin-bottom: 2.5rem;">
-        <article class="card-editorial-featured">
+        <article class="card-editorial-featured" data-article-slug="${escapeHtml(featured.slug)}">
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
-            <span class="brand-tag">🌟 ${isEn ? 'Featured Hyperfocus' : 'Hiperfoco em Destaque'}</span>
+            <span class="brand-tag" style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('sparkles', 12)} ${isEn ? 'Featured Hyperfocus' : 'Hiperfoco em Destaque'}</span>
             ${(featured.categoryTags || []).slice(0, 3).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
+            <button type="button" class="hf-bookmark-btn" style="margin-left:auto;" data-save-slug="${escapeHtml(featured.slug)}" onclick="toggleSavedArticle('${escapeHtml(featured.slug)}', this)">
+              ${ico('bookmark', 13)} <span>${isEn ? 'Save' : 'Salvar'}</span>
+            </button>
           </div>
-          <h2 class="card-title" style="font-size: clamp(1.6rem, 3.4vw, 2.3rem); margin: 0.25rem 0;">
+          <h2 class="card-title" style="font-size: clamp(1.55rem, 3.4vw, 2.25rem); margin: 0.25rem 0;">
             <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}">${escapeHtml(featured.title)}</a>
           </h2>
-          <p style="color: var(--text-muted); font-size: 1.05rem; line-height: 1.6; max-width: 780px;">
+          <p style="color: var(--text-muted); font-size: 1.02rem; line-height: 1.62; max-width: 780px;">
             ${escapeHtml(extractExcerpt(featured, 240))}
           </p>
-          <div class="card-meta" style="margin-top:0.5rem;">
-            <span>✍️ ${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].username) || 'Comunidade Pyxie')}</span>
-            <span>📅 ${formatDate(featured.publishedAt || featured.createdAt, lang)} • ⏳ ${featured.readingTimeMinutes || 3} min</span>
-            <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}" class="btn btn-pink" style="margin-left:auto; padding:0.45rem 0.95rem; font-size:0.8rem;">
-              ${isEn ? 'Read article →' : 'Ler artigo →'}
+          <div class="card-meta" style="margin-top:0.5rem; flex-wrap:wrap;">
+            <span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico('pen', 14)} ${escapeHtml((featured.authors && featured.authors[0] && featured.authors[0].username) || 'Comunidade Pyxie')}</span>
+            <span style="display:inline-flex; align-items:center; gap:0.35rem;">${ico('calendar', 14)} ${formatDate(featured.publishedAt || featured.createdAt, lang)} • ${ico('clock', 14)} ${featured.readingTimeMinutes || 3} min</span>
+            <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}" class="btn btn-pink" style="margin-left:auto; padding:0.48rem 1rem; font-size:0.82rem;">
+              ${isEn ? 'Read article' : 'Ler artigo'} ${ico('arrowRight', 14)}
             </a>
           </div>
         </article>
@@ -1339,39 +1714,97 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     <!-- Layout Bento + Sidebar -->
     <div class="layout-sidebar">
       <div>
+        <form action="/hyperfokus" method="get" class="hf-search-bar" role="search" aria-label="${isEn ? 'Search Hyperfokus articles' : 'Buscar artigos no Hyperfokus'}">
+          ${ico('search', 16)}
+          <input type="search" name="q" value="${escapeHtml(searchQuery)}" placeholder="${isEn ? 'Search dossiers, neurodivergence, guides...' : 'Buscar dossiês, autismo, TDAH, guias...'}" />
+          ${isEn ? '<input type="hidden" name="lang" value="en" />' : ''}
+          ${activeTag ? `<input type="hidden" name="tag" value="${escapeHtml(activeTag)}" />` : ''}
+          <button type="submit" class="btn btn-pink" style="padding:0.4rem 0.85rem; font-size:0.78rem;">${isEn ? 'Search' : 'Buscar'}</button>
+        </form>
+
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-          <h2 style="font-size: 1.5rem; font-weight: 900; color: #fff;">
-            ${isEn ? 'Explore Articles' : 'Explorar Artigos'}
+          <h2 style="font-size: 1.45rem; font-weight: 900; color: #fff;">
+            ${hasSearch
+              ? `${isEn ? 'Results for' : 'Resultados para'} “${escapeHtml(searchQuery)}” (${total})`
+              : (isEn ? 'Explore Articles' : 'Explorar Artigos')}
           </h2>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-            <a href="/hyperfokus?sort=recent${activeTag ? `&tag=${activeTag}` : ''}${isEn ? '&lang=en' : ''}" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.75rem;">${isEn ? 'Recent' : 'Recentes'}</a>
-            <a href="/hyperfokus?sort=likes${activeTag ? `&tag=${activeTag}` : ''}${isEn ? '&lang=en' : ''}" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.75rem;">❤️ ${isEn ? 'Popular' : 'Curtidos'}</a>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+            <a href="/hyperfokus?sort=recent${activeTag ? `&tag=${encodeURIComponent(activeTag)}` : ''}${isEn ? '&lang=en' : ''}" class="btn btn-outline${activeTab === 'recent' ? ' btn-pill-active' : ''}" style="padding: 5px 11px; font-size: 0.76rem;">${ico('clock', 13)} ${isEn ? 'Recent' : 'Recentes'}</a>
+            <a href="/hyperfokus?sort=likes${activeTag ? `&tag=${encodeURIComponent(activeTag)}` : ''}${isEn ? '&lang=en' : ''}" class="btn btn-outline${activeTab === 'likes' ? ' btn-pill-active' : ''}" style="padding: 5px 11px; font-size: 0.76rem;">${ico('heart', 13)} ${isEn ? 'Popular' : 'Curtidos'}</a>
+            <button type="button" id="hf-saved-filter-btn" class="btn btn-outline" style="padding: 5px 11px; font-size: 0.76rem;" onclick="toggleSavedFilter(this)">${ico('bookmark', 13)} ${isEn ? 'Saved' : 'Salvos'}</button>
           </div>
         </div>
 
-        <div class="bento-grid">
-          ${cardsHtml.length > 0 ? cardsHtml : `<p style="color: var(--text-muted);">${isEn ? 'No articles found in this category yet.' : 'Nenhum artigo encontrado nesta categoria ainda.'}</p>`}
+        <div class="bento-grid" id="hf-articles-grid">
+          ${cardsHtml.length > 0 ? cardsHtml : `<p style="color: var(--text-muted);">${isEn ? 'No articles found yet.' : 'Nenhum artigo encontrado nesta busca ainda.'}</p>`}
         </div>
+
+        <!-- Faixa Sutil da Comunidade Cringelândia -->
+        <section class="hf-cringelandia-strip" aria-label="${isEn ? 'Cringelândia Discord Community' : 'Comunidade Cringelândia no Discord'}">
+          <div class="hf-cringelandia-strip-copy">
+            <div class="hf-cringelandia-strip-kicker">${ico('discord', 13)} ${isEn ? 'The Discord behind the blog' : 'O Discord por trás do blog'}</div>
+            <h3>${isEn ? 'Cringelândia: where hyperfocus becomes community' : 'Cringelândia: onde seu hiperfoco vira conversa e artigo'}</h3>
+            <p>${isEn
+              ? 'Neurodivergent & LGBTQIA+ welcoming server with hyperfocus forums, permanent human Art Museum, and zero judgement.'
+              : 'Servidor acolhedor para mentes neurodivergentes e criativas: fórum colaborativo de hiperfocos, Museu permanente de artes humanas e espaço seguro.'}</p>
+          </div>
+          <div class="hf-cringelandia-strip-actions">
+            <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" onclick="trackClick('strip:discord')">${ico('discord', 15)} ${isEn ? 'Join Discord' : 'Entrar no Discord'}</a>
+            <a href="/hyperfokus/como-participar${isEn ? '?lang=en' : ''}" class="btn btn-outline" onclick="trackClick('strip:publish')">${ico('pen', 14)} ${isEn ? 'Publish yours' : 'Publicar meu hiperfoco'}</a>
+          </div>
+        </section>
+
+        <!-- Prévia Sutil do Museu (somente quando existem obras reais) -->
+        ${museumPreview.length > 0 ? `
+          <section class="hf-museum-strip" aria-label="${isEn ? 'Community Art Museum Highlights' : 'Destaques do Museu de Artes da Comunidade'}">
+            <div class="hf-museum-strip-head">
+              <div>
+                <span style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#c084fc;">
+                  ${ico('palette', 13)} ${isEn ? 'Cringelândia Art Museum' : 'Museu de Artes da Cringelândia'}
+                </span>
+                <h2 style="font-size:1.18rem; font-weight:900; color:#fff; margin-top:0.2rem;">
+                  ${isEn ? 'Original art made by community members' : 'Artes originais feitas por artistas do servidor'}
+                </h2>
+              </div>
+              <a href="${museumHref}" class="btn btn-outline" style="font-size:0.78rem; padding:0.42rem 0.85rem;" onclick="trackClick('museum:home-strip')">
+                ${isEn ? `Explore gallery (${totalMuseumCount})` : `Abrir galeria (${totalMuseumCount})`} ${ico('arrowRight', 13)}
+              </a>
+            </div>
+            <div class="hf-museum-strip-grid">
+              ${museumPreview.map((art) => {
+                const artImg = art.imageUrl || `/api/museum/art-image/${encodeURIComponent(art.id)}.webp`;
+                const artAuthor = art.author || (isEn ? 'Artist' : 'Artista');
+                const artTitle = art.title || (isEn ? 'Community artwork' : 'Arte da comunidade');
+                const artAlt = isEn ? `${artTitle} — by ${artAuthor}` : `${artTitle} — por ${artAuthor}`;
+                return `
+                  <a href="${museumHref}?art=${encodeURIComponent(art.id)}" class="museum-preview-item" onclick="trackClick('museum:home-strip-art')">
+                    <img src="${escapeHtml(artImg)}" alt="${escapeHtml(artAlt)}" class="museum-preview-thumb" loading="lazy" />
+                    <span class="museum-preview-author">${escapeHtml(artAuthor)}</span>
+                  </a>`;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
       </div>
 
       <!-- Sidebar -->
       <aside>
         <!-- Discord Community Sanctuary -->
         <div class="widget">
-          <h3 class="widget-title">🏰 ${isEn ? 'Cringelândia Discord' : 'Comunidade Cringelândia'}</h3>
+          <h3 class="widget-title">${ico('discord', 16)} ${isEn ? 'Cringelândia Discord' : 'Comunidade Cringelândia'}</h3>
           <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem;">
             ${isEn 
               ? 'Join our welcoming Discord sanctuary. Discuss special interests, unlock custom roles, and share your hyperfocus.' 
               : 'Faça parte do nosso santuário acolhedor no Discord. Converse sobre hiperfocos, ganhe cargos exclusivos e publique artigos.'}
           </p>
-          <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" style="width: 100%;">
-            👾 ${isEn ? 'Join Sanctuary' : 'Entrar no Servidor'}
+          <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" style="width: 100%;" onclick="trackClick('sidebar:discord')">
+            ${ico('discord', 15)} ${isEn ? 'Join Sanctuary' : 'Entrar no Servidor'}
           </a>
         </div>
 
         <!-- Projetos da comunidade (mural de Parcerias) -->
         <div class="widget">
-          <h3 class="widget-title">📣 ${isEn ? 'Community projects' : 'Projetos da comunidade'}</h3>
+          <h3 class="widget-title">${ico('megaphone', 16)} ${isEn ? 'Community projects' : 'Projetos da comunidade'}</h3>
           ${communityProjects.length ? `
           <ul style="list-style:none; display:flex; flex-direction:column; gap:0.6rem; margin-bottom:0.9rem;">
             ${communityProjects.map((p) => `
@@ -1392,27 +1825,32 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
         <!-- Shopee Contextual Affiliate Widget -->
         ${shopeeProducts.length > 0 ? `
           <div class="widget">
-            <h3 class="widget-title">🛍️ ${isEn ? 'Curated Essentials' : 'Recomendações da Loja'}</h3>
+            <h3 class="widget-title">${ico('bag', 16)} ${isEn ? 'Curated Essentials' : 'Achados da Comunidade'}</h3>
+            <p style="font-size: 0.74rem; color: #fda4af; font-weight: 700; margin: -0.5rem 0 0.7rem;">${escapeHtml(shopeeAngle)}</p>
             <div>
               ${shopeeProducts.map((p) => `
                 <a href="${escapeHtml(p.link)}" target="_blank" rel="${p.rel}" class="shopee-item" onclick="trackClick('shopee:sidebar')">
                   <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" class="shopee-thumb" loading="lazy" />
                   <div class="shopee-info">
                     <span class="shopee-name">${escapeHtml(p.titulo)}</span>
-                    <span class="shopee-price">${escapeHtml(p.preco)}</span>
+                    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-top:0.2rem;">
+                      <span class="shopee-price">${escapeHtml(p.preco)}</span>
+                      ${p.desconto ? `<span class="inline-shopee-badge">${escapeHtml(p.desconto)}</span>` : ''}
+                      ${p.avaliacao ? `<span class="inline-shopee-rating">${ico('star', 11)} ${escapeHtml(p.avaliacao)}</span>` : ''}
+                    </div>
                   </div>
                 </a>
               `).join('')}
             </div>
-            <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.75rem;">
-              * Link afiliado Shopee. Ajuda a manter a Pyxie e os servidores online.
+            <p class="shopee-trust-note" style="margin-top: 0.7rem;">
+              ${isEn ? '* Shopee affiliate link. Keeps Pyxie and Cringelândia online at no extra cost.' : '* Link afiliado Shopee. Ajuda a manter a Pyxie e a Cringelândia online sem custo extra.'}
             </p>
           </div>
         ` : ''}
 
         <!-- Museum Preview Widget -->
         <div class="widget museum-preview-widget">
-          <h3 class="widget-title">🎨 ${isEn ? 'Art Museum' : 'Museu de Artes'}</h3>
+          <h3 class="widget-title">${ico('palette', 16)} ${isEn ? 'Art Museum' : 'Museu de Artes'}</h3>
           ${museumPreview.length > 0 ? `
             <div class="museum-preview-grid">
               ${museumPreview.map((art) => {
@@ -1435,7 +1873,7 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
             </p>
           `}
           <a href="${museumHref}" class="btn btn-outline" style="width:100%;" onclick="trackClick('museum:sidebar')">
-            🖼️ ${isEn
+            ${ico('palette', 15)} ${isEn
               ? (totalMuseumCount > 0 ? `Open Museum (${totalMuseumCount})` : 'Visit Art Museum')
               : (totalMuseumCount > 0 ? `Ver o Museu (${totalMuseumCount})` : 'Acessar Museu de Artes')}
           </a>
@@ -1443,33 +1881,33 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
 
         <!-- Institutional Links -->
         <div class="widget">
-          <h3 class="widget-title">📖 ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
-          <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.875rem;">
-            <li><a href="/hyperfokus/como-participar${isEn ? '?lang=en' : ''}">👉 ${isEn ? 'How to participate & publish' : 'Como participar e publicar'}</a></li>
-            <li><a href="/hyperfokus/termos-e-regras${isEn ? '?lang=en' : ''}">📜 ${isEn ? 'Community guidelines & rules' : 'Regras da comunidade e licença'}</a></li>
-            <li><a href="/wiki${isEn ? '?lang=en' : ''}">🔮 ${isEn ? 'Pyxie Encyclopedia & Tarot' : 'Enciclopédia da Pyxie & Tarot'}</a></li>
+          <h3 class="widget-title">${ico('book', 16)} ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
+          <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.875rem;">
+            <li><a href="/hyperfokus/como-participar${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('pen', 14)} ${isEn ? 'How to participate & publish' : 'Como participar e publicar'}</a></li>
+            <li><a href="/hyperfokus/termos-e-regras${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'Community guidelines & rules' : 'Regras da comunidade e licença'}</a></li>
+            <li><a href="/wiki${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'Pyxie Encyclopedia & Tarot' : 'Enciclopédia da Pyxie & Tarot'}</a></li>
           </ul>
         </div>
       </aside>
     </div>
   </main>
 
-  <!-- Parede de Engajamento Acolhedora (Automação 10: 1x por sessão, não bloqueia leitura) -->
-  <aside id="engagement-wall" style="display:none; position:fixed; bottom:20px; right:20px; max-width:360px; background:#120924; border:2px solid #E60067; border-radius:1rem; padding:1.25rem; box-shadow:0 12px 35px rgba(0,0,0,0.7); z-index:999;" aria-label="Aviso da Comunidade">
+  <!-- Parede de Engajamento Acolhedora (mobile-safe, 1x por sessão) -->
+  <aside id="engagement-wall" class="engagement-wall" aria-label="${isEn ? 'Community Notice' : 'Aviso da Comunidade'}">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
-      <strong style="color:#fff; font-size:0.95rem;">💡 ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
-      <button onclick="closeEngagementWall()" aria-label="Fechar" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
+      <strong style="color:#fff; font-size:0.95rem; display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 15)} ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
+      <button onclick="closeEngagementWall()" aria-label="${isEn ? 'Close' : 'Fechar'}" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from Cringelândia. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da Cringelândia. Faça parte do nosso Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
-    <div style="display:flex; gap:0.5rem;">
-      <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
-        👾 ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:7px 12px; flex:1; text-align:center;">
+        ${ico('discord', 14)} ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
       </a>
-      <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:6px 12px;">
+      <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:7px 12px;">
         ${isEn ? 'Keep reading' : 'Continuar lendo'}
       </button>
     </div>
@@ -1478,6 +1916,52 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   <p class="hf-feed"><a href="/hyperfokus/rss.xml${isEn ? '?lang=en' : ''}">RSS Feed</a></p>
   ${renderFooter({ lang })}
   ${getTrackingScript('global')}
+  <script>
+    (function() {
+      const SAVED_KEY = 'hf_saved_articles';
+      function getSaved() {
+        try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch (_) { return []; }
+      }
+      function setSaved(arr) {
+        try { localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(new Set(arr)))); } catch (_) {}
+      }
+      function paintSavedButtons() {
+        const saved = new Set(getSaved());
+        document.querySelectorAll('[data-save-slug]').forEach(function(btn) {
+          const slug = btn.getAttribute('data-save-slug');
+          const active = saved.has(slug);
+          btn.classList.toggle('is-saved', active);
+          const lbl = btn.querySelector('span');
+          if (lbl) lbl.textContent = active ? '${isEn ? 'Saved' : 'Salvo'}' : '${isEn ? 'Save' : 'Salvar'}';
+        });
+      }
+      window.toggleSavedArticle = function(slug) {
+        const list = getSaved();
+        const idx = list.indexOf(slug);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(slug);
+        setSaved(list);
+        paintSavedButtons();
+      };
+      let savedOnly = false;
+      window.toggleSavedFilter = function(btn) {
+        savedOnly = !savedOnly;
+        btn.classList.toggle('btn-pill-active', savedOnly);
+        const saved = new Set(getSaved());
+        document.querySelectorAll('#hf-articles-grid [data-article-slug]').forEach(function(card) {
+          const slug = card.getAttribute('data-article-slug');
+          card.style.display = (!savedOnly || saved.has(slug)) ? '' : 'none';
+        });
+      };
+      window.closeEngagementWall = function() {
+        const wall = document.getElementById('engagement-wall');
+        if (wall) wall.style.display = 'none';
+        try { sessionStorage.setItem('pyxie_engagement_wall', '1'); } catch (_) {}
+      };
+      document.addEventListener('DOMContentLoaded', paintSavedButtons);
+      paintSavedButtons();
+    })();
+  </script>
 </body>
 </html>`;
 }
@@ -1493,7 +1977,10 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const primaryAuthor = (article.authors && article.authors[0]) || { username: 'Comunidade Pyxie', userId: 'community' };
   const coAuthors = (article.authors || []).slice(1);
   const publishedDate = formatDate(article.publishedAt || article.createdAt, lang);
-  const readingTime = `${article.readingTimeMinutes || 3} min`;
+  const readingMinutesNum = Math.max(1, Number(article.readingTimeMinutes) || 3);
+  const readingTime = `${readingMinutesNum} min`;
+  const museumHref = isEn ? '/en/museum' : '/museu';
+  const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
 
   const allShopee = getContextualProducts({
     tags: article.categoryTags || [],
@@ -1504,7 +1991,17 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const inlineShopee = allShopee.slice(0, 2);
   const railShopee = allShopee.slice(2, 5).length > 0 ? allShopee.slice(2, 5) : allShopee.slice(0, 3);
   const shopeeProducts = allShopee.slice(0, 3);
-  const articleBodyHtml = injectInlineShopeeAds(htmlWithIds, inlineShopee, isEn);
+  const shopeeAngle = getShopeeAngle(article.categoryTags || [], isEn);
+  const articleBodyHtml = injectInlineShopeeAds(htmlWithIds, inlineShopee, isEn, article.categoryTags || []);
+  const relatedArticles = getRelatedArticles(article, 3);
+
+  // Prévia sutil de até 4 obras reais do Museu no rail direito (Zero-Mock)
+  let railMuseumArts = [];
+  try {
+    const mm = require('../museum/museumManager');
+    const listed = mm.listArts(1, 4);
+    railMuseumArts = Array.isArray(listed?.arts) ? listed.arts.slice(0, 4) : [];
+  } catch (_) {}
 
   const htmlLang = article.metadata?.hasEnglishTranslation && isEn ? 'en' : 'pt-BR';
 
@@ -1513,11 +2010,12 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080410">
   <title>${escapeHtml(seo.title)}</title>
   <meta name="description" content="${escapeHtml(seo.description)}">
   <link rel="canonical" href="${escapeHtml(seo.canonical)}">
   ${seo.hreflangs.map((h) => `<link rel="alternate" hreflang="${h.lang}" href="${escapeHtml(h.href)}">`).join('\n  ')}
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
   <meta name="pinterest-rich-pin" content="true">
 
   <!-- OpenGraph & Twitter -->
@@ -1551,29 +2049,30 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   <!-- Barra de Leitura Acessível (Kindle style; recolhível no mobile para não travar o Instagram WebView) -->
   <nav class="reader-toolbar" id="hf-reader-toolbar" aria-label="${isEn ? 'Reading tools' : 'Ferramentas de leitura'}">
     <button type="button" class="reader-toolbar-toggle" onclick="document.getElementById('hf-reader-toolbar').classList.toggle('is-open')">
-      ⚙️ ${isEn ? 'Reading preferences (font, theme)' : 'Personalizar leitura (fonte, tema)'}
+      ${ico('sliders', 14)} ${isEn ? 'Reading preferences (font, theme)' : 'Personalizar leitura (fonte, tema)'}
     </button>
     <div class="reader-controls">
       <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">${isEn ? 'SIZE:' : 'TAMANHO:'}</span>
-      <button class="reader-btn" onclick="setReaderSize(-1)" title="${isEn ? 'Smaller text' : 'Diminuir texto'}">A−</button>
-      <button class="reader-btn" onclick="setReaderSize(1)" title="${isEn ? 'Larger text' : 'Aumentar texto'}">A+</button>
+      <button type="button" class="reader-btn" onclick="setReaderSize(-1)" title="${isEn ? 'Smaller text' : 'Diminuir texto'}">A−</button>
+      <button type="button" class="reader-btn" onclick="setReaderSize(1)" title="${isEn ? 'Larger text' : 'Aumentar texto'}">A+</button>
 
       <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700; margin-left:0.5rem;">${isEn ? 'WIDTH:' : 'LARGURA:'}</span>
-      <button class="reader-btn" onclick="setReaderWidth('compact')">${isEn ? 'Narrow' : 'Estreito'}</button>
-      <button class="reader-btn" onclick="setReaderWidth('normal')">${isEn ? 'Default' : 'Padrão'}</button>
-      <button class="reader-btn" onclick="setReaderWidth('wide')">${isEn ? 'Wide' : 'Largo'}</button>
+      <button type="button" class="reader-btn" data-reader-width="compact" onclick="setReaderWidth('compact')">${isEn ? 'Narrow' : 'Estreito'}</button>
+      <button type="button" class="reader-btn" data-reader-width="normal" onclick="setReaderWidth('normal')">${isEn ? 'Default' : 'Padrão'}</button>
+      <button type="button" class="reader-btn" data-reader-width="wide" onclick="setReaderWidth('wide')">${isEn ? 'Wide' : 'Largo'}</button>
 
       <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700; margin-left:0.5rem;">${isEn ? 'SPACING:' : 'ESPAÇAMENTO:'}</span>
-      <button class="reader-btn" onclick="setReaderLineHeight('1.4')">1.4</button>
-      <button class="reader-btn" onclick="setReaderLineHeight('1.75')">1.75</button>
-      <button class="reader-btn" onclick="setReaderLineHeight('2.0')">2.0</button>
+      <button type="button" class="reader-btn" data-reader-lh="1.4" onclick="setReaderLineHeight('1.4')">1.4</button>
+      <button type="button" class="reader-btn" data-reader-lh="1.75" onclick="setReaderLineHeight('1.75')">1.75</button>
+      <button type="button" class="reader-btn" data-reader-lh="2.0" onclick="setReaderLineHeight('2.0')">2.0</button>
     </div>
 
     <div class="reader-controls">
-      <button class="reader-btn" onclick="toggleReaderDyslexic()" title="${isEn ? 'High-legibility font' : 'Fonte de alta legibilidade'}">${isEn ? 'Dyslexia' : 'Dislexia'}</button>
-      <button class="reader-btn" onclick="setReaderTheme('dark')">${isEn ? 'Dark' : 'Escuro'}</button>
-      <button class="reader-btn" onclick="setReaderTheme('sepia')">${isEn ? 'Sepia' : 'Sépia'}</button>
-      <button class="reader-btn" onclick="setReaderTheme('contrast')">${isEn ? 'Contrast' : 'Contraste'}</button>
+      <button type="button" class="reader-btn" data-reader-dyslexic="1" onclick="toggleReaderDyslexic()" title="${isEn ? 'High-legibility font' : 'Fonte de alta legibilidade'}">${isEn ? 'Dyslexia' : 'Dislexia'}</button>
+      <button type="button" class="reader-btn" data-reader-theme="dark" onclick="setReaderTheme('dark')">${isEn ? 'Dark' : 'Escuro'}</button>
+      <button type="button" class="reader-btn" data-reader-theme="sepia" onclick="setReaderTheme('sepia')">${isEn ? 'Sepia' : 'Sépia'}</button>
+      <button type="button" class="reader-btn" data-reader-theme="contrast" onclick="setReaderTheme('contrast')">${isEn ? 'Contrast' : 'Contraste'}</button>
+      <span id="hf-eta-left" class="reader-eta-pill" aria-live="off">${readingMinutesNum} min ${isEn ? 'left' : 'restantes'}</span>
     </div>
   </nav>
 
@@ -1581,7 +2080,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   <div class="article-shell">
   <main class="article-wrap">
     <!-- Categoria Tags -->
-    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem;">
       ${(article.categoryTags || []).map((t) => `<a href="/hyperfokus/categoria/${encodeURIComponent(t)}${isEn ? '?lang=en' : ''}" class="tag-pill">#${escapeHtml(t)}</a>`).join('')}
     </div>
 
@@ -1603,15 +2102,18 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         </button>
       ` : ''}
 
-      <span>📅 ${publishedDate}</span>
-      <span>⏳ ${readingTime} ${isEn ? 'read' : 'de leitura'}</span>
+      <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('calendar', 14)} ${publishedDate}</span>
+      <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('clock', 14)} ${readingTime} ${isEn ? 'read' : 'de leitura'}</span>
+      <button type="button" class="hf-bookmark-btn" style="margin-left:auto;" data-save-slug="${escapeHtml(article.slug)}" onclick="toggleSavedArticle('${escapeHtml(article.slug)}')">
+        ${ico('bookmark', 13)} <span>${isEn ? 'Save' : 'Salvar'}</span>
+      </button>
     </div>
 
     ${tocItems.length >= 2 ? `
       <nav class="article-toc" aria-label="${isEn ? 'Article sections' : 'Sumário do artigo'}">
-        <p class="article-toc-title">🧭 ${isEn ? 'In this article' : 'Neste artigo'}</p>
+        <p class="article-toc-title" style="display:flex; align-items:center; gap:0.4rem;">${ico('compass', 14)} ${isEn ? 'In this article' : 'Neste artigo'}</p>
         <ol>
-          ${tocItems.map((item) => `<li><a href="#${escapeHtml(item.id)}">${escapeHtml(item.title)}</a></li>`).join('')}
+          ${tocItems.map((item) => `<li><a href="#${escapeHtml(item.id)}" data-toc-target="${escapeHtml(item.id)}">${escapeHtml(item.title)}</a></li>`).join('')}
         </ol>
       </nav>
     ` : ''}
@@ -1621,42 +2123,97 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       ${articleBodyHtml}
     </article>
 
-    <!-- Ações e Engajamento (Curtidas & Compartilhamento) -->
+    <!-- Ações e Engajamento (Curtidas, Salvar & Compartilhamento) -->
     <section style="margin: 3rem 0; padding: 1.5rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-      <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
         <button id="like-btn" class="btn btn-pink" onclick="toggleLike('${article.id}')">
-          ❤️ Curtir (<span id="likes-count">${article.likesCount || 0}</span>)
+          ${ico('heart', 15)} ${isEn ? 'Like' : 'Curtir'} (<span id="likes-count">${article.likesCount || 0}</span>)
         </button>
-        <span style="font-size:0.875rem; color:var(--text-muted);">${isEn ? 'Select any sentence to share a quote card!' : 'Selecione qualquer frase do texto para gerar um card de citação!'}</span>
+        <button type="button" class="hf-bookmark-btn" style="padding:0.5rem 0.9rem; font-size:0.82rem;" data-save-slug="${escapeHtml(article.slug)}" onclick="toggleSavedArticle('${escapeHtml(article.slug)}')">
+          ${ico('bookmark', 14)} <span>${isEn ? 'Save' : 'Salvar'}</span>
+        </button>
+        <span style="font-size:0.84rem; color:var(--text-muted);">${isEn ? 'Select any sentence to create a shareable Quote Card!' : 'Selecione qualquer frase do texto para gerar um card elegante!'}</span>
       </div>
 
       <div class="share-actions">
         <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(seo.canonical)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
-          Twitter
+          ${ico('share', 13)} X
         </a>
         <a href="https://api.whatsapp.com/send?text=${encodeURIComponent(`${article.title} - ${seo.canonical}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
           WhatsApp
         </a>
         <a href="https://pinterest.com/pin/create/button/?url=${encodeURIComponent(seo.canonical)}&media=${encodeURIComponent(seo.coverImage)}&description=${encodeURIComponent(article.title)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
-          📌 Pinterest
+          Pinterest
         </a>
         <a href="/api/hyperfokus/share-image/${article.id}" download="hiperfoco-${article.slug}.webp" class="btn btn-outline" style="font-size:0.75rem;">
-          📥 Baixar Card
+          ${ico('download', 13)} ${isEn ? 'Card' : 'Baixar Card'}
         </a>
+      </div>
+    </section>
+
+    <!-- Continue Lendo (Retenção + Linkagem Interna SEO) -->
+    ${relatedArticles.length > 0 ? `
+      <section class="hf-related-section" aria-label="${isEn ? 'Continue reading' : 'Continue lendo'}">
+        <div class="hf-related-head">
+          <h3 style="font-size:1.25rem; font-weight:900; color:#fff; display:inline-flex; align-items:center; gap:0.45rem;">
+            ${ico('book', 17)} ${isEn ? 'Continue reading' : 'Continue lendo'}
+          </h3>
+          <a href="/hyperfokus${isEn ? '?lang=en' : ''}" style="font-size:0.82rem; font-weight:700; display:inline-flex; align-items:center; gap:0.3rem;">
+            ${isEn ? 'All articles' : 'Ver todos'} ${ico('arrowRight', 13)}
+          </a>
+        </div>
+        <div class="hf-related-grid">
+          ${relatedArticles.map((rel) => `
+            <a href="/hyperfokus/${encodeURIComponent(rel.slug)}${isEn ? '?lang=en' : ''}" class="hf-related-card" onclick="trackClick('related:article')">
+              <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                ${(rel.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill" style="font-size:0.65rem; padding:2px 8px;">#${escapeHtml(tg)}</span>`).join('')}
+              </div>
+              <span class="hf-related-title">${escapeHtml(rel.title)}</span>
+              <span class="hf-related-meta">${ico('clock', 12)} ${rel.readingTimeMinutes || 3} min • ${formatDate(rel.publishedAt || rel.createdAt, lang)}</span>
+            </a>
+          `).join('')}
+        </div>
+      </section>
+    ` : ''}
+
+    <!-- Faixa da Comunidade Cringelândia (Discord Oficial do Blog) -->
+    <section class="hf-cringelandia-strip" aria-label="${isEn ? 'Cringelândia Discord Community' : 'Comunidade Cringelândia no Discord'}">
+      <div class="hf-cringelandia-strip-copy">
+        <div class="hf-cringelandia-strip-kicker">${ico('discord', 13)} ${isEn ? 'Published by Cringelândia' : 'Blog oficial da Cringelândia'}</div>
+        <h3>${isEn ? 'Keep the conversation going on Discord' : 'Continue esse papo no Discord da Cringelândia'}</h3>
+        <p>${isEn
+          ? 'Neurodivergent & LGBTQIA+ friendly community with hyperfocus threads, human Art Museum, and safe chats.'
+          : 'Comunidade acolhedora no Discord para neurodivergentes, artistas e curiosos — fórum de hiperfocos e Museu de Artes humanas.'}</p>
+      </div>
+      <div class="hf-cringelandia-strip-actions">
+        <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" onclick="trackClick('article:discord')">${ico('discord', 15)} ${isEn ? 'Join Discord' : 'Entrar no Discord'}</a>
+        <a href="${cringelandiaHref}" class="btn btn-outline" onclick="trackClick('article:cringelandia')">${ico('users', 14)} Cringelândia</a>
       </div>
     </section>
 
     <!-- Recomendações Shopee Contextual -->
     ${shopeeProducts.length > 0 ? `
-      <section style="margin: 3rem 0; padding: 1.5rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem;">
-        <h3 style="font-size:1.125rem; font-weight:800; color:#fff; margin-bottom:1rem;">🛍️ Itens Relacionados ao Hiperfoco</h3>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+      <section style="margin: 2.5rem 0; padding: 1.4rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+          <div>
+            <h3 style="font-size:1.08rem; font-weight:800; color:#fff; display:inline-flex; align-items:center; gap:0.45rem;">
+              ${ico('bag', 16)} ${isEn ? 'Items matched to this topic' : 'Itens Relacionados ao Hiperfoco'}
+            </h3>
+            <p style="font-size:0.76rem; color:#fda4af; font-weight:700; margin-top:0.15rem;">${escapeHtml(shopeeAngle)}</p>
+          </div>
+          <span style="font-size:0.7rem; color:var(--text-muted);">${isEn ? 'Supports the community at no extra cost' : 'Apoia a comunidade sem custo extra'}</span>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.9rem;">
           ${shopeeProducts.map((p) => `
-            <a href="${escapeHtml(p.link)}" target="_blank" rel="${p.rel}" onclick="trackClick('shopee:artigo')" style="display:flex; align-items:center; gap:0.75rem; background:rgba(255,255,255,0.03); padding:0.75rem; border-radius:0.75rem; border:1px solid var(--card-border);">
-              <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" style="width:48px; height:48px; object-fit:cover; border-radius:0.5rem;" loading="lazy" />
-              <div>
-                <span style="font-size:0.75rem; font-weight:700; color:#f1f5f9; display:block; line-height:1.2;">${escapeHtml(p.titulo)}</span>
-                <span style="font-size:0.75rem; color:#fb7185; font-weight:800;">${escapeHtml(p.preco)}</span>
+            <a href="${escapeHtml(p.link)}" target="_blank" rel="${p.rel}" onclick="trackClick('shopee:artigo')" class="rail-shopee-card">
+              <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" loading="lazy" />
+              <div style="min-width:0; flex:1;">
+                <span class="rail-shopee-title">${escapeHtml(p.titulo)}</span>
+                <div class="rail-shopee-price">
+                  <span>${escapeHtml(p.preco)}</span>
+                  ${p.desconto ? `<span class="inline-shopee-badge">${escapeHtml(p.desconto)}</span>` : ''}
+                  ${p.avaliacao ? `<span class="inline-shopee-rating">${ico('star', 11)} ${escapeHtml(p.avaliacao)}</span>` : ''}
+                </div>
               </div>
             </a>
           `).join('')}
@@ -1664,25 +2221,25 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       </section>
     ` : ''}
 
-    <!-- Ligação Editorial com o Oráculo de Tarot + Nota Humana -->
+    <!-- Ligação Editorial com o Oráculo de Tarot -->
     <section style="margin: 2rem 0; padding: 1.25rem 1.5rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;">
       <div>
-        <h3 style="font-size:1rem; font-weight:800; color:#fff; margin-bottom:0.25rem;">
-          🔮 ${isEn ? 'Explore the 78-Card Tarot Guide' : 'Explore o Guia das 78 Cartas do Tarot'}
+        <h3 style="font-size:1rem; font-weight:800; color:#fff; margin-bottom:0.25rem; display:inline-flex; align-items:center; gap:0.4rem;">
+          ${ico('sparkles', 15)} ${isEn ? 'Explore the 78-Card Tarot Guide' : 'Explore o Guia das 78 Cartas do Tarot'}
         </h3>
         <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
           ${isEn ? 'Original meanings for love, career, reversed cards, and yes/no reflections published by Pyxie.' : 'Significados originais no amor, trabalho, cartas invertidas e perguntas de Sim/Não no portal da Pyxie.'}
         </p>
       </div>
       <a href="${isEn ? '/en/tarot/cartas' : '/tarot/cartas'}" class="btn btn-outline" style="font-size:0.8rem;">
-        ${isEn ? 'Open Tarot Guide' : 'Abrir Guia de Tarot'}
+        ${isEn ? 'Open Tarot Guide' : 'Abrir Guia de Tarot'} ${ico('arrowRight', 13)}
       </a>
     </section>
 
     <!-- Seção de Comentários -->
     <section style="margin-top: 3rem;">
-      <h3 style="font-size: 1.5rem; font-weight: 900; color: #fff; margin-bottom: 1.5rem;">
-        💬 ${isEn ? 'Comments & Discussion' : 'Comentários & Conversa'}
+      <h3 style="font-size: 1.45rem; font-weight: 900; color: #fff; margin-bottom: 1.5rem; display:inline-flex; align-items:center; gap:0.5rem;">
+        ${ico('message', 18)} ${isEn ? 'Comments & Discussion' : 'Comentários & Conversa'}
       </h3>
 
       <div style="margin-bottom: 2rem;">
@@ -1710,34 +2267,60 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </section>
   </main>
 
-  ${railShopee.length > 0 ? `
-    <aside class="article-ad-rail" aria-label="${isEn ? 'Shopee curated picks' : 'Achados Shopee relacionados'}">
-      <div class="rail-shopee-box">
-        <div class="rail-shopee-heading">🛍️ ${isEn ? 'Matched to this read' : 'Achados para este tema'}</div>
-        <p class="rail-shopee-sub">${isEn ? 'Partner picks that support the community' : 'Links de parceiro Shopee que apoiam a Pyxie'}</p>
-        <div class="rail-shopee-list">
-          ${railShopee.map((p) => `
-            <a href="${escapeHtml(p.link)}" target="_blank" rel="${escapeHtml(p.rel || 'sponsored nofollow')}" onclick="trackClick('shopee:rail')" class="rail-shopee-card">
-              <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" loading="lazy" />
-              <div style="min-width:0; flex:1;">
-                <span class="rail-shopee-title">${escapeHtml(p.titulo)}</span>
-                <div class="rail-shopee-price">
-                  <span>${escapeHtml(p.preco)}</span>
-                  ${p.desconto ? `<span class="inline-shopee-badge">${escapeHtml(p.desconto)}</span>` : ''}
+  ${(railShopee.length > 0 || railMuseumArts.length > 0) ? `
+    <aside class="article-ad-rail" aria-label="${isEn ? 'Curated picks & community gallery' : 'Achados relacionados e galeria da comunidade'}">
+      ${railShopee.length > 0 ? `
+        <div class="rail-shopee-box">
+          <div class="rail-shopee-heading">${ico('bag', 15)} ${isEn ? 'Matched to this read' : 'Achados para este tema'}</div>
+          <p class="rail-shopee-sub">${escapeHtml(shopeeAngle)}</p>
+          <div class="rail-shopee-list">
+            ${railShopee.map((p) => `
+              <a href="${escapeHtml(p.link)}" target="_blank" rel="${escapeHtml(p.rel || 'sponsored nofollow')}" onclick="trackClick('shopee:rail')" class="rail-shopee-card">
+                <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" loading="lazy" />
+                <div style="min-width:0; flex:1;">
+                  <span class="rail-shopee-title">${escapeHtml(p.titulo)}</span>
+                  <div class="rail-shopee-price">
+                    <span>${escapeHtml(p.preco)}</span>
+                    ${p.desconto ? `<span class="inline-shopee-badge">${escapeHtml(p.desconto)}</span>` : ''}
+                    ${p.avaliacao ? `<span class="inline-shopee-rating">${ico('star', 11)} ${escapeHtml(p.avaliacao)}</span>` : ''}
+                  </div>
                 </div>
-              </div>
-            </a>
-          `).join('')}
+              </a>
+            `).join('')}
+          </div>
+          <p class="shopee-trust-note" style="margin-top:0.65rem;">${isEn ? 'Partner links • supports Cringelândia at no extra cost' : 'Parceria Shopee • apoia a Cringelândia sem custo extra'}</p>
         </div>
-      </div>
+      ` : ''}
+
+      ${railMuseumArts.length > 0 ? `
+        <div class="rail-shopee-box" style="margin-top: 1.15rem;">
+          <div class="rail-shopee-heading">${ico('palette', 15)} ${isEn ? 'Cringelândia Art Museum' : 'Museu da Comunidade'}</div>
+          <p class="rail-shopee-sub">${isEn ? 'Original artworks by server artists' : 'Artes originais de membros da Cringelândia'}</p>
+          <div class="museum-preview-grid" style="margin-bottom:0.75rem;">
+            ${railMuseumArts.map((art) => {
+              const artImg = art.imageUrl || `/api/museum/art-image/${encodeURIComponent(art.id)}.webp`;
+              const artAuthor = art.author || (isEn ? 'Artist' : 'Artista');
+              const artTitle = art.title || (isEn ? 'Community artwork' : 'Arte da comunidade');
+              return `
+                <a href="${museumHref}?art=${encodeURIComponent(art.id)}" class="museum-preview-item" onclick="trackClick('museum:article-rail')">
+                  <img src="${escapeHtml(artImg)}" alt="${escapeHtml(`${artTitle} — ${artAuthor}`)}" class="museum-preview-thumb" loading="lazy" />
+                  <span class="museum-preview-author">${escapeHtml(artAuthor)}</span>
+                </a>`;
+            }).join('')}
+          </div>
+          <a href="${museumHref}" class="btn btn-outline" style="width:100%; font-size:0.76rem; padding:0.42rem 0.7rem;" onclick="trackClick('museum:article-rail-all')">
+            ${isEn ? 'Open Art Museum' : 'Ver galeria completa'} ${ico('arrowRight', 13)}
+          </a>
+        </div>
+      ` : ''}
     </aside>
   ` : ''}
   </div>
 
   <!-- Popover elegante ao selecionar trecho do artigo -->
   <div id="hf-quote-share" class="quote-share-bar" role="toolbar" aria-label="${isEn ? 'Share selected quote' : 'Compartilhar citação selecionada'}">
-    <button type="button" class="quote-share-btn quote-share-btn--primary" id="hf-q-card">✨ ${isEn ? 'Quote Card' : 'Card Elegante'}</button>
-    <button type="button" class="quote-share-btn" id="hf-q-copy">📋 ${isEn ? 'Copy' : 'Copiar'}</button>
+    <button type="button" class="quote-share-btn quote-share-btn--primary" id="hf-q-card">${ico('sparkles', 13)} ${isEn ? 'Quote Card' : 'Card Elegante'}</button>
+    <button type="button" class="quote-share-btn" id="hf-q-copy">${ico('copy', 13)} ${isEn ? 'Copy' : 'Copiar'}</button>
     <button type="button" class="quote-share-btn" id="hf-q-wa">WhatsApp</button>
     <button type="button" class="quote-share-btn" id="hf-q-x">X</button>
   </div>
@@ -1766,19 +2349,19 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   ` : ''}
 
   <!-- Parede de Engajamento Acolhedora (1x por sessão, adaptada para mobile/Instagram) -->
-  <aside id="engagement-wall" class="engagement-wall" aria-label="Aviso da Comunidade">
+  <aside id="engagement-wall" class="engagement-wall" aria-label="${isEn ? 'Community Notice' : 'Aviso da Comunidade'}">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
-      <strong style="color:#fff; font-size:0.95rem;">💡 ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
-      <button onclick="closeEngagementWall()" aria-label="Fechar" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
+      <strong style="color:#fff; font-size:0.95rem; display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 15)} ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
+      <button onclick="closeEngagementWall()" aria-label="${isEn ? 'Close' : 'Fechar'}" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
     </div>
     <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
       ${isEn 
-        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
+        ? 'Deep-dive essays and hyperfocus dossiers from Cringelândia. Join our Discord sanctuary to meet other neurodivergent minds!' 
+        : 'Dossiês aprofundados e relatos da Cringelândia. Faça parte do nosso Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
     <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
       <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:8px 12px; flex:1; text-align:center;">
-        👾 ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
+        ${ico('discord', 14)} ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
       </a>
       <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:8px 12px;">
         ${isEn ? 'Keep reading' : 'Continuar lendo'}
@@ -1790,12 +2373,52 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
 
   ${getReaderScript()}
 
-  <!-- Client Script para Like e Comentários -->
+  <!-- Client Script para Like, Salvar, TOC Ativo e Comentários -->
   <script>
     const HF_LOGIN_URL = '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
+    const HF_TOTAL_MINUTES = ${readingMinutesNum};
     function hfEscape(v) {
       return String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
     }
+    (function() {
+      const SAVED_KEY = 'hf_saved_articles';
+      function getSaved() {
+        try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch (_) { return []; }
+      }
+      function paintSaved() {
+        const saved = new Set(getSaved());
+        document.querySelectorAll('[data-save-slug]').forEach(function(btn) {
+          const active = saved.has(btn.getAttribute('data-save-slug'));
+          btn.classList.toggle('is-saved', active);
+          const lbl = btn.querySelector('span');
+          if (lbl) lbl.textContent = active ? '${isEn ? 'Saved' : 'Salvo'}' : '${isEn ? 'Save' : 'Salvar'}';
+        });
+      }
+      window.toggleSavedArticle = function(slug) {
+        const list = getSaved();
+        const idx = list.indexOf(slug);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(slug);
+        try { localStorage.setItem(SAVED_KEY, JSON.stringify(Array.from(new Set(list)))); } catch (_) {}
+        paintSaved();
+      };
+      document.addEventListener('DOMContentLoaded', paintSaved);
+      paintSaved();
+    })();
+    (function() {
+      if (typeof IntersectionObserver !== 'function') return;
+      const tocLinks = Array.from(document.querySelectorAll('[data-toc-target]'));
+      if (!tocLinks.length) return;
+      const headings = tocLinks.map((a) => document.getElementById(a.getAttribute('data-toc-target'))).filter(Boolean);
+      const observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            tocLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('data-toc-target') === entry.target.id));
+          }
+        });
+      }, { rootMargin: '-20% 0px -65% 0px', threshold: 0 });
+      headings.forEach((h) => observer.observe(h));
+    })();
     async function toggleLike(articleId) {
       try {
         const res = await fetch('/api/hyperfokus/articles/' + articleId + '/like', { method: 'POST' });
@@ -1885,6 +2508,13 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       const scrolled = Math.max(0, Math.min(100, (window.scrollY / docHeight) * 100));
       const bar = document.getElementById('hf-reading-progress');
       if (bar) bar.style.width = scrolled.toFixed(1) + '%';
+      const eta = document.getElementById('hf-eta-left');
+      if (eta && typeof HF_TOTAL_MINUTES === 'number') {
+        const remMin = Math.max(0, Math.ceil(HF_TOTAL_MINUTES * (1 - scrolled / 100)));
+        eta.textContent = remMin > 0
+          ? remMin + ' min ${isEn ? 'left' : 'restantes'}'
+          : '${isEn ? 'Finished!' : 'Concluído!'}';
+      }
 
       [25, 50, 75, 100].forEach(function(depth) {
         if (scrolled >= depth && !trackedScroll[depth]) {
