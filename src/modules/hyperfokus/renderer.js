@@ -113,11 +113,21 @@ function extractExcerpt(art, maxLen = 180) {
   return raw.length > maxLen ? `${raw.slice(0, maxLen).trimEnd()}…` : raw;
 }
 
+/** Decodifica entidades HTML básicas para evitar escape duplo (&amp;quot;) ao montar sumário. */
+function decodeBasicEntities(str = '') {
+  return String(str || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&#x0*27;|&apos;/gi, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
 /** Injeta IDs deterministicos nos <h2> e monta sumario clicavel para retencao e SEO. */
 function buildArticleToc(html = '') {
   const tocItems = [];
   const htmlWithIds = String(html || '').replace(/<h2(\b[^>]*)>([\s\S]*?)<\/h2>/gi, (_, attrs, inner) => {
-    const cleanText = inner.replace(/<[^>]+>/g, '').trim();
+    const cleanText = decodeBasicEntities(inner.replace(/<[^>]+>/g, '')).trim();
     const id = `sec-${tocItems.length + 1}`;
     if (cleanText) tocItems.push({ id, title: cleanText });
     const hasId = /\bid=/.test(attrs);
@@ -312,9 +322,15 @@ function getSharedStyles() {
       .hf-brand-prefix { display: none; }
       .header-inner { gap: 0.5rem; }
     }
-    /* Telas bem estreitas: o cadastro sai do topo (a tela de entrar leva até ele) */
-    @media (max-width: 480px) {
-      .nav-actions .hf-signup { display: none; }
+    /* Telas mobile e Instagram WebView: o cadastro sai do topo (a tela de entrar leva até ele) */
+    @media (max-width: 560px) {
+      .nav-actions .hf-signup { display: none !important; }
+      .site-header { padding: 0 0.75rem; }
+      .header-inner { min-width: 0; }
+      .article-toc, .article-toc li, .article-toc a, .card-editorial-featured, .card-editorial {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
     }
     .header-inner {
       gap: 1rem;

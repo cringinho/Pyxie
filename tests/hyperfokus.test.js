@@ -556,12 +556,13 @@ const articlePageHtml = renderer.renderArticlePage({
   article: {
     ...sampleArt,
     coverImage: 'https://cdn.discordapp.com/attachments/1/2/capa-artigo.png',
-    contentHtml: '<h2>Primeiro Telescópio</h2><p>Comece com um refrator de 70mm.</p><h2>Como Observar</h2><p>Escolha um céu escuro.</p>',
+    contentHtml: '<h2>Primeiro &quot;Telescópio&quot;</h2><p>Comece com um refrator de 70mm.</p><h2>Como Observar</h2><p>Escolha um céu escuro.</p>',
     contentMarkdown: 'Texto',
     categoryTags: ['ciência'],
   },
   lang: 'pt',
 });
+assert.ok(!articlePageHtml.includes('&amp;quot;'), 'Sumário não pode sofrer escape duplo de aspas (&amp;quot;)');
 assert.strictEqual(articlePageHtml.match(/<h1/g).length, 1, 'Exatamente um h1 na página do artigo');
 assert.ok(articlePageHtml.includes('Guia de Astronomia Amadora para Céus Urbanos'), 'Título no h1');
 assert.ok(!articlePageHtml.includes('capa-artigo.png'), 'Página do artigo não renderiza imagem de capa');
