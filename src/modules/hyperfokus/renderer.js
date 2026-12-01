@@ -417,17 +417,19 @@ function getSharedStyles() {
     .hf-community-eyebrow {
       display: inline-flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      padding: 0.38rem 0.85rem;
-      border-radius: 999px;
+      flex-wrap: nowrap;
+      gap: 0.55rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 14px;
       background: linear-gradient(90deg, rgba(230, 0, 103, 0.14), rgba(139, 92, 246, 0.14));
       border: 1px solid rgba(230, 0, 103, 0.35);
       color: #f8fafc;
       font-size: 0.78rem;
       font-weight: 700;
+      line-height: 1.35;
       margin-bottom: 1rem;
       text-decoration: none;
+      max-width: 100%;
     }
     .hf-community-eyebrow:hover {
       border-color: rgba(230, 0, 103, 0.7);
