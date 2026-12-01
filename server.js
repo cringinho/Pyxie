@@ -1210,7 +1210,43 @@ app.get('/api/admin/shopee', requireAdminAuth, (req, res) => {
   try {
     const items = shopeeManager.getAllItems();
     const stats = shopeeManager.getSummaryStats();
-    return res.json({ success: true, items, stats, clicks: shopeeRotator.insights() });
+    const feedConfig = shopeeManager.getFeedConfig();
+    return res.json({ success: true, items, stats, feedConfig, clicks: shopeeRotator.insights() });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/admin/shopee/feed-config', requireAdminAuth, (req, res) => {
+  try {
+    return res.json({ success: true, feedConfig: shopeeManager.getFeedConfig() });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/admin/shopee/feed-config', requireAdminAuth, (req, res) => {
+  try {
+    const feedConfig = shopeeManager.saveFeedConfig(req.body || {});
+    return res.json({ success: true, feedConfig });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/shopee/sync-feed', requireAdminAuth, async (req, res) => {
+  try {
+    const result = await shopeeManager.syncFromDatafeed(req.body || {});
+    return res.json({ ...result, feedConfig: shopeeManager.getFeedConfig() });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/shopee/feed-items', requireAdminAuth, (req, res) => {
+  try {
+    const result = shopeeManager.clearFeedItems();
+    return res.json({ ...result, stats: shopeeManager.getSummaryStats() });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

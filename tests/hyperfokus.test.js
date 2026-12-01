@@ -569,10 +569,17 @@ assert.ok(articlePageHtml.includes('setReaderTheme'), 'Controles de tema (Escuro
 assert.ok(articlePageHtml.includes('toggleReaderDyslexic'), 'Alternância de fonte para dislexia presente');
 assert.ok(articlePageHtml.includes('likes-count'), 'Contador de curtidas presente');
 assert.ok(articlePageHtml.includes('comment-form'), 'Formulário de comentários presente');
+assert.ok(articlePageHtml.includes('class="hf-mobile-nav"'), 'Navegação mobile horizontal presente');
+assert.ok(articlePageHtml.includes('id="hf-quote-share"'), 'Popover elegante de compartilhamento de citação presente');
+assert.ok(articlePageHtml.includes('class="article-shell"'), 'Shell responsivo com lateral de anúncios presente');
+
+const shopeeMgr = require('../src/services/shopeeManager');
+const affUrl = shopeeMgr.buildAffiliateUrl('https://shope.ee/an_redir?origin_link=https%3A%2F%2Fshopee.com.br%2Fproduct%2F1%2F2', '999888', 'pyxie_blog');
+assert.ok(affUrl.includes('affiliate_id=999888') && affUrl.includes('sub_id=pyxie_blog'), 'Link an_redir deve anexar affiliate_id e sub_id');
 
 // Páginas Institucionais
 const rulesHtml = renderer.renderStaticInfoPage({ pageKey: 'termos-e-regras', lang: 'pt' });
-assert.ok(rulesHtml.includes('Só texto escrito por gente') && rulesHtml.includes('188'), 'Regras anti-IA (e CVV) na página de termos');
+assert.ok(rulesHtml.includes('Qualidade editorial') && rulesHtml.includes('188'), 'Regras editoriais (e CVV) na página de termos');
 const howToHtml = renderer.renderStaticInfoPage({ pageKey: 'como-participar', lang: 'pt' });
 assert.ok(howToHtml.includes('só você e seus coautores conseguem escrever'), 'Trava de rascunho explicada na página como participar');
 

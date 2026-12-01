@@ -6,6 +6,106 @@ const https = require('https');
 const SHOPEE_FILE_PATH = path.join(__dirname, '..', 'data', 'shopee.json');
 const SHOPEE_STORES_FILE_PATH = path.join(__dirname, '..', 'data', 'shopeeStores.json');
 
+function getFeedConfigPath() {
+  const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
+  return path.join(baseDir, 'shopeeFeedConfig.json');
+}
+
+const DEFAULT_DATAFEED_URL = 'https://affiliate.shopee.com.br/api/v1/datafeed/download?id=YWJjZGVmZ2hpamtsbW5vcPNcbnfdFhhQkoz1FtnUm6DtED25ejObtofpYLqHBC0h';
+
+const DEFAULT_FEED_KEYWORDS = [
+  'fone bluetooth', 'headphone', 'abafador', 'fidget', 'cubo magico',
+  'luminaria led', 'abajur', 'planner', 'caderno', 'caneta gel',
+  'timer', 'teclado mecanico', 'mouse ergonomico', 'suporte notebook',
+  'mesa digitalizadora', 'headset gamer', 'livro', 'garrafa termica',
+  'almofada', 'pelucia', 'organizador mesa', 'difusor aromaterapia',
+  'oculos luz azul', 'tapete mouse',
+];
+
+function getFeedConfig() {
+  const defaults = {
+    feedUrl: DEFAULT_DATAFEED_URL,
+    affiliateId: process.env.SHOPEE_AFFILIATE_ID || '',
+    subIdPrefix: 'pyxie_hyperfokus',
+    keywords: DEFAULT_FEED_KEYWORDS,
+    minRating: 4.7,
+    maxPrice: 350,
+    maxItems: 160,
+    lastSyncAt: null,
+    lastSyncStats: null,
+  };
+  try {
+    const p = getFeedConfigPath();
+    if (!fs.existsSync(p)) return defaults;
+    const raw = JSON.parse(fs.readFileSync(p, 'utf8'));
+    return {
+      ...defaults,
+      ...(raw && typeof raw === 'object' ? raw : {}),
+      keywords: Array.isArray(raw?.keywords) && raw.keywords.length > 0 ? raw.keywords : defaults.keywords,
+    };
+  } catch (_) {
+    return defaults;
+  }
+}
+
+function saveFeedConfig(patch = {}) {
+  const current = getFeedConfig();
+  const next = {
+    ...current,
+    ...(patch.feedUrl !== undefined ? { feedUrl: String(patch.feedUrl || '').trim() } : {}),
+    ...(patch.affiliateId !== undefined ? { affiliateId: String(patch.affiliateId || '').replace(/[^0-9a-zA-Z_-]/g, '') } : {}),
+    ...(patch.subIdPrefix !== undefined ? { subIdPrefix: String(patch.subIdPrefix || 'pyxie_hyperfokus').trim().slice(0, 40) } : {}),
+    ...(Array.isArray(patch.keywords) ? { keywords: patch.keywords.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean).slice(0, 60) } : {}),
+    ...(patch.minRating !== undefined ? { minRating: Math.max(0, Math.min(5, Number(patch.minRating) || 4.7)) } : {}),
+    ...(patch.maxPrice !== undefined ? { maxPrice: Math.max(10, Math.min(5000, Number(patch.maxPrice) || 350)) } : {}),
+    ...(patch.maxItems !== undefined ? { maxItems: Math.max(10, Math.min(400, Math.floor(Number(patch.maxItems) || 160))) } : {}),
+    ...(patch.lastSyncAt !== undefined ? { lastSyncAt: patch.lastSyncAt } : {}),
+    ...(patch.lastSyncStats !== undefined ? { lastSyncStats: patch.lastSyncStats } : {}),
+  };
+  const p = getFeedConfigPath();
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const tmp = `${p}.tmp_${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(next), 'utf8');
+  fs.renameSync(tmp, p);
+  return next;
+}
+
+/**
+ * Monta link de afiliado preservando parâmetros oficiais da Shopee.
+ * Para links `shope.ee/an_redir` vindos do Datafeed CSV, anexa `affiliate_id` e `sub_id` quando configurados.
+ */
+function buildAffiliateUrl(rawUrl, affiliateId = '', subId = 'pyxie_hyperfokus') {
+  const clean = String(rawUrl || '').trim();
+  if (!clean || !/^https?:\/\//i.test(clean)) return clean;
+  try {
+    const u = new URL(clean);
+    if (u.hostname.includes('shope.ee') && u.pathname.includes('an_redir')) {
+      if (affiliateId && !u.searchParams.get('affiliate_id')) {
+        u.searchParams.set('affiliate_id', String(affiliateId));
+      }
+      if (subId && !u.searchParams.get('sub_id')) {
+        u.searchParams.set('sub_id', String(subId).slice(0, 50));
+      }
+    }
+    return u.toString();
+  } catch (_) {
+    return clean;
+  }
+}
+
+function formatBrl(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n) || n <= 0) return 'Confira na Shopee';
+  return `R$ ${n.toFixed(2).replace('.', ',')}`;
+}
+
+function normalizeSearch(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 /**
  * Lê todos os produtos do arquivo JSON com fallback seguro.
  */
@@ -29,7 +129,7 @@ function getAllItems() {
 function saveItems(items) {
   try {
     const tempPath = `${SHOPEE_FILE_PATH}.tmp_${Date.now()}`;
-    fs.writeFileSync(tempPath, JSON.stringify(items, null, 2), 'utf8');
+    fs.writeFileSync(tempPath, JSON.stringify(items), 'utf8');
     fs.renameSync(tempPath, SHOPEE_FILE_PATH);
     return true;
   } catch (err) {
@@ -465,6 +565,205 @@ function getHourlyStorePromo(timestamp = Date.now()) {
   return stores[index];
 }
 
+/**
+ * Importa produtos relevantes em streaming RFC-4180 direto do Datafeed CSV da Shopee Affiliate
+ * sem estourar memória nem disco da VPS (filtra linha a linha e mantém itens manuais intactos).
+ */
+async function syncFromDatafeed(opts = {}) {
+  const cfg = saveFeedConfig(opts);
+  const feedUrl = cfg.feedUrl;
+  if (!feedUrl || !/^https?:\/\//i.test(feedUrl)) {
+    return { success: false, error: 'URL do feed CSV inválida' };
+  }
+
+  const normalizedKeywords = (cfg.keywords || DEFAULT_FEED_KEYWORDS)
+    .map((k) => normalizeSearch(k))
+    .filter((k) => k.length >= 3);
+  const maxItems = Math.max(10, Math.min(400, Number(cfg.maxItems) || 160));
+  const perKeywordCap = Math.max(4, Math.ceil(maxItems / Math.max(1, normalizedKeywords.length)) + 3);
+  const minRating = Number(cfg.minRating) || 4.7;
+  const maxPrice = Number(cfg.maxPrice) || 350;
+
+  const ctrl = new AbortController();
+  const timeout = setTimeout(() => ctrl.abort(), 90000);
+  if (timeout.unref) timeout.unref();
+
+  let scannedRows = 0;
+  const matched = [];
+  const seenItemIds = new Set();
+  const keywordCounts = new Map();
+
+  try {
+    const res = await fetch(feedUrl, { signal: ctrl.signal, redirect: 'follow' });
+    if (!res.ok || !res.body) {
+      return { success: false, error: `Falha ao baixar feed CSV (HTTP ${res.status})` };
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let header = null;
+    let colIdx = {};
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    let pendingQuote = false;
+
+    const processRow = (cols) => {
+      if (!header) {
+        header = cols.map((h) => String(h || '').trim().toLowerCase());
+        colIdx = {
+          itemid: header.indexOf('itemid'),
+          title: header.indexOf('title'),
+          description: header.indexOf('description'),
+          sale_price: header.indexOf('sale_price'),
+          price: header.indexOf('price'),
+          discount: header.indexOf('discount_percentage'),
+          item_rating: header.indexOf('item_rating'),
+          shop_rating: header.indexOf('shop_rating'),
+          cat1: header.indexOf('global_category1'),
+          cat2: header.indexOf('global_category2'),
+          cat3: header.indexOf('global_category3'),
+          image: header.indexOf('image_link'),
+          shop_name: header.indexOf('shop_name'),
+          product_link: header.indexOf('product_link'),
+          short_link: header.findIndex((h) => h === 'product_short link' || h === 'product_short_link' || h === 'affiliate_link'),
+        };
+        return;
+      }
+      scannedRows += 1;
+      if (matched.length >= maxItems) return;
+
+      const itemid = String(cols[colIdx.itemid] || '').trim();
+      if (!itemid || seenItemIds.has(itemid)) return;
+
+      const title = String(cols[colIdx.title] || '').trim();
+      const image = String(cols[colIdx.image] || '').trim();
+      const rawShort = colIdx.short_link >= 0 ? String(cols[colIdx.short_link] || '').trim() : '';
+      const rawProd = colIdx.product_link >= 0 ? String(cols[colIdx.product_link] || '').trim() : '';
+      const rawLink = rawShort || rawProd;
+      if (!title || !image.startsWith('http') || !rawLink.startsWith('http')) return;
+
+      const rating = parseFloat(cols[colIdx.item_rating] || '0') || 0;
+      if (rating > 0 && rating < minRating) return;
+
+      const salePrice = parseFloat(cols[colIdx.sale_price] || cols[colIdx.price] || '0') || 0;
+      if (salePrice <= 0 || salePrice > maxPrice) return;
+
+      const cat1 = String(cols[colIdx.cat1] || '').trim();
+      const cat2 = String(cols[colIdx.cat2] || '').trim();
+      const cat3 = String(cols[colIdx.cat3] || '').trim();
+      const haystack = normalizeSearch(`${title} ${cat1} ${cat2} ${cat3}`);
+
+      const hitKw = normalizedKeywords.find((kw) => haystack.includes(kw));
+      if (!hitKw) return;
+
+      const kwCount = keywordCounts.get(hitKw) || 0;
+      if (kwCount >= perKeywordCap) return;
+
+      seenItemIds.add(itemid);
+      keywordCounts.set(hitKw, kwCount + 1);
+
+      const discount = parseInt(cols[colIdx.discount] || '0', 10) || 0;
+      const link = buildAffiliateUrl(rawLink, cfg.affiliateId, cfg.subIdPrefix || 'pyxie_hyperfokus');
+
+      matched.push({
+        id: `feed_${itemid}`,
+        itemid,
+        source: 'datafeed',
+        titulo: title.slice(0, 120),
+        titulo_en: title.slice(0, 120),
+        preco: formatBrl(salePrice),
+        preco_num: salePrice,
+        desconto: discount > 0 ? `${discount}% OFF` : '',
+        avaliacao: rating > 0 ? rating.toFixed(1) : '4.9',
+        tag: cat3 || cat2 || hitKw,
+        tag_en: cat3 || cat2 || hitKw,
+        categoria: `${cat1} ${cat2} ${cat3} ${hitKw}`.trim(),
+        vendas: discount > 0 ? `${discount}% OFF` : 'Destaque',
+        loja: String(cols[colIdx.shop_name] || 'Shopee Oficial').slice(0, 60),
+        taxa_comissao: 'Afiliado',
+        comissao: '',
+        productLink: rawProd,
+        link,
+        imagem: image,
+        active: true,
+        status: 'active',
+        lastChecked: Date.now(),
+      });
+    };
+
+    while (matched.length < maxItems) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value, { stream: true });
+      for (let i = 0; i < chunk.length; i++) {
+        const ch = chunk[i];
+        if (pendingQuote) {
+          pendingQuote = false;
+          if (ch === '"') {
+            field += '"';
+            continue;
+          }
+          inQuotes = false;
+        }
+        if (inQuotes) {
+          if (ch === '"') {
+            pendingQuote = true;
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(field);
+          field = '';
+        } else if (ch === '\n') {
+          row.push(field.endsWith('\r') ? field.slice(0, -1) : field);
+          field = '';
+          processRow(row);
+          row = [];
+          if (matched.length >= maxItems) break;
+        } else {
+          field += ch;
+        }
+      }
+    }
+    ctrl.abort();
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      clearTimeout(timeout);
+      return { success: false, error: err.message || 'Erro ao sincronizar feed CSV' };
+    }
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  // Preserva itens cadastrados manualmente e substitui apenas os antigos do datafeed
+  const existing = getAllItems();
+  const manualItems = existing.filter((i) => i.source !== 'datafeed');
+  const merged = [...manualItems, ...matched];
+  saveItems(merged);
+
+  const stats = {
+    scannedRows,
+    importedCount: matched.length,
+    manualPreserved: manualItems.length,
+    totalCatalog: merged.length,
+    hasAffiliateId: Boolean(cfg.affiliateId),
+  };
+  saveFeedConfig({ lastSyncAt: new Date().toISOString(), lastSyncStats: stats });
+
+  return { success: true, ...stats, items: merged, stats: getSummaryStats() };
+}
+
+function clearFeedItems() {
+  const existing = getAllItems();
+  const manualOnly = existing.filter((i) => i.source !== 'datafeed');
+  const removed = existing.length - manualOnly.length;
+  saveItems(manualOnly);
+  return { success: true, removed, remaining: manualOnly.length };
+}
+
 module.exports = {
   getAllItems,
   getItemById,
@@ -480,5 +779,10 @@ module.exports = {
   getSummaryStats,
   getStorePromos,
   getHourlyStorePromo,
+  getFeedConfig,
+  saveFeedConfig,
+  buildAffiliateUrl,
+  syncFromDatafeed,
+  clearFeedItems,
 };
 

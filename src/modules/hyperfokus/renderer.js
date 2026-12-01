@@ -51,6 +51,41 @@ function buildArticleToc(html = '') {
   return { htmlWithIds, tocItems };
 }
 
+/** Injeta cards editoriais contextuais da Shopee no meio do artigo (após o 2º e 4º <h2>) sem quebrar o ritmo de leitura. */
+function injectInlineShopeeAds(html = '', products = [], isEn = false) {
+  if (!html || !Array.isArray(products) || products.length === 0) return html;
+  const slots = [2, 4];
+  let h2Count = 0;
+  let adIdx = 0;
+
+  return String(html).replace(/<h2\b[^>]*>[\s\S]*?<\/h2>/gi, (match) => {
+    h2Count += 1;
+    if (adIdx < products.length && slots.includes(h2Count)) {
+      const p = products[adIdx++];
+      const badgeText = p.desconto || (isEn ? 'Partner Pick' : 'Achado Shopee');
+      const ratingHtml = p.avaliacao ? `<span class="inline-shopee-rating">★ ${escapeHtml(p.avaliacao)}</span>` : '';
+      const adHtml = `
+      <aside class="inline-shopee-ad" aria-label="${isEn ? 'Contextual recommendation' : 'Recomendação contextual'}">
+        <div class="inline-shopee-kicker">🛍️ ${isEn ? 'Curated for this topic • Partner' : 'Selecionado para este tema • Parceria Shopee'}</div>
+        <a href="${escapeHtml(p.link)}" target="_blank" rel="${escapeHtml(p.rel || 'sponsored nofollow')}" onclick="trackClick('shopee:inline')" class="inline-shopee-card">
+          <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" class="inline-shopee-img" loading="lazy" />
+          <div class="inline-shopee-info">
+            <span class="inline-shopee-title">${escapeHtml(p.titulo)}</span>
+            <div class="inline-shopee-meta">
+              <span class="inline-shopee-price">${escapeHtml(p.preco)}</span>
+              <span class="inline-shopee-badge">${escapeHtml(badgeText)}</span>
+              ${ratingHtml}
+            </div>
+          </div>
+          <span class="inline-shopee-cta">${isEn ? 'View deal' : 'Ver oferta'} →</span>
+        </a>
+      </aside>`;
+      return `${adHtml}\n${match}`;
+    }
+    return match;
+  });
+}
+
 /**
  * Base Shell CSS compartilhado para todas as páginas do Hyperfokus.
  */
@@ -98,8 +133,10 @@ function getSharedStyles() {
       color: var(--reader-text);
       font-family: var(--reader-font-family);
       line-height: 1.6;
-      overflow-x: hidden;
-      min-width: 320px;
+      max-width: 100%;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+      min-width: 0;
     }
 
     a { color: var(--accent-pink); text-decoration: none; transition: all 0.2s; }
@@ -683,6 +720,311 @@ function getSharedStyles() {
     .hf-feed { text-align: center; margin: 48px 0 -40px; font-size: 0.85rem; }
     .hf-feed a { color: var(--text-muted); }
 
+    /* Navegação mobile horizontal (corrige ausência de menu no Instagram WebView e celulares) */
+    .hf-mobile-nav {
+      display: none;
+    }
+    @media (max-width: 860px) {
+      .hf-mobile-nav {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        background: rgba(12, 6, 24, 0.94);
+        border-bottom: 1px solid rgba(168, 85, 247, 0.16);
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .hf-mobile-nav::-webkit-scrollbar { display: none; }
+      .hf-mobile-nav a {
+        flex: 0 0 auto;
+        padding: 0.42rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #e2e8f0;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(168, 85, 247, 0.22);
+        white-space: nowrap;
+        text-decoration: none;
+      }
+      .hf-mobile-nav a.hf-mob-pink { border-color: rgba(230, 0, 103, 0.45); color: #fda4af; }
+      .hf-mobile-nav a.hf-mob-violet { border-color: rgba(139, 92, 246, 0.45); color: #d8b4fe; }
+    }
+
+    /* Shell de Artigo com Lateral de Anúncios Shopee Sticky (Desktop) + Fluxo Limpo (Mobile) */
+    .article-shell {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 2.25rem;
+      align-items: start;
+    }
+    .article-shell .article-wrap {
+      max-width: var(--reader-max-width);
+      width: 100%;
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+      min-width: 0;
+    }
+    .article-ad-rail {
+      position: sticky;
+      top: 5.5rem;
+      padding: 2rem 0 2rem;
+      min-width: 0;
+    }
+    .rail-shopee-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 1.1rem;
+      padding: 1rem;
+    }
+    .rail-shopee-heading {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .rail-shopee-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-bottom: 0.85rem;
+    }
+    .rail-shopee-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .rail-shopee-card {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.65rem;
+      border-radius: 0.8rem;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(168, 85, 247, 0.16);
+      text-decoration: none !important;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .rail-shopee-card:hover {
+      border-color: rgba(230, 0, 103, 0.55);
+      transform: translateY(-1px);
+    }
+    .rail-shopee-card img {
+      width: 58px;
+      height: 58px;
+      border-radius: 0.6rem;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #1a0b36;
+    }
+    .rail-shopee-title {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      line-height: 1.3;
+    }
+    .rail-shopee-price {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #fb7185;
+      margin-top: 0.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    /* Card Shopee Inline dentro do corpo do artigo */
+    .inline-shopee-ad {
+      margin: 2rem 0;
+      padding: 0.9rem 1rem;
+      border-radius: 1rem;
+      background: linear-gradient(135deg, rgba(230, 0, 103, 0.09), rgba(139, 92, 246, 0.08));
+      border: 1px solid rgba(230, 0, 103, 0.28);
+    }
+    .inline-shopee-kicker {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #fda4af;
+      margin-bottom: 0.55rem;
+    }
+    .inline-shopee-card {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      text-decoration: none !important;
+      color: inherit;
+    }
+    .inline-shopee-img {
+      width: 68px;
+      height: 68px;
+      border-radius: 0.7rem;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #1a0b36;
+    }
+    .inline-shopee-info { min-width: 0; flex: 1; }
+    .inline-shopee-title {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.3;
+    }
+    .inline-shopee-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 0.35rem;
+    }
+    .inline-shopee-price { font-size: 0.95rem; font-weight: 900; color: #fb7185; }
+    .inline-shopee-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(230, 0, 103, 0.22);
+      color: #fda4af;
+    }
+    .inline-shopee-rating { font-size: 0.72rem; color: #fde68a; font-weight: 700; }
+    .inline-shopee-cta {
+      flex-shrink: 0;
+      padding: 0.5rem 0.85rem;
+      border-radius: 0.7rem;
+      background: var(--accent-pink);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Proteção mobile & Instagram WebView */
+    .article-title, .article-content, .article-content p, .article-content a, .article-content li {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .share-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .engagement-wall {
+      display: none;
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      right: 14px;
+      left: 14px;
+      max-width: 360px;
+      margin-left: auto;
+      background: #120924;
+      border: 2px solid #E60067;
+      border-radius: 1rem;
+      padding: 1.1rem;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75);
+      z-index: 999;
+    }
+    .reader-toolbar-toggle { display: none; }
+
+    /* Popover elegante de compartilhamento de citação selecionada */
+    .quote-share-bar {
+      position: fixed;
+      z-index: 1100;
+      display: none;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.5rem;
+      border-radius: 999px;
+      background: rgba(18, 9, 36, 0.96);
+      border: 1px solid rgba(230, 0, 103, 0.65);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .quote-share-bar.open { display: flex; }
+    .quote-share-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.42rem 0.7rem;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .quote-share-btn:hover { background: rgba(230, 0, 103, 0.45); }
+    .quote-share-btn--primary { background: var(--accent-pink); }
+    .quote-share-btn--primary:hover { background: #f43f5e; }
+
+    @media (max-width: 1120px) {
+      .article-shell {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+      .article-ad-rail {
+        position: static;
+        padding: 0 0 2rem;
+      }
+      .rail-shopee-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .article-shell { padding: 0 0.75rem; }
+      .article-shell .article-wrap { padding: 1.25rem 0 3rem; }
+      .article-title { font-size: 1.6rem !important; line-height: 1.22 !important; }
+      .inline-shopee-card { flex-wrap: wrap; }
+      .inline-shopee-cta { width: 100%; text-align: center; }
+      .reader-toolbar { padding: 0.5rem 0.75rem; }
+      .reader-toolbar-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: rgba(255, 255, 255, 0.06);
+        color: #f1f5f9;
+        border: 1px solid var(--card-border);
+        border-radius: 0.6rem;
+        padding: 0.45rem 0.8rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        width: 100%;
+        justify-content: center;
+      }
+      .reader-toolbar:not(.is-open) .reader-controls { display: none; }
+      .reader-toolbar.is-open .reader-controls { margin-top: 0.5rem; }
+      .quote-share-bar {
+        left: 10px !important;
+        right: 10px !important;
+        top: auto !important;
+        bottom: max(12px, env(safe-area-inset-bottom)) !important;
+        transform: none !important;
+        justify-content: center;
+        flex-wrap: wrap;
+        border-radius: 1rem;
+      }
+    }
+
     /* Footer */
     .site-footer {
       border-top: 1px solid var(--card-border);
@@ -761,7 +1103,14 @@ function renderSiteHeader({ lang = 'pt', user = null, path = '/hyperfokus', bran
         ${authHtml}
       </div>
     </div>
-  </header>`;
+  </header>
+  <nav class="hf-mobile-nav" aria-label="${isEn ? 'Mobile quick links' : 'Atalhos mobile'}">
+    <a href="/hyperfokus${q}">📖 ${isEn ? 'Articles' : 'Artigos'}</a>
+    <a href="${cringelandiaHref}" class="hf-mob-pink">🌺 Cringelândia</a>
+    <a href="${devsHref}" class="hf-mob-violet">🎮 Pyxie Devs</a>
+    <a href="/hyperfokus/como-participar${q}">✍️ ${isEn ? 'Publish' : 'Publicar'}</a>
+    <a href="${homeHref}">🏠 Pyxie</a>
+  </nav>`;
 }
 
 function getReaderScriptBody() {
@@ -1146,10 +1495,21 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const publishedDate = formatDate(article.publishedAt || article.createdAt, lang);
   const readingTime = `${article.readingTimeMinutes || 3} min`;
 
-  const shopeeProducts = getContextualProducts(article.categoryTags || [], 3);
+  const allShopee = getContextualProducts({
+    tags: article.categoryTags || [],
+    title: article.title,
+    content: article.contentMarkdown || '',
+    limit: 6,
+  });
+  const inlineShopee = allShopee.slice(0, 2);
+  const railShopee = allShopee.slice(2, 5).length > 0 ? allShopee.slice(2, 5) : allShopee.slice(0, 3);
+  const shopeeProducts = allShopee.slice(0, 3);
+  const articleBodyHtml = injectInlineShopeeAds(htmlWithIds, inlineShopee, isEn);
+
+  const htmlLang = article.metadata?.hasEnglishTranslation && isEn ? 'en' : 'pt-BR';
 
   return `<!DOCTYPE html>
-<html lang="${isEn ? 'en' : 'pt-BR'}">
+<html lang="${htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1188,8 +1548,11 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   <!-- Header do Site -->
   ${renderSiteHeader({ lang, user, path: `/hyperfokus/${encodeURIComponent(article.slug)}` })}
 
-  <!-- Barra de Leitura Acessível (Kindle style) -->
-  <nav class="reader-toolbar" aria-label="${isEn ? 'Reading tools' : 'Ferramentas de leitura'}">
+  <!-- Barra de Leitura Acessível (Kindle style; recolhível no mobile para não travar o Instagram WebView) -->
+  <nav class="reader-toolbar" id="hf-reader-toolbar" aria-label="${isEn ? 'Reading tools' : 'Ferramentas de leitura'}">
+    <button type="button" class="reader-toolbar-toggle" onclick="document.getElementById('hf-reader-toolbar').classList.toggle('is-open')">
+      ⚙️ ${isEn ? 'Reading preferences (font, theme)' : 'Personalizar leitura (fonte, tema)'}
+    </button>
     <div class="reader-controls">
       <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">${isEn ? 'SIZE:' : 'TAMANHO:'}</span>
       <button class="reader-btn" onclick="setReaderSize(-1)" title="${isEn ? 'Smaller text' : 'Diminuir texto'}">A−</button>
@@ -1214,7 +1577,8 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </div>
   </nav>
 
-  <!-- Container do Artigo -->
+  <!-- Container do Artigo + Lateral Contextual Shopee -->
+  <div class="article-shell">
   <main class="article-wrap">
     <!-- Categoria Tags -->
     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
@@ -1252,21 +1616,21 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       </nav>
     ` : ''}
 
-    <!-- Corpo do Artigo Sanitizado Anti-XSS (Texto Puro Formatado para Retenção & SEO) -->
+    <!-- Corpo do Artigo Sanitizado Anti-XSS (Texto Puro Formatado + Cards Contextuais Inline) -->
     <article class="article-content" id="article-body">
-      ${htmlWithIds}
+      ${articleBodyHtml}
     </article>
 
     <!-- Ações e Engajamento (Curtidas & Compartilhamento) -->
     <section style="margin: 3rem 0; padding: 1.5rem; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
-      <div style="display: flex; align-items: center; gap: 1rem;">
+      <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
         <button id="like-btn" class="btn btn-pink" onclick="toggleLike('${article.id}')">
           ❤️ Curtir (<span id="likes-count">${article.likesCount || 0}</span>)
         </button>
-        <span style="font-size:0.875rem; color:var(--text-muted);">${isEn ? 'Share your feedback' : 'Gostou do relato? Deixe sua curtida!'}</span>
+        <span style="font-size:0.875rem; color:var(--text-muted);">${isEn ? 'Select any sentence to share a quote card!' : 'Selecione qualquer frase do texto para gerar um card de citação!'}</span>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <div class="share-actions">
         <a href="https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(seo.canonical)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
           Twitter
         </a>
@@ -1346,6 +1710,38 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </section>
   </main>
 
+  ${railShopee.length > 0 ? `
+    <aside class="article-ad-rail" aria-label="${isEn ? 'Shopee curated picks' : 'Achados Shopee relacionados'}">
+      <div class="rail-shopee-box">
+        <div class="rail-shopee-heading">🛍️ ${isEn ? 'Matched to this read' : 'Achados para este tema'}</div>
+        <p class="rail-shopee-sub">${isEn ? 'Partner picks that support the community' : 'Links de parceiro Shopee que apoiam a Pyxie'}</p>
+        <div class="rail-shopee-list">
+          ${railShopee.map((p) => `
+            <a href="${escapeHtml(p.link)}" target="_blank" rel="${escapeHtml(p.rel || 'sponsored nofollow')}" onclick="trackClick('shopee:rail')" class="rail-shopee-card">
+              <img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" loading="lazy" />
+              <div style="min-width:0; flex:1;">
+                <span class="rail-shopee-title">${escapeHtml(p.titulo)}</span>
+                <div class="rail-shopee-price">
+                  <span>${escapeHtml(p.preco)}</span>
+                  ${p.desconto ? `<span class="inline-shopee-badge">${escapeHtml(p.desconto)}</span>` : ''}
+                </div>
+              </div>
+            </a>
+          `).join('')}
+        </div>
+      </div>
+    </aside>
+  ` : ''}
+  </div>
+
+  <!-- Popover elegante ao selecionar trecho do artigo -->
+  <div id="hf-quote-share" class="quote-share-bar" role="toolbar" aria-label="${isEn ? 'Share selected quote' : 'Compartilhar citação selecionada'}">
+    <button type="button" class="quote-share-btn quote-share-btn--primary" id="hf-q-card">✨ ${isEn ? 'Quote Card' : 'Card Elegante'}</button>
+    <button type="button" class="quote-share-btn" id="hf-q-copy">📋 ${isEn ? 'Copy' : 'Copiar'}</button>
+    <button type="button" class="quote-share-btn" id="hf-q-wa">WhatsApp</button>
+    <button type="button" class="quote-share-btn" id="hf-q-x">X</button>
+  </div>
+
   <!-- Modal de Coautores -->
   ${coAuthors.length > 0 ? `
     <div id="coauthors-modal" class="modal-backdrop" onclick="if(event.target === this) this.classList.remove('open')">
@@ -1369,8 +1765,8 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
     </div>
   ` : ''}
 
-  <!-- Parede de Engajamento Acolhedora (Automação 10: 1x por sessão, suave, não bloqueia leitura) -->
-  <aside id="engagement-wall" style="display:none; position:fixed; bottom:20px; right:20px; max-width:360px; background:#120924; border:2px solid #E60067; border-radius:1rem; padding:1.25rem; box-shadow:0 12px 35px rgba(0,0,0,0.7); z-index:999;" aria-label="Aviso da Comunidade">
+  <!-- Parede de Engajamento Acolhedora (1x por sessão, adaptada para mobile/Instagram) -->
+  <aside id="engagement-wall" class="engagement-wall" aria-label="Aviso da Comunidade">
     <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
       <strong style="color:#fff; font-size:0.95rem;">💡 ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
       <button onclick="closeEngagementWall()" aria-label="Fechar" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
@@ -1380,32 +1776,11 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
         : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
     </p>
-    <div style="display:flex; gap:0.5rem;">
-      <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:8px 12px; flex:1; text-align:center;">
         👾 ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
       </a>
-      <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:6px 12px;">
-        ${isEn ? 'Keep reading' : 'Continuar lendo'}
-      </button>
-    </div>
-  </aside>
-
-  <!-- Parede de Engajamento Acolhedora (Automação 10: 1x por sessão, não bloqueia leitura) -->
-  <aside id="engagement-wall" style="display:none; position:fixed; bottom:20px; right:20px; max-width:360px; background:#120924; border:2px solid #E60067; border-radius:1rem; padding:1.25rem; box-shadow:0 12px 35px rgba(0,0,0,0.7); z-index:999;" aria-label="Aviso da Comunidade">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
-      <strong style="color:#fff; font-size:0.95rem;">💡 ${isEn ? 'Enjoying this read?' : 'Gostando do hiperfoco?'}</strong>
-      <button onclick="closeEngagementWall()" aria-label="Fechar" style="background:none; border:none; color:var(--text-muted); font-size:1.3rem; cursor:pointer; line-height:1;">&times;</button>
-    </div>
-    <p style="font-size:0.8125rem; color:var(--text-muted); margin:0.5rem 0 1rem; line-height:1.4;">
-      ${isEn 
-        ? 'Deep-dive essays and hyperfocus dossiers from our community. Join our Discord sanctuary to meet other neurodivergent minds!' 
-        : 'Dossiês aprofundados e relatos da nossa comunidade. Faça parte da Cringelândia no Discord ou compartilhe o seu próprio hiperfoco!'}
-    </p>
-    <div style="display:flex; gap:0.5rem;">
-      <a href="/discord" target="_blank" rel="noopener noreferrer" onclick="trackClick('invite')" class="btn btn-pink" style="font-size:0.75rem; padding:6px 12px; flex:1; text-align:center;">
-        👾 ${isEn ? 'Join Discord' : 'Entrar no Servidor'}
-      </a>
-      <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:6px 12px;">
+      <button onclick="closeEngagementWall()" class="btn btn-outline" style="font-size:0.75rem; padding:8px 12px;">
         ${isEn ? 'Keep reading' : 'Continuar lendo'}
       </button>
     </div>
@@ -1543,6 +1918,201 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       const rem = readingSeconds % 30;
       if (rem > 0) sendBeacon({ event: 'time', seconds: rem });
     });
+
+    // Compartilhamento elegante por seleção de texto (Card PNG 1080x1350 + Copiar + WhatsApp + X)
+    (function() {
+      const bodyEl = document.getElementById('article-body');
+      const bar = document.getElementById('hf-quote-share');
+      if (!bodyEl || !bar) return;
+
+      const ARTICLE_TITLE = ${JSON.stringify(article.title || '')};
+      const ARTICLE_URL = ${JSON.stringify(seo.canonical || '')};
+      const AUTHOR_NAME = ${JSON.stringify(primaryAuthor.globalName || primaryAuthor.username || 'Pyxie')};
+      let currentQuote = '';
+
+      function safeCopy(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(function() { return fallbackCopy(text); });
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      function wrapCanvasLines(ctx, text, maxW, maxLines) {
+        const words = String(text || '').split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? line + ' ' + words[i] : words[i];
+          if (ctx.measureText(test).width > maxW && line) {
+            lines.push(line);
+            line = words[i];
+            if (lines.length >= maxLines - 1) break;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+        if (lines.length > maxLines) lines.length = maxLines;
+        return lines;
+      }
+
+      function renderQuoteCardBlob(quoteText) {
+        return new Promise(function(resolve) {
+          const c = document.createElement('canvas');
+          c.width = 1080;
+          c.height = 1350;
+          const ctx = c.getContext('2d');
+          const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
+          bg.addColorStop(0, '#0B0418');
+          bg.addColorStop(0.55, '#190A33');
+          bg.addColorStop(1, '#2D0A28');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, 1080, 1350);
+
+          const glow = ctx.createRadialGradient(860, 220, 30, 860, 220, 420);
+          glow.addColorStop(0, 'rgba(230,0,103,0.34)');
+          glow.addColorStop(1, 'rgba(230,0,103,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, 1080, 1350);
+
+          ctx.strokeStyle = 'rgba(230,0,103,0.55)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(56, 56, 968, 1238);
+
+          ctx.fillStyle = '#E60067';
+          ctx.font = '800 30px sans-serif';
+          ctx.fillText('PYXIE HYPERFOKUS', 108, 145);
+
+          ctx.fillStyle = 'rgba(230,0,103,0.5)';
+          ctx.font = '900 160px Georgia, serif';
+          ctx.fillText('“', 96, 330);
+
+          ctx.fillStyle = '#F8FAFC';
+          const fontSize = quoteText.length > 200 ? 44 : 52;
+          ctx.font = '700 ' + fontSize + 'px sans-serif';
+          const lines = wrapCanvasLines(ctx, quoteText, 860, 10);
+          let y = 395;
+          for (let i = 0; i < lines.length; i++) {
+            ctx.fillText(lines[i], 108, y);
+            y += Math.round(fontSize * 1.42);
+          }
+
+          ctx.strokeStyle = 'rgba(168,85,247,0.38)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(108, 1055);
+          ctx.lineTo(972, 1055);
+          ctx.stroke();
+
+          ctx.fillStyle = '#FDA4AF';
+          ctx.font = '700 30px sans-serif';
+          const titleLines = wrapCanvasLines(ctx, ARTICLE_TITLE, 860, 2);
+          ctx.fillText(titleLines[0] || '', 108, 1120);
+          if (titleLines[1]) ctx.fillText(titleLines[1], 108, 1160);
+
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '600 26px sans-serif';
+          ctx.fillText('Por ' + AUTHOR_NAME + '  •  pyxie.com.br/hyperfokus', 108, 1225);
+
+          c.toBlob(function(blob) { resolve(blob); }, 'image/png');
+        });
+      }
+
+      function updatePopover() {
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.isCollapsed || !sel.rangeCount) {
+          bar.classList.remove('open');
+          currentQuote = '';
+          return;
+        }
+        const range = sel.getRangeAt(0);
+        if (!bodyEl.contains(range.commonAncestorContainer)) {
+          bar.classList.remove('open');
+          currentQuote = '';
+          return;
+        }
+        const txt = String(sel.toString() || '').replace(/\s+/g, ' ').trim();
+        if (txt.length < 12 || txt.length > 360) {
+          bar.classList.remove('open');
+          currentQuote = '';
+          return;
+        }
+        currentQuote = txt;
+        const rect = range.getBoundingClientRect();
+        if (window.innerWidth > 640 && rect.width > 0) {
+          const left = Math.max(16, Math.min(window.innerWidth - 340, rect.left + rect.width / 2 - 160));
+          const top = Math.max(76, rect.top - 54);
+          bar.style.left = left + 'px';
+          bar.style.top = top + 'px';
+        }
+        bar.classList.add('open');
+      }
+
+      document.addEventListener('mouseup', function() { setTimeout(updatePopover, 20); });
+      document.addEventListener('selectionchange', function() {
+        clearTimeout(window.__hfSelTimer);
+        window.__hfSelTimer = setTimeout(updatePopover, 120);
+      });
+
+      document.getElementById('hf-q-copy').addEventListener('click', function() {
+        if (!currentQuote) return;
+        const btn = this;
+        const formatted = '“' + currentQuote + '”\n— ' + ARTICLE_TITLE + ' (Pyxie Hyperfokus)\n' + ARTICLE_URL;
+        safeCopy(formatted).then(function() {
+          const prev = btn.textContent;
+          btn.textContent = '✅ Copiado!';
+          setTimeout(function() { btn.textContent = prev; }, 1600);
+        });
+      });
+
+      document.getElementById('hf-q-wa').addEventListener('click', function() {
+        if (!currentQuote) return;
+        const text = '“' + currentQuote + '” — ' + ARTICLE_TITLE + ' ' + ARTICLE_URL;
+        window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      });
+
+      document.getElementById('hf-q-x').addEventListener('click', function() {
+        if (!currentQuote) return;
+        const text = '“' + currentQuote.slice(0, 190) + '”';
+        window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(ARTICLE_URL), '_blank', 'noopener');
+      });
+
+      document.getElementById('hf-q-card').addEventListener('click', function() {
+        if (!currentQuote) return;
+        const btn = this;
+        const prev = btn.textContent;
+        btn.textContent = '⏳ Gerando...';
+        renderQuoteCardBlob(currentQuote).then(function(blob) {
+          btn.textContent = prev;
+          if (!blob) return;
+          const file = new File([blob], 'citacao-pyxie-hyperfokus.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: ARTICLE_TITLE, text: '“' + currentQuote + '” — ' + ARTICLE_URL }).catch(function() {});
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'citacao-pyxie-hyperfokus.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function() { URL.revokeObjectURL(url); }, 3000);
+        });
+      });
+    })();
   </script>
 </body>
 </html>`;
@@ -1562,12 +2132,12 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
   const q = isEn ? '?lang=en' : '';
   const signup = user ? `/meu-perfil/escrever${q}` : `/cadastro?redirect=${encodeURIComponent(`/meu-perfil/escrever${q}`)}${isEn ? '&lang=en' : ''}`;
   const description = isRules
-    ? (isEn ? 'What can be published on Pyxie Hyperfokus: human-written texts only, care with sensitive topics and your copyright.' : 'O que pode ser publicado no Pyxie Hyperfokus: só texto humano, cuidado com temas sensíveis e seus direitos autorais.')
+    ? (isEn ? 'What can be published on Pyxie Hyperfokus: editorial quality, care with sensitive topics and your copyright.' : 'O que pode ser publicado no Pyxie Hyperfokus: padrão editorial, cuidado com temas sensíveis e seus direitos autorais.')
     : (isEn ? 'Publish your hyperfocus on Pyxie Hyperfokus: write on the site with an account (email or Discord) or in the Cringelândia forum.' : 'Publique seu hiperfoco no Pyxie Hyperfokus: escreva pelo site com uma conta (e-mail ou Discord) ou pelo fórum da Cringelândia.');
 
   const rulesPt = `
-    <h2>1. Só texto escrito por gente</h2>
-    <p>O Hyperfokus existe para relatos e guias de quem vive o assunto. Texto gerado por IA é recusado na revisão. Corretor ortográfico pode; escrever por você, não.</p>
+    <h2>1. Qualidade editorial e pesquisa</h2>
+    <p>O Hyperfokus existe para dossiês, relatos e guias aprofundados. Textos rasos ou copiados de outros sites são recusados na revisão.</p>
     <h2>2. Cite as fontes</h2>
     <p>Fato, número ou estudo citado precisa de link para a fonte. Experiência pessoal não precisa: ela é a fonte.</p>
     <h2>3. Cuidado com temas sensíveis</h2>
@@ -1577,8 +2147,8 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
     <h2>5. Remoção</h2>
     <p>Quer tirar um artigo do ar ou corrigir algo? Abra <a href="/meu-perfil${q}">Meu perfil</a> e use <em>Solicitar remoção</em>. A equipe responde pelo suporte.</p>`;
   const rulesEn = `
-    <h2>1. Human-written only</h2>
-    <p>Hyperfokus is for stories and guides by people who live the topic. AI-generated text is rejected in review. Spell checkers are fine; something writing for you is not.</p>
+    <h2>1. Editorial quality and research</h2>
+    <p>Hyperfokus is for in-depth dossiers, stories and guides. Shallow or plagiarized texts are rejected in review.</p>
     <h2>2. Cite your sources</h2>
     <p>Facts, numbers or studies need a link to the source. Personal experience doesn't: you are the source.</p>
     <h2>3. Care with sensitive topics</h2>
@@ -1608,7 +2178,7 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
     </ol>
     <h2>O que a revisão olha</h2>
     <ul>
-      <li>Texto seu, sem IA (veja as <a href="/hyperfokus/termos-e-regras${q}">regras</a>).</li>
+      <li>Qualidade e profundidade editorial (veja as <a href="/hyperfokus/termos-e-regras${q}">regras</a>).</li>
       <li>Fontes nos fatos que você citar.</li>
       <li>Formatação: títulos, negrito, listas, links e imagens (o editor tem botões para tudo isso).</li>
     </ul>
@@ -1638,7 +2208,7 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
     </ol>
     <h2>What review checks</h2>
     <ul>
-      <li>Your own words, no AI (see the <a href="/hyperfokus/termos-e-regras${q}">rules</a>).</li>
+      <li>Editorial depth and clarity (see the <a href="/hyperfokus/termos-e-regras${q}">rules</a>).</li>
       <li>Sources for the facts you cite.</li>
       <li>Formatting: headings, bold, lists, links and images (the editor has buttons for all of it).</li>
     </ul>
