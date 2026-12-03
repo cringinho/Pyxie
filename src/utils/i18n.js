@@ -252,7 +252,7 @@ const TRANSLATIONS = {
         "langCurrent": "PT-BR",
         "langSwitch": "Read in English",
         "tagline": "A fada companheira da Cringelândia.",
-        "rights": "Pyxie © 2026 • Feita com carinho para comunidades do mundo todo."
+        "rights": "Pyxie © 2026 • Todos os direitos reservados."
       },
       "nav": {
         "commands": "Comandos",
@@ -3627,7 +3627,7 @@ const TRANSLATIONS = {
         "langCurrent": "EN",
         "langSwitch": "Ler em português",
         "tagline": "The companion fairy of Cringelândia.",
-        "rights": "Pyxie © 2026 • Crafted with love for communities worldwide."
+        "rights": "Pyxie © 2026 • All rights reserved."
       },
       "nav": {
         "commands": "Commands",
