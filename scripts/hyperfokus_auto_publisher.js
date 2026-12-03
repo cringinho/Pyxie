@@ -58,6 +58,21 @@ async function runScheduledPublish({
     return { action: 'noop', reason: 'no_due_article', pendingCount: queue.articles.filter((a) => a.status === 'PENDING').length };
   }
 
+  // Trava idempotente local: se o artigo já foi publicado e anunciado no #radar, apenas sincroniza a fila
+  try {
+    const articleStore = require('../src/modules/hyperfokus/articleStore');
+    const existing = articleStore.getArticleBySlug(due.slug);
+    if (existing && existing.status === 'PUBLISHED' && existing.metadata?.radarAnnouncedAt) {
+      due.status = 'PUBLISHED';
+      due.publishedAt = due.publishedAt || new Date(existing.publishedAt || nowMs).toISOString();
+      due.publishedArticleId = existing.id;
+      due.radarMessageId = existing.metadata.radarMessageId || due.radarMessageId || null;
+      delete due.lastError;
+      saveQueue(queue, queueFile);
+      return { action: 'synced_already_published', slug: due.slug, articleId: existing.id };
+    }
+  } catch (_) {}
+
   if (dryRun) {
     return { action: 'dry_run', slug: due.slug, title: due.title, publishAt: due.publishAt };
   }

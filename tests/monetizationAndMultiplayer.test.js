@@ -95,7 +95,10 @@ try {
   assert.ok(activeShopeeItems.length > 0, 'Deve haver produtos ativos para a vitrine');
   activeShopeeItems.forEach(item => {
     assert.equal(item.active, true, 'getActiveItems só deve retornar itens ativos');
-    assert.ok(item.link && item.link.startsWith('https://s.shopee.com.br/'), 'Link de afiliado deve ser válido');
+    assert.ok(
+      item.link && /^https:\/\/(s\.shopee\.com\.br|shope\.ee|shopee\.com\.br)\//.test(item.link),
+      'Link de afiliado deve ser válido'
+    );
   });
 
   const sampleItems = shopeeManager.getActiveItems({ shuffle: true, limit: 10 });

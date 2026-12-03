@@ -2,9 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const economyFile = path.join(__dirname, '..', 'data', 'economy.json');
-const settingsFile = path.join(__dirname, '..', 'data', 'settings.json');
-const marriageFile = path.join(__dirname, '..', 'data', 'marriages.json');
+const dataDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', 'data');
+const economyFile = path.join(dataDir, 'economy.json');
+const settingsFile = path.join(dataDir, 'settings.json');
+const marriageFile = path.join(dataDir, 'marriages.json');
 const originalEconomy = fs.existsSync(economyFile) ? fs.readFileSync(economyFile, 'utf8') : '{}';
 // Numa pasta data/ limpa o arquivo ainda não existe (o database.js cria ao carregar).
 const originalSettings = fs.existsSync(settingsFile) ? fs.readFileSync(settingsFile, 'utf8') : null;
