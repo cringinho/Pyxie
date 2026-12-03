@@ -1,0 +1,162 @@
+{
+  "peca": "insignia_natal_2026",
+  "ok": true,
+  "resumo": {
+    "P10 paleta": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P3 simetria": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P2 dentro_quadro": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P4 circulo": {
+      "total": 3,
+      "reprovados": 0
+    },
+    "P1 centro": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P2 dentro": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P6 paridade": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "P11 orfaos": {
+      "total": 1,
+      "reprovados": 0
+    },
+    "Q_pixel": {
+      "total": 1,
+      "reprovados": 0
+    }
+  },
+  "itens": [
+    {
+      "cores": 14,
+      "maximo": 14,
+      "pixels_semitransparentes": 0,
+      "ok": true,
+      "portao": "P10 paleta",
+      "nome": "insignia"
+    },
+    {
+      "eixos": "h",
+      "w": 33,
+      "h": 33,
+      "esq_dir_diferentes": 0,
+      "ok": true,
+      "portao": "P3 simetria",
+      "nome": "insignia_h"
+    },
+    {
+      "pixels_na_borda": 0,
+      "margem_px": 1,
+      "ok": true,
+      "portao": "P2 dentro_quadro",
+      "nome": "insignia"
+    },
+    {
+      "raio": 14,
+      "centro_px": [
+        16,
+        16
+      ],
+      "pixels_diferentes_do_ponto_medio": 0,
+      "8_octantes": true,
+      "ok": true,
+      "portao": "P4 circulo",
+      "nome": "aro_ouro_r14"
+    },
+    {
+      "raio": 12,
+      "centro_px": [
+        16,
+        16
+      ],
+      "pixels_diferentes_do_ponto_medio": 0,
+      "8_octantes": true,
+      "ok": true,
+      "portao": "P4 circulo",
+      "nome": "chanfro_r12"
+    },
+    {
+      "raio": 11,
+      "centro_px": [
+        16,
+        16
+      ],
+      "pixels_diferentes_do_ponto_medio": 0,
+      "8_octantes": true,
+      "ok": true,
+      "portao": "P4 circulo",
+      "nome": "miolo_r11"
+    },
+    {
+      "alvo": [
+        16.5,
+        16.5
+      ],
+      "retangulo_dx": 0.0,
+      "retangulo_dy": 0.0,
+      "media_dx": 0.0,
+      "media_dy": 0.715,
+      "ok": true,
+      "portao": "P1 centro",
+      "nome": "arvore_estrela"
+    },
+    {
+      "pixels_fora_da_margem": 0,
+      "margem_px": 1,
+      "ok": true,
+      "portao": "P2 dentro",
+      "nome": "arvore_estrela"
+    },
+    {
+      "miolo": [
+        23,
+        23
+      ],
+      "filho": [
+        15,
+        21
+      ],
+      "sobra": [
+        8,
+        2
+      ],
+      "ok": true,
+      "portao": "P6 paridade",
+      "nome": "arvore_estrela"
+    },
+    {
+      "componentes": 1,
+      "tamanhos": [
+        741
+      ],
+      "orfaos_le2px": 0,
+      "ok": true,
+      "portao": "P11 orfaos",
+      "nome": "silhueta"
+    },
+    {
+      "bbox_wh": [
+        31,
+        31
+      ],
+      "bbox_fill": 0.7711,
+      "outline_closed_ratio": 1.0,
+      "ok": true,
+      "portao": "Q_pixel",
+      "nome": "bbox_fill_e_outline"
+    }
+  ]
+}

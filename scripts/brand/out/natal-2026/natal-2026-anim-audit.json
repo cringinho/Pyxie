@@ -1,0 +1,172 @@
+{
+  "relatorio": {
+    "peca": "insignia_natal_2026_animada",
+    "ok": true,
+    "resumo": {
+      "P9 quadros": {
+        "total": 2,
+        "reprovados": 0
+      },
+      "P10 paleta": {
+        "total": 3,
+        "reprovados": 0
+      },
+      "P12 anti_strobe": {
+        "total": 1,
+        "reprovados": 0
+      }
+    },
+    "itens": [
+      {
+        "quadros": 8,
+        "tamanhos": [
+          [
+            33,
+            33
+          ]
+        ],
+        "linha_do_pe": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "variacao_pe_px": 0,
+        "ok": true,
+        "portao": "P9 quadros",
+        "nome": "pisca_33x33"
+      },
+      {
+        "quadros": 28,
+        "tamanhos": [
+          [
+            96,
+            96
+          ]
+        ],
+        "linha_do_pe": [
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95
+        ],
+        "variacao_pe_px": 0,
+        "ok": true,
+        "portao": "P9 quadros",
+        "nome": "gacha_96x96"
+      },
+      {
+        "cores": 19,
+        "maximo": 32,
+        "pixels_semitransparentes": 0,
+        "ok": true,
+        "portao": "P10 paleta",
+        "nome": "pisca_f0"
+      },
+      {
+        "cores": 10,
+        "maximo": 32,
+        "pixels_semitransparentes": 0,
+        "ok": true,
+        "portao": "P10 paleta",
+        "nome": "gacha_pico_f9"
+      },
+      {
+        "pisca_semitransparentes": 0,
+        "gacha_semitransparentes": 0,
+        "ok": true,
+        "portao": "P10 paleta",
+        "nome": "zero_semi_todos_quadros"
+      },
+      {
+        "pisca_toggle_hz": 2.78,
+        "gacha_showcase_hz": 1.72,
+        "ok": true,
+        "portao": "P12 anti_strobe",
+        "nome": "taxa_alternancia"
+      }
+    ]
+  },
+  "gifs": [
+    {
+      "file": "E:\\Projetos em Andamento\\Pyxie\\public\\assets\\badges\\natal-2026-pisca-33px.gif",
+      "header": "GIF89a",
+      "frames": 8,
+      "size_px": [
+        33,
+        33
+      ],
+      "palette_colors": 20,
+      "bytes": 9217,
+      "kb": 9.0,
+      "transparent": true
+    },
+    {
+      "file": "E:\\Projetos em Andamento\\Pyxie\\public\\assets\\badges\\natal-2026-pisca-132px.gif",
+      "header": "GIF89a",
+      "frames": 8,
+      "size_px": [
+        132,
+        132
+      ],
+      "palette_colors": 20,
+      "bytes": 21960,
+      "kb": 21.45,
+      "transparent": true
+    },
+    {
+      "file": "E:\\Projetos em Andamento\\Pyxie\\public\\assets\\badges\\natal-2026-pisca-264px.gif",
+      "header": "GIF89a",
+      "frames": 8,
+      "size_px": [
+        264,
+        264
+      ],
+      "palette_colors": 20,
+      "bytes": 41648,
+      "kb": 40.67,
+      "transparent": true
+    },
+    {
+      "file": "E:\\Projetos em Andamento\\Pyxie\\public\\assets\\badges\\natal-2026-gacha.gif",
+      "header": "GIF89a",
+      "frames": 28,
+      "size_px": [
+        384,
+        384
+      ],
+      "palette_colors": 28,
+      "bytes": 291487,
+      "kb": 284.66,
+      "transparent": false
+    }
+  ]
+}

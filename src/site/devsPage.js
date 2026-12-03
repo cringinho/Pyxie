@@ -379,7 +379,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <meta name="twitter:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=4" />
   <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
   <link rel="icon" type="image/png" href="/assets/brand/pyxie-devs-icon.png?v=3" />
-  <link rel="preload" as="image" href="/assets/brand/pyxie-mascot-animated.gif?v=5" type="image/gif" />
+  <link rel="preload" as="image" href="/assets/brand/pyxie-hero.webp" type="image/webp" />
   <link rel="stylesheet" href="/css/fonts.css" />
   <link rel="stylesheet" href="/css/site.css?v=1" />
   <style>
@@ -484,8 +484,8 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
       <figure class="mascot" style="margin:0">
         <p class="bubble">${escapeHtml(c.bubble)}</p>
         <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="/assets/brand/pyxie-mascot-wink.png?v=5" />
-          <img src="/assets/brand/pyxie-mascot-animated.gif?v=5" width="256" height="320" style="image-rendering:pixelated" fetchpriority="high" alt="${escapeHtml(c.heroAlt)}" />
+          <source srcset="/assets/brand/pyxie-hero.webp" type="image/webp" />
+          <img src="/assets/brand/pyxie-hero.png" width="256" height="320" fetchpriority="high" alt="${escapeHtml(c.heroAlt)}" />
         </picture>
       </figure>
     </section>
