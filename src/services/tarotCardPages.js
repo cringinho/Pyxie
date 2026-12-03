@@ -30,7 +30,7 @@ const COPY = {
     home: 'Início',
     tarot: 'Tarot',
     hub: 'As 78 cartas',
-    cardTitle: '{name} no Tarot: Amor, Trabalho, Invertida e Sim/Não • Pyxie',
+    cardTitle: '{name} no Tarot: Significado, Amor e Conselho',
     cardH1: '{name}: significado da carta no Tarot',
     cardIntro: '{name} é {position}. Palavras-chave: {keywords}.',
     positionNumbered: 'a carta {num} {group}',
@@ -82,7 +82,7 @@ const COPY = {
     home: 'Home',
     tarot: 'Tarot',
     hub: 'All 78 cards',
-    cardTitle: '{name} Tarot Meaning: Love, Career, Reversed (Rx) & Yes/No',
+    cardTitle: '{name} Tarot Card Meaning & Advice',
     cardH1: '{name} tarot card meaning',
     cardIntro: '{name} is {position}. Keywords: {keywords}.',
     positionNumbered: 'card {num} {group}',
@@ -249,6 +249,9 @@ function renderHead({ lang, title, description, canonical, ptUrl, enUrl, image, 
   return `<!doctype html>
 <html lang="${copy.htmlLang}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
@@ -320,8 +323,11 @@ function renderCardPage(baseCard, lang = 'pt') {
   const isNumbered = /^(0|[IVXL]+)$/.test(String(baseCard.num));
   const position = fill(isNumbered ? copy.positionNumbered : copy.positionCourt, { num: card.num, group });
   const intro = fill(copy.cardIntro, { name, position, keywords });
-  const title = fill(copy.cardTitle, { name });
-  const description = truncate(`${intro} ${card.upright}`, 158);
+  const title = truncate(fill(copy.cardTitle, { name }), 60);
+  const rawDesc = lang === 'en'
+    ? `${name} Tarot card meaning: ${card.upright} Explore love, career, reversed (Rx), Yes or No, and practical advice.`
+    : `Significado de ${name} no Tarot: ${card.upright} Veja amor, trabalho, invertida (Rx), Sim ou Não e conselho prático.`;
+  const description = truncate(rawDesc, 155);
   const canonical = cardUrl(baseCard, lang);
   const image = cardImageUrl(baseCard, lang);
   const imageAlt = fill(copy.imageAlt, { name });
@@ -404,6 +410,20 @@ function renderCardPage(baseCard, lang = 'pt') {
       <article>
         <h1>${escapeHtml(fill(copy.cardH1, { name }))}</h1>
         <p class="intro">${escapeHtml(intro)}</p>
+
+        <section class="panel" aria-label="${lang === 'en' ? 'Quick 3-point summary' : 'Resumo em 3 pontos'}">
+          <h2>${lang === 'en' ? '⚡ In 10 seconds' : '⚡ Em 10 segundos'}</h2>
+          <ul class="reflect-list" style="margin-top:6px;">
+            <li><strong>${lang === 'en' ? 'Core message:' : 'Recado central:'}</strong> ${escapeHtml(truncate(card.upright, 110))}</li>
+            <li><strong>${lang === 'en' ? 'Yes or No:' : 'Sim ou Não:'}</strong> <span class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}</span> · ${escapeHtml(guide.elementEmoji)} ${escapeHtml(guide.element)}</li>
+            <li><strong>${lang === 'en' ? 'Watch out (Rx):' : 'Atenção (Invertida):'}</strong> ${escapeHtml(truncate(card.reversed, 100))}</li>
+          </ul>
+          <div class="actions" style="margin-top:12px;">
+            <a class="btn btn-primary" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>
+            <a class="btn btn-ghost" href="/hyperfokus">${escapeHtml(copy.hyperfokusCta)}</a>
+            <a class="btn btn-ghost" href="${q}/cringelandia">${lang === 'en' ? '💜 Join Discord' : '💜 Comunidade Discord'}</a>
+          </div>
+        </section>
 
         <section class="panel">
           <h2>${escapeHtml(copy.quickFacts)}</h2>

@@ -22,8 +22,11 @@ const {
   renderPartnerFormPage,
 } = require('../modules/hyperfokus/renderer');
 const { checkWriter } = require('../services/cringelandiaMembership');
-const { generateBlogRssXml, generateSitemapXml } = require('../modules/hyperfokus/seoEngine');
+const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml } = require('../modules/hyperfokus/seoEngine');
 const { generateOgCard, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
+const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/toolsPages');
+const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
+const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
 
 const OWNER_ID = '214153735281180673';
 
@@ -61,6 +64,73 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     return res.send(generateBlogRssXml(lang));
   });
 
+  // 1b. RSS dedicado do Hyperfokus para Pinterest (Pins verticais 1000x1500 PNG)
+  router.get('/hyperfokus/rss-pinterest.xml', (req, res) => {
+    res.setHeader('Content-Type', 'application/rss+xml; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 1800));
+    return res.send(generateHyperfokusPinterestRssXml());
+  });
+
+  // 1c. Ferramentas Gratuitas Interativas (Cartão de Crise, Bateria Social, Timer Foco TDAH)
+  router.get('/hyperfokus/ferramentas', (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 1800));
+    return res.send(renderToolsHubPage());
+  });
+
+  router.get('/hyperfokus/ferramentas/:slug', (req, res) => {
+    const html = renderToolBySlug(req.params.slug);
+    if (!html) return res.status(404).send('Ferramenta não encontrada');
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 1800));
+    return res.send(html);
+  });
+
+  // 1d. Glossário SEO de Neurodivergência (32 termos)
+  router.get('/hyperfokus/glossario', (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 3600));
+    return res.send(renderGlossaryHubPage());
+  });
+
+  router.get('/hyperfokus/glossario/:slug', (req, res) => {
+    const html = renderGlossaryTermPage(req.params.slug);
+    if (!html) return res.status(404).send('Termo não encontrado');
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 3600));
+    return res.send(html);
+  });
+
+  // 1e. Webhook opcional para salvar o Pulso Diário SEO (Apps Script GSC + GA4) na VPS
+  router.post('/api/seo/pulse', express.json({ limit: '256kb' }), (req, res) => {
+    const expectedToken = String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
+    if (!expectedToken) return res.status(503).json({ success: false, error: 'token_not_configured' });
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+    const provided = String(req.headers['x-agent-token'] || bearer || '').trim();
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expectedToken);
+    if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ success: false, error: 'unauthorized' });
+    }
+    const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
+    const pulseFile = path.join(baseDir, 'hyperfokus', 'seo_pulses.json');
+    const store = readJson(pulseFile, { pulses: [] });
+    if (!Array.isArray(store.pulses)) store.pulses = [];
+    const entry = {
+      receivedAt: new Date().toISOString(),
+      period: req.body?.period || null,
+      summary: req.body?.summary || null,
+      opportunities: Array.isArray(req.body?.opportunities) ? req.body.opportunities.slice(0, 30) : [],
+      topPages: Array.isArray(req.body?.topPages) ? req.body.topPages.slice(0, 30) : [],
+      tasks: Array.isArray(req.body?.tasks) ? req.body.tasks.slice(0, 10) : [],
+    };
+    store.pulses.unshift(entry);
+    store.pulses = store.pulses.slice(0, 90);
+    writeJsonAtomic(pulseFile, store);
+    return res.status(201).json({ success: true, stored: store.pulses.length, receivedAt: entry.receivedAt });
+  });
+
   // 2. Sitemap dedicado do Hyperfokus
   router.get(['/sitemap-hyperfokus.xml', '/hyperfokus/sitemap.xml'], (req, res) => {
     res.setHeader('Content-Type', 'application/xml; charset=UTF-8');
@@ -83,13 +153,13 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     return res.send(renderStaticInfoPage({ pageKey: 'termos-e-regras', lang, user: req.account || null }));
   });
 
-  // 4. Imagens Dinâmicas (OG 1200x630, Pinterest Pin 1000x1500 e Share Watermark)
+  // 4. Imagens Dinâmicas (OG 1200x630 PNG, Pinterest Pin 1000x1500 PNG e Share Watermark)
   router.get('/api/hyperfokus/og/:id', async (req, res) => {
     try {
       const art = articleStore.getArticleById(req.params.id) || articleStore.getArticleBySlug(req.params.id);
       if (!art) return res.status(404).send('Not found');
       const buffer = await generateOgCard(art);
-      res.setHeader('Content-Type', 'image/webp');
+      res.setHeader('Content-Type', 'image/png');
       res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
       return res.send(buffer);
     } catch (err) {
@@ -103,7 +173,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       const art = articleStore.getArticleById(req.params.id) || articleStore.getArticleBySlug(req.params.id);
       if (!art) return res.status(404).send('Not found');
       const buffer = await generatePinterestPin(art);
-      res.setHeader('Content-Type', 'image/webp');
+      res.setHeader('Content-Type', 'image/png');
       res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
       return res.send(buffer);
     } catch (err) {

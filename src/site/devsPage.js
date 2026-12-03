@@ -195,7 +195,7 @@ const SANCTUM = {
       poster: '/assets/devs/sanctum/rocklings-dance-poster.webp',
       posterJpg: '/assets/devs/sanctum/rocklings-dance-poster.jpg',
       seconds: 30,
-      uploadDate: '2026-11-20',
+      uploadDate: '2026-11-20T12:00:00-03:00',
     },
   ],
 };
@@ -351,6 +351,9 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   return `<!DOCTYPE html>
 <html lang="${meta.htmlLang}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>${escapeHtml(c.title)}</title>

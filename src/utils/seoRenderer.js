@@ -16,17 +16,17 @@ const SEO_CONFIG = {
     file: 'index.html',
     canonical: 'https://pyxie.com.br/',
     pt: {
-      title: 'Pyxie • Pyxie Devs, Cringelândia e o blog Hyperfokus',
-      description: 'A casa da Pyxie: a Pyxie Devs, grupo de jogos no Roblox, e a Cringelândia, comunidade brasileira de autoajuda no Discord com o blog Hyperfokus.',
-      ogTitle: 'Pyxie • Pyxie Devs, Cringelândia e o blog Hyperfokus',
-      ogDesc: 'Jogos no Roblox com a Pyxie Devs; acolhimento na Cringelândia, comunidade brasileira de autoajuda no Discord, e textos no blog Hyperfokus.',
+      title: 'Pyxie: Tarot Online, Quizzes e Blog Hyperfokus',
+      description: 'Explore o ecossistema Pyxie: leituras de Tarot online, quiz das 16 profissões, artigos do blog Hyperfokus e a comunidade Cringelândia. Acesse grátis!',
+      ogTitle: 'Pyxie: Tarot Online, Quizzes e Blog Hyperfokus',
+      ogDesc: 'Explore o ecossistema Pyxie: leituras de Tarot online, quiz das 16 profissões, artigos do blog Hyperfokus e a comunidade Cringelândia. Acesse grátis!',
       locale: 'pt_BR'
     },
     en: {
-      title: 'Pyxie • Pyxie Devs, Cringelândia and the Hyperfokus blog',
-      description: "Pyxie's home on the internet: Pyxie Devs, a Roblox game development group, and Cringelândia, a Brazilian self-help community on Discord with the Hyperfokus blog.",
-      ogTitle: 'Pyxie • Pyxie Devs, Cringelândia and the Hyperfokus blog',
-      ogDesc: 'Roblox games with Pyxie Devs; support at Cringelândia, a Brazilian self-help community on Discord, and stories on the Hyperfokus blog.',
+      title: 'Pyxie: Free Tarot Meanings, Quizzes & Community',
+      description: 'Discover Pyxie: interactive Tarot card meanings, personality quizzes, Hyperfokus guides, and our Discord community. Start your reading free today.',
+      ogTitle: 'Pyxie: Free Tarot Meanings, Quizzes & Community',
+      ogDesc: 'Discover Pyxie: interactive Tarot card meanings, personality quizzes, Hyperfokus guides, and our Discord community. Start your reading free today.',
       imageAlt: 'Pyxie, the mascot, next to the Pyxie Devs, Cringelândia and Hyperfokus brands',
       locale: 'en_US'
     }

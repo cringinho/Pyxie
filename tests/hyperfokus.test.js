@@ -389,14 +389,14 @@ const sharp = require('sharp');
 const ogMeta = await sharp(ogCardBuffer).metadata();
 assert.equal(ogMeta.width, 1200, 'OG Card deve ter largura exata de 1200 px');
 assert.equal(ogMeta.height, 630, 'OG Card deve ter altura exata de 630 px');
-assert.equal(ogMeta.format, 'webp', 'OG Card deve estar otimizado em formato WebP');
+assert.equal(ogMeta.format, 'png', 'OG Card deve estar em formato PNG');
 
 const pinBuffer = await imageCards.generatePinterestPin(sampleArt);
 assert.ok(Buffer.isBuffer(pinBuffer), 'Pinterest Pin deve retornar um Buffer');
 const pinMeta = await sharp(pinBuffer).metadata();
 assert.equal(pinMeta.width, 1000, 'Pinterest Pin deve ter largura de 1000 px');
 assert.equal(pinMeta.height, 1500, 'Pinterest Pin deve ter altura de 1500 px (2:3)');
-assert.equal(pinMeta.format, 'webp', 'Pinterest Pin deve estar em WebP');
+assert.equal(pinMeta.format, 'png', 'Pinterest Pin deve estar em PNG');
 
 const watermarkedBuffer = await imageCards.generateWatermarkedShareImage(ogCardBuffer);
 assert.ok(Buffer.isBuffer(watermarkedBuffer), 'Imagem compartilhável deve ter marca d\'água');

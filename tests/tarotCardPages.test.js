@@ -90,7 +90,8 @@ assert.ok(ptHtml.includes('/assets/tarot/cards/card_01.jpg'), 'PT usa a arte est
 const enHtml = pages.renderCardPage(TAROT_CATALOG[0], 'en');
 assert.ok(enHtml.includes('The Fool tarot card meaning'));
 assert.ok(enHtml.includes('/api/tarot/card-image?id=major_00&amp;lang=en'), 'EN usa a arte com textos em inglês (& escapado no atributo).');
-assert.ok(!/<script>(?!.*ld\+json)/.test(ptHtml), 'Página sem JavaScript de cliente.');
+assert.ok(ptHtml.includes('G-T4CBHKWHH6'), 'GA4 presente nas páginas de cartas de Tarot.');
+assert.ok(!/<script>(?!.*G-T4CBHKWHH6)/.test(ptHtml), 'Página sem JavaScript de cliente além do GA4.');
 console.log('  ✅ 2. 156 páginas de carta auditadas (H1, canonical, hreflang, OG, Twitter, JSON-LD, alt e description).');
 
 // 3. Índice

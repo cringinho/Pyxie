@@ -1631,6 +1631,9 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080410">
@@ -2026,6 +2029,9 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   return `<!DOCTYPE html>
 <html lang="${htmlLang}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#080410">
@@ -2873,6 +2879,9 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
@@ -2937,6 +2946,9 @@ function renderLoginPage({ lang = 'pt', redirect = '/meu-perfil', error = null, 
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Login • Pyxie Hyperfokus' : 'Entrar • Pyxie Hyperfokus'}</title>
@@ -3095,6 +3107,9 @@ function renderRegisterPage({ lang = 'pt', redirect = '/meu-perfil', error = nul
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Create Account • Pyxie Hyperfokus' : 'Criar Conta • Pyxie Hyperfokus'}</title>
@@ -3257,6 +3272,9 @@ function renderProfilePage({ account, stats, lang = 'pt', message = null, error 
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'My Profile • Pyxie Hyperfokus' : 'Meu Perfil • Pyxie Hyperfokus'}</title>
@@ -3655,6 +3673,9 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Write Article • Pyxie Hyperfokus' : 'Escrever Hiperfoco • Pyxie Hyperfokus'}</title>
@@ -3980,6 +4001,9 @@ function renderAuthorPage({ author, articles = [], lang = 'pt', user = null } = 
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(seo.title)}</title>
@@ -4040,6 +4064,9 @@ function renderWelcomePage({ account, next = '/meu-perfil', lang = 'pt' } = {}) 
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Welcome • Pyxie' : 'Boas-vindas • Pyxie'}</title>
@@ -4116,6 +4143,9 @@ function renderPartnerFormPage({ account, schemas = {}, lang = 'pt' } = {}) {
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Promote your project • Pyxie' : 'Divulgar meu projeto • Pyxie'}</title>
@@ -4281,6 +4311,9 @@ function renderWriterGatePage({ reason = 'not_member', lang = 'pt' } = {}) {
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${isEn ? 'Write on Hyperfokus' : 'Escrever no Hyperfokus'} • Cringelândia</title>

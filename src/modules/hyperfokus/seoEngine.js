@@ -374,7 +374,10 @@ function generateSitemapXml() {
   for (const art of articles || []) {
     const loc = `${SITE_URL}/hyperfokus/${art.slug}`;
     const lastmod = art.updatedAt ? new Date(art.updatedAt).toISOString().slice(0, 10) : nowIso;
-    const cover = art.coverImage ? `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}` : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
+    const isDiscordCdn = art.coverImage && /cdn\.discordapp\.com|media\.discordapp\.net/i.test(art.coverImage);
+    const cover = (art.coverImage && !isDiscordCdn)
+      ? (/^https?:\/\//i.test(art.coverImage) ? art.coverImage : `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}`)
+      : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
 
     const hasEn = Boolean(art.metadata?.hasEnglishTranslation);
     xml += `  <url>
@@ -388,6 +391,43 @@ ${hasEn ? `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(loc)}
       <image:loc>${escapeXml(cover)}</image:loc>
       <image:title>${escapeXml(art.title)}</image:title>
     </image:image>
+  </url>
+`;
+  }
+
+  const { TOOLS_CATALOG } = require('./toolsPages');
+  const { GLOSSARY_TERMS } = require('./glossaryPages');
+
+  xml += `  <url>
+    <loc>${SITE_URL}/hyperfokus/ferramentas</loc>
+    <lastmod>${nowIso}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+`;
+  for (const tool of TOOLS_CATALOG) {
+    xml += `  <url>
+    <loc>${SITE_URL}/hyperfokus/ferramentas/${escapeXml(tool.slug)}</loc>
+    <lastmod>${nowIso}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+`;
+  }
+
+  xml += `  <url>
+    <loc>${SITE_URL}/hyperfokus/glossario</loc>
+    <lastmod>${nowIso}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+`;
+  for (const item of GLOSSARY_TERMS) {
+    xml += `  <url>
+    <loc>${SITE_URL}/hyperfokus/glossario/${escapeXml(item.slug)}</loc>
+    <lastmod>${nowIso}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
   </url>
 `;
   }
@@ -415,7 +455,10 @@ function generateBlogRssXml(lang = 'pt') {
     const pubDate = new Date(art.publishedAt || art.createdAt || Date.now()).toUTCString();
     const authorName = art.authors && art.authors[0] ? art.authors[0].username : 'Comunidade Pyxie';
     const desc = art.metaDescription || (art.contentMarkdown || '').slice(0, 200).replace(/[#*`\n]/g, ' ').trim();
-    const cover = art.coverImage ? `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}` : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
+    const isDiscordCdn = art.coverImage && /cdn\.discordapp\.com|media\.discordapp\.net/i.test(art.coverImage);
+    const cover = (art.coverImage && !isDiscordCdn)
+      ? (/^https?:\/\//i.test(art.coverImage) ? art.coverImage : `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}`)
+      : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
 
     itemsXml += `
     <item>
@@ -430,7 +473,7 @@ function generateBlogRssXml(lang = 'pt') {
         <div>${art.contentHtml || desc}</div>
         <p><a href="${escapeXml(link)}">${isEn ? 'Read full article' : 'Ler artigo completo'}</a></p>
       ]]></content:encoded>
-      <enclosure url="${escapeXml(cover)}" type="image/webp" length="50000" />
+      <enclosure url="${escapeXml(cover)}" type="image/png" length="50000" />
     </item>`;
   }
 
@@ -452,6 +495,54 @@ function generateBlogRssXml(lang = 'pt') {
 </rss>`;
 }
 
+/**
+ * Gera RSS dedicado para Pinterest (/hyperfokus/rss-pinterest.xml) com Pins verticais 1000x1500 PNG.
+ */
+function generateHyperfokusPinterestRssXml() {
+  const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 25 });
+  const feedUrl = `${SITE_URL}/hyperfokus/rss-pinterest.xml`;
+
+  let itemsXml = '';
+  for (const art of articles || []) {
+    const link = `${SITE_URL}/hyperfokus/${art.slug}?utm_source=pinterest_rss&utm_medium=social&utm_campaign=hyperfokus`;
+    const pubDate = new Date(art.publishedAt || art.createdAt || Date.now()).toUTCString();
+    const pinImg = `${SITE_URL}/api/hyperfokus/pin/${art.id}`;
+    const desc = art.metaDescription || (art.contentMarkdown || '').slice(0, 220).replace(/[#*`\n]/g, ' ').trim();
+    const tags = Array.isArray(art.categoryTags) && art.categoryTags.length > 0
+      ? art.categoryTags.map((t) => `<category>${escapeXml(t)}</category>`).join('\n      ')
+      : '<category>Neurodivergência</category>';
+
+    itemsXml += `
+    <item>
+      <title>${escapeXml(art.seoTitle || art.title)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="false">hyperfokus-pin-${escapeXml(art.id)}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <dc:creator>Pyxie Hyperfokus</dc:creator>
+      ${tags}
+      <description><![CDATA[${desc} — Leia completo no portal Pyxie Hyperfokus.]]></description>
+      <enclosure url="${escapeXml(pinImg)}" type="image/png" length="120000" />
+      <media:content url="${escapeXml(pinImg)}" type="image/png" medium="image" width="1000" height="1500" />
+    </item>`;
+  }
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Pyxie Hyperfokus • Guias de Neurodivergência, TEA e TDAH (Pinterest)</title>
+    <link>${SITE_URL}/hyperfokus</link>
+    <description>Feed oficial do Pinterest com Pins verticais 2:3 de guias práticos sobre autismo, TDAH, hiperfoco e cultura digital.</description>
+    <language>pt-BR</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
+    ${itemsXml}
+  </channel>
+</rss>`;
+}
+
 module.exports = {
   buildAuthorSeo,
   buildArticleSeo,
@@ -460,5 +551,6 @@ module.exports = {
   applyInternalLinks,
   generateSitemapXml,
   generateBlogRssXml,
+  generateHyperfokusPinterestRssXml,
 };
 

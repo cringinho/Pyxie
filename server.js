@@ -544,8 +544,8 @@ const tarotCardPage = (lang) => (req, res) => {
   const resolved = tarotCardPages.resolveCardRequest(req.params.slug);
   if (resolved.redirect) return res.redirect(301, resolved.redirect);
   if (!resolved.card) return sendErrorPage(req, res, 404);
-  const wanted = asked === 'en' ? 'en' : asked === 'pt' ? 'pt' : lang;
-  if (wanted !== lang) {
+  if (req.query.lang !== undefined) {
+    const wanted = asked === 'en' ? 'en' : asked === 'pt' ? 'pt' : lang;
     return res.redirect(301, `${wanted === 'en' ? '/en' : ''}/tarot/carta/${resolved.card.slug}`);
   }
   res.setHeader('Content-Type', 'text/html; charset=UTF-8');
