@@ -24,6 +24,16 @@ const TAG_KEYWORD_MAP = {
   papelaria: ['caderno', 'caneta', 'planner', 'adesivo', 'post-it'],
   botanica: ['vaso', 'planta', 'regador', 'semente', 'jardim'],
   musica: ['fone', 'headphone', 'palheta', 'suporte', 'microfone'],
+  neurociencia: ['livro', 'luminaria', 'fone', 'headphone', 'planner', 'oculos luz azul', 'suporte'],
+  cerebro: ['livro', 'luminaria', 'oculos luz azul', 'fone', 'planner', 'cha', 'garrafa'],
+  sono: ['almofada', 'manta', 'difusor', 'luminaria', 'abajur', 'cha', 'pelucia'],
+  'dor cronica': ['almofada', 'manta', 'suporte', 'postura', 'difusor', 'cha'],
+  foco: ['timer', 'planner', 'fone', 'headphone', 'abafador', 'oculos luz azul', 'organizador'],
+  estudo: ['caderno', 'caneta', 'planner', 'luminaria', 'suporte', 'marcador', 'garrafa'],
+  animais: ['pelucia', 'capivara', 'gato', 'caneca', 'almofada'],
+  acessibilidade: ['fone', 'abafador', 'suporte', 'luminaria', 'almofada', 'teclado'],
+  conquistas: ['planner', 'caderno', 'caneta', 'livro', 'suporte'],
+  rotina: ['planner', 'timer', 'organizador', 'garrafa', 'caneca', 'luminaria'],
 };
 
 function norm(str = '') {
@@ -95,9 +105,12 @@ function getContextualProducts(tagsOrOpts = [], limitArg = 3) {
       for (const kw of expandedKeywords) {
         if (kw.length >= 3 && itemText.includes(kw)) score += 3;
       }
-      // Bônus leve para itens bem avaliados ou com desconto
+      // Bônus leve para itens bem avaliados, com desconto e maior comissão afiliada (desempate para renda passiva)
       if (item.desconto) score += 0.5;
       if (parseFloat(item.avaliacao) >= 4.8) score += 0.5;
+      const commPct = parseFloat(String(item.taxa_comissao || '').replace('%', '').replace(',', '.')) || 0;
+      if (commPct >= 25) score += 0.8;
+      else if (commPct >= 15) score += 0.4;
       return { item, score };
     });
 

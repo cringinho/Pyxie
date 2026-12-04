@@ -1297,6 +1297,46 @@ console.log('  🌍 21. Testando catálogo e motor offline do Radar Científico 
 }
 console.log('    ✅ 21. Catálogo (118 domínios únicos), filtro semanal, classificação anti-fake-news e grafo de links validados.');
 
+// 22. Validação do CLI Editorial Autônomo e Otimização Contextual Shopee
+console.log('  📰 22. Testando shopeeContext expandido e CLI Editorial Autônomo...');
+{
+  const { getContextualProducts, TAG_KEYWORD_MAP } = require('../src/modules/hyperfokus/shopeeContext');
+  assert.ok(Array.isArray(TAG_KEYWORD_MAP.sono) && TAG_KEYWORD_MAP.sono.includes('almofada'), 'TAG_KEYWORD_MAP deve incluir eixo sono');
+  assert.ok(Array.isArray(TAG_KEYWORD_MAP.neurociencia), 'TAG_KEYWORD_MAP deve incluir neurociencia');
+  const sleepItems = getContextualProducts({ tags: ['Sono', 'Neurodivergência'], title: 'Sono e sobrecarga sensorial', limit: 3 });
+  assert.ok(sleepItems.length > 0 && sleepItems.length <= 3, 'Deve retornar produtos Shopee contextuais');
+  assert.equal(sleepItems[0].rel, 'sponsored nofollow');
+
+  const editorialCli = require('../scripts/hyperfokus_editorial_cli');
+  const nextSlot = editorialCli.computeNextOrganicSlot([
+    { slug: 'a1', status: 'PENDING', publishAt: '2026-12-04T11:23:00-03:00' },
+  ], Date.parse('2026-12-04T04:00:00Z'));
+  const mins = new Date(nextSlot).getUTCMinutes();
+  assert.notEqual(mins % 15, 0, 'Slot orgânico nunca deve usar minuto múltiplo de 15 (:00/:15/:30/:45)');
+
+  const validDraft = {
+    slug: 'eixo-intestino-cerebro-cortex-pre-frontal-tdah-estudos-china',
+    title: 'Do Intestino ao Córtex Pré-Frontal: Estudos Chineses Sobre TDAH e Foco',
+    seoTitle: 'Eixo Intestino-Cérebro, Córtex Pré-Frontal e TDAH',
+    metaDescription: 'Novos estudos chineses analisam como o eixo intestino-cérebro se conecta ao córtex pré-frontal, TDAH e neuroinflamação, separando ciência de exageros.',
+    categoryTags: ['Ciência', 'Neurodivergência'],
+    coverImage: '/assets/hyperfokus/covers/eixo-intestino-cerebro-cortex-pre-frontal-tdah-estudos-china.jpg',
+    publishAt: '2026-12-05T16:41:00-03:00',
+    contentMarkdown: `## O que mostra a pesquisa?\n\n${'Parágrafo editorial detalhado conectando https://doi.org/10.1016/j.bbi.2026.107308 e /hyperfokus/funcionamento-e-mecanica-do-cortex-pre-frontal-c-p-f com explicação clara para leitores. '.repeat(45)}`,
+  };
+  const okCheck = editorialCli.validateArticleDraft(validDraft);
+  assert.equal(okCheck.ok, true, `Rascunho válido deve passar: ${okCheck.errors.join('; ')}`);
+
+  const badCheck = editorialCli.validateArticleDraft({
+    ...validDraft,
+    publishAt: '2026-12-05T16:00:00-03:00',
+    contentMarkdown: `${validDraft.contentMarkdown} Escrito sem IA e com cura milagrosa!`,
+  });
+  assert.equal(badCheck.ok, false, 'Rascunho com minuto :00, sem IA e cura milagrosa deve ser bloqueado');
+  assert.ok(badCheck.errors.length >= 3);
+}
+console.log('    ✅ 22. Motor de renda passiva Shopee e gates editoriais validados com sucesso.');
+
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 
 })().catch((err) => {
