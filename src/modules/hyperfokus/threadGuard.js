@@ -303,6 +303,31 @@ async function concludeDraft({ thread, user, interaction, client }) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || `artigo-${thread.id}`;
 
+  // Espelha até 4 anexos de mídia do Discord localmente em WebP permanente (evita URLs expiráveis cdn.discordapp.com)
+  const archivedMediaUrls = [];
+  if (allMediaUrls.length > 0) {
+    const mediaArchiver = require('./mediaArchiver');
+    for (let i = 0; i < Math.min(4, allMediaUrls.length); i++) {
+      const mirrored = await mediaArchiver.archiveDiscordMedia(allMediaUrls[i], { slug, index: i }).catch(() => null);
+      if (mirrored && mirrored.startsWith('/uploads/hyperfokus/')) {
+        archivedMediaUrls.push(mirrored);
+      }
+    }
+  }
+
+  // Espelha também avatares dos autores localmente quando possível
+  if (authorsList.length > 0) {
+    const mediaArchiver = require('./mediaArchiver');
+    for (let i = 0; i < authorsList.length; i++) {
+      if (authorsList[i].cachedAvatarWebp && /^https?:\/\//i.test(authorsList[i].cachedAvatarWebp)) {
+        const localAv = await mediaArchiver.archiveDiscordMedia(authorsList[i].cachedAvatarWebp, { slug: `avatar-${authorsList[i].userId}`, index: 0 }).catch(() => null);
+        if (localAv && localAv.startsWith('/uploads/hyperfokus/')) {
+          authorsList[i].cachedAvatarWebp = localAv;
+        }
+      }
+    }
+  }
+
   const articleId = `art_${thread.id}`;
   const savedArticle = await articleStore.saveArticle({
     id: articleId,
@@ -311,10 +336,11 @@ async function concludeDraft({ thread, user, interaction, client }) {
     title: thread.name,
     contentMarkdown: fullMarkdown,
     contentHtml: fullHtml,
-    coverImage: null,
+    coverImage: archivedMediaUrls[0] || null,
     categoryTags,
     status: 'PENDING_REVIEW',
     metadata: {
+      mediaUrls: archivedMediaUrls,
       concludedAt: Date.now(),
       concludedBy: userId,
     },

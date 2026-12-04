@@ -538,7 +538,10 @@ function generateBlogRssXml(lang = 'pt') {
  * Gera RSS dedicado para Pinterest (/hyperfokus/rss-pinterest.xml) com Pins verticais 1000x1500 PNG.
  */
 function generateHyperfokusPinterestRssXml() {
-  const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 5 });
+  try {
+    require('./pinScheduler').getReleasedPins(Date.now(), { markPublished: true });
+  } catch (_) {}
+  const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 25 });
   const feedUrl = `${SITE_URL}/hyperfokus/rss-pinterest.xml`;
 
   let itemsXml = '';
@@ -587,6 +590,32 @@ function generateHyperfokusPinterestRssXml() {
 </rss>`;
 }
 
+/**
+ * Notifica instantaneamente o Google WebSub / PubSubHubbub sobre atualização no RSS do Hyperfokus,
+ * acelerando rastreamento para Google Discover (desativado em ambiente de teste/CI).
+ */
+async function pingWebSubHub(feedUrls = [`${SITE_URL}/hyperfokus/rss.xml`, `${SITE_URL}/hyperfokus/rss.xml?lang=en`]) {
+  if (process.env.PYXIE_CI_FIXTURES === '1' || process.env.NODE_ENV === 'test') {
+    return { skipped: true, reason: 'ci_or_test' };
+  }
+  const results = [];
+  for (const url of feedUrls) {
+    try {
+      const body = new URLSearchParams({ 'hub.mode': 'publish', 'hub.url': url });
+      const res = await fetch('https://pubsubhubbub.appspot.com/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        signal: AbortSignal.timeout(5000),
+      });
+      results.push({ url, ok: res.ok || res.status === 204, status: res.status });
+    } catch (err) {
+      results.push({ url, ok: false, error: err?.message || 'websub_error' });
+    }
+  }
+  return { skipped: false, results };
+}
+
 module.exports = {
   resolveArticleDiscoverUrl,
   buildAuthorSeo,
@@ -597,5 +626,6 @@ module.exports = {
   generateSitemapXml,
   generateBlogRssXml,
   generateHyperfokusPinterestRssXml,
+  pingWebSubHub,
 };
 

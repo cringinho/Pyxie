@@ -1644,7 +1644,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     return res.json({ success: true, article: art });
   });
 
-  router.put('/api/dashboard/guilds/:guildId/hyperfokus/articles/:id', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
+  router.put('/api/dashboard/guilds/:guildId/hyperfokus/articles/:id', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
     const articleStore = require('../modules/hyperfokus/articleStore');
     const { markdownToHtml } = require('../modules/hyperfokus/markdown');
     const { title, seoTitle, metaDescription, contentMarkdown, coverImage, categoryTags, slug } = req.body || {};
@@ -1654,7 +1654,19 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     if (seoTitle !== undefined) patch.seoTitle = String(seoTitle || '').slice(0, 100);
     if (metaDescription !== undefined) patch.metaDescription = String(metaDescription || '').slice(0, 250);
     if (slug) patch.slug = String(slug).toLowerCase().replace(/[^a-z0-9-]+/g, '-');
-    if (coverImage !== undefined) patch.coverImage = coverImage ? String(coverImage) : null;
+    if (coverImage !== undefined) {
+      let nextCover = coverImage ? String(coverImage).trim() : null;
+      if (nextCover && /cdn\.discordapp\.com|media\.discordapp\.net/i.test(nextCover)) {
+        try {
+          const mediaArchiver = require('../modules/hyperfokus/mediaArchiver');
+          const mirrored = await mediaArchiver.archiveDiscordMedia(nextCover, { slug: patch.slug || req.params.id, index: 0 });
+          nextCover = mirrored && mirrored.startsWith('/uploads/hyperfokus/') ? mirrored : null;
+        } catch (_) {
+          nextCover = null;
+        }
+      }
+      patch.coverImage = nextCover;
+    }
     if (Array.isArray(categoryTags)) patch.categoryTags = categoryTags.map(String);
     if (contentMarkdown) {
       patch.contentMarkdown = String(contentMarkdown);
@@ -1738,9 +1750,13 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
       }
     } catch (_) {}
 
-    // Notifica IndexNow
+    // Notifica IndexNow + Google WebSub
     try {
       await indexNow.submitIndexNowUrls([articleUrl]);
+    } catch (_) {}
+    try {
+      const { pingWebSubHub } = require('../modules/hyperfokus/seoEngine');
+      await pingWebSubHub();
     } catch (_) {}
 
     // Ponte automática para o canal #radar da Cringelândia (idempotente)

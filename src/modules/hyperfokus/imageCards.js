@@ -511,39 +511,39 @@ async function generatePinterestPin(article) {
 
   const localCover = resolveLocalCoverPath(article);
   if (localCover) {
-    // Janela editorial 16:9 no topo com a arte real do artigo + título e CTA seguro em y=1190
-    const coverImg = await loadResizedCoverImage(localCover, 872, 490);
+    // Janela hero generosa (888x560) com a ilustração editorial real do artigo + título e CTA seguro em y=1190
+    const coverImg = await loadResizedCoverImage(localCover, 888, 560);
     ctx.save();
-    drawRoundedRect(ctx, 64, 168, 872, 490, 28);
+    drawRoundedRect(ctx, 56, 158, 888, 560, 30);
     ctx.clip();
-    ctx.drawImage(coverImg, 64, 168, 872, 490);
+    ctx.drawImage(coverImg, 56, 158, 888, 560);
     ctx.restore();
 
-    drawRoundedRect(ctx, 64, 168, 872, 490, 28);
-    ctx.strokeStyle = pal.boxBorder;
-    ctx.lineWidth = 3;
+    drawRoundedRect(ctx, 56, 158, 888, 560, 30);
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = '700 56px PyxieSans, PyxieFallback, sans-serif';
+    ctx.font = '700 52px PyxieSans, PyxieFallback, sans-serif';
     ctx.fillStyle = pal.title;
     const pinTitleLines = wrapCanvasLines(ctx, title, width - 128, 3);
-    let py = 696;
+    let py = 752;
     for (const line of pinTitleLines) {
       ctx.fillText(line, 64, py);
-      py += 72;
+      py += 66;
     }
 
-    if (excerpt && py < 1040) {
-      ctx.font = '700 30px PyxieFallback, PyxieSans, sans-serif';
+    if (excerpt && py < 1050) {
+      ctx.font = '700 29px PyxieFallback, PyxieSans, sans-serif';
       ctx.fillStyle = pal.sub;
       const pinSubLines = wrapCanvasLines(ctx, excerpt, width - 128, 3);
-      py += 18;
+      py += 16;
       for (const line of pinSubLines) {
-        if (py + 42 > 1160) break;
+        if (py + 40 > 1165) break;
         ctx.fillText(line, 64, py);
-        py += 44;
+        py += 42;
       }
     }
   } else {

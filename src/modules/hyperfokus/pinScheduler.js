@@ -83,23 +83,36 @@ function getNextReleaseSlot(afterTime = Date.now(), pinId = 'pin') {
 }
 
 /**
- * Enfileira um novo Pin para o feed do Pinterest.
+ * Enfileira um novo Pin para o feed do Pinterest (idempotente por `source:sourceId`).
  */
 function enqueuePin({ source = 'hyperfokus', sourceId, title, description, imageUrl, targetUrl, altText }) {
   if (!title || !imageUrl) return null;
 
   const queue = loadQueue();
-  const id = `pin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const releaseAt = getNextReleaseSlot(Date.now(), id);
-
-  // Sanitização de limites do Pinterest: título <= 100, descrição <= 500
   const cleanTitle = String(title).slice(0, 100).trim();
   const cleanDesc = String(description || title).slice(0, 500).trim();
+  const normalizedSourceId = sourceId ? String(sourceId) : null;
+
+  if (normalizedSourceId) {
+    const existing = queue.pins.find((p) => p.source === source && String(p.sourceId) === normalizedSourceId);
+    if (existing) {
+      existing.title = cleanTitle;
+      existing.description = cleanDesc;
+      existing.imageUrl = imageUrl;
+      existing.targetUrl = targetUrl || existing.targetUrl || 'https://pyxie.com.br/hyperfokus';
+      existing.altText = altText || cleanTitle;
+      saveQueue(queue);
+      return existing;
+    }
+  }
+
+  const id = `pin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const releaseAt = getNextReleaseSlot(Date.now(), id);
 
   const newPin = {
     id,
     source,
-    sourceId: String(sourceId || id),
+    sourceId: normalizedSourceId || id,
     title: cleanTitle,
     description: cleanDesc,
     imageUrl,
@@ -117,11 +130,43 @@ function enqueuePin({ source = 'hyperfokus', sourceId, title, description, image
 }
 
 /**
- * Retorna pins liberados (releaseAt <= agora) para renderizar no feed /rss-pinterest.xml.
+ * Remove duplicatas históricas mantendo o registro mais antigo de cada `source:sourceId`.
  */
-function getReleasedPins(now = Date.now()) {
+function deduplicateQueue() {
   const queue = loadQueue();
-  return queue.pins.filter((p) => p.status === 'SCHEDULED' && p.releaseAt <= now);
+  const seen = new Set();
+  const before = queue.pins.length;
+  queue.pins = queue.pins
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+    .filter((p) => {
+      const key = `${p.source || 'hyperfokus'}:${p.sourceId || p.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  if (queue.pins.length !== before) saveQueue(queue);
+  return { before, after: queue.pins.length, removed: before - queue.pins.length };
+}
+
+/**
+ * Retorna pins liberados (releaseAt <= agora) e promove SCHEDULED -> PUBLISHED quando solicitado.
+ */
+function getReleasedPins(now = Date.now(), { markPublished = false } = {}) {
+  const queue = loadQueue();
+  let dirty = false;
+  const released = [];
+  for (const p of queue.pins) {
+    if ((p.status === 'SCHEDULED' || p.status === 'PUBLISHED') && p.releaseAt <= now) {
+      if (markPublished && p.status === 'SCHEDULED') {
+        p.status = 'PUBLISHED';
+        p.publishedAt = now;
+        dirty = true;
+      }
+      released.push(p);
+    }
+  }
+  if (dirty) saveQueue(queue);
+  return released;
 }
 
 /**
@@ -160,6 +205,7 @@ module.exports = {
   saveQueue,
   getNextReleaseSlot,
   enqueuePin,
+  deduplicateQueue,
   getReleasedPins,
   getQueuePins,
   togglePinPause,

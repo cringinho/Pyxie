@@ -229,20 +229,86 @@ function getPublicAuthor(userId) {
   };
 }
 
+const EDITORIAL_TIMESTAMP_KEYS = new Set([
+  'title',
+  'seoTitle',
+  'metaDescription',
+  'contentMarkdown',
+  'contentHtml',
+  'coverImage',
+  'categoryTags',
+  'status',
+  'slug',
+]);
+
 function updateArticle(id, updates = {}) {
   const store = loadJsonStore();
   const existing = store.articles[String(id)];
   if (!existing) return null;
 
+  const touchedEditorialField = Object.keys(updates || {}).some(
+    (k) => EDITORIAL_TIMESTAMP_KEYS.has(k) && JSON.stringify(updates[k]) !== JSON.stringify(existing[k])
+  );
+
+  const nextUpdatedAt = updates.updatedAt !== undefined
+    ? updates.updatedAt
+    : (touchedEditorialField ? Date.now() : (existing.updatedAt || existing.createdAt || Date.now()));
+
   const updated = {
     ...existing,
     ...updates,
     id: existing.id,
-    updatedAt: Date.now(),
+    updatedAt: nextUpdatedAt,
   };
   store.articles[String(id)] = updated;
   saveJsonStore(store);
+
+  const db = getDb();
+  if (db) {
+    try {
+      const { eq } = require('drizzle-orm');
+      const dbPatch = {};
+      if (updates.title !== undefined) dbPatch.title = updated.title;
+      if (updates.seoTitle !== undefined) dbPatch.seoTitle = updated.seoTitle;
+      if (updates.metaDescription !== undefined) dbPatch.metaDescription = updated.metaDescription;
+      if (updates.contentMarkdown !== undefined) dbPatch.contentMarkdown = updated.contentMarkdown;
+      if (updates.contentHtml !== undefined) dbPatch.contentHtml = updated.contentHtml;
+      if (updates.coverImage !== undefined) dbPatch.coverImage = updated.coverImage;
+      if (updates.categoryTags !== undefined) dbPatch.categoryTags = updated.categoryTags;
+      if (updates.status !== undefined) dbPatch.status = updated.status;
+      if (updates.slug !== undefined) dbPatch.slug = updated.slug;
+      if (updates.viewsCount !== undefined) dbPatch.viewsCount = Number(updated.viewsCount || 0);
+      if (updates.metadata !== undefined) dbPatch.metadata = updated.metadata;
+      if (touchedEditorialField) dbPatch.updatedAt = new Date(nextUpdatedAt);
+      if (Object.keys(dbPatch).length > 0) {
+        db.update(schema.hyperfokusArticles).set(dbPatch).where(eq(schema.hyperfokusArticles.id, existing.id)).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
   return { ...updated, authors: store.authors[String(id)] || [] };
+}
+
+/**
+ * Incrementa visualizações sem alterar `updatedAt` (preservando `dateModified` e `<lastmod>` íntegros para Google Discover/Search).
+ */
+function incrementViews(id) {
+  const store = loadJsonStore();
+  const existing = store.articles[String(id)];
+  if (!existing) return 0;
+  existing.viewsCount = Number(existing.viewsCount || 0) + 1;
+  saveJsonStore(store);
+  const db = getDb();
+  if (db) {
+    try {
+      const { eq } = require('drizzle-orm');
+      db.update(schema.hyperfokusArticles)
+        .set({ viewsCount: existing.viewsCount })
+        .where(eq(schema.hyperfokusArticles.id, existing.id))
+        .catch(() => {});
+    } catch (_) {}
+  }
+  return existing.viewsCount;
 }
 
 function hasLiked(articleId, userId) {
@@ -340,6 +406,7 @@ module.exports = {
   getArticleByThreadId,
   listArticles,
   updateArticle,
+  incrementViews,
   hasLiked,
   toggleLike,
   addComment,

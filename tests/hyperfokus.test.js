@@ -1337,6 +1337,121 @@ console.log('  📰 22. Testando shopeeContext expandido e CLI Editorial Autôno
 }
 console.log('    ✅ 22. Motor de renda passiva Shopee e gates editoriais validados com sucesso.');
 
+// 23. Blindagem de Ecossistema (Anti-Freshness-Spam, Deduplicação Pinterest, Gate Anti-Paisagem e Sync VPS)
+console.log('  🛡️ 23. Testando blindagem anti-freshness-spam, deduplicação Pinterest, gate de capas 1200x675 e rotas Agent Sync...');
+{
+  // 23a. incrementViews jamais altera updatedAt (evita penalidade de freshness-spam no Discover)
+  const artForViews = await articleStore.saveArticle(
+    {
+      slug: `teste-views-imutavel-${Date.now()}`,
+      title: 'Artigo de Teste para Imutabilidade de updatedAt',
+      contentMarkdown: 'Conteúdo longo suficiente para teste de imutabilidade de updatedAt em visualizações.',
+      contentHtml: '<p>Conteúdo</p>',
+      status: 'PUBLISHED',
+      publishedAt: new Date(Date.now() - 60000),
+    },
+    [{ userId: '1543650200718155897', username: 'Pyxie', globalName: 'Pyxie' }]
+  );
+  const beforeUpdatedMs = new Date(artForViews.updatedAt).getTime();
+  await new Promise((r) => setTimeout(r, 15));
+  const newCount = articleStore.incrementViews(artForViews.id);
+  const afterViews = articleStore.getArticleById(artForViews.id);
+  assert.equal(newCount, (artForViews.viewsCount || 0) + 1, 'incrementViews deve retornar o novo viewsCount');
+  assert.equal(afterViews.viewsCount, newCount, 'viewsCount persistido deve incrementar em +1');
+  assert.equal(new Date(afterViews.updatedAt).getTime(), beforeUpdatedMs, 'incrementViews NUNCA deve alterar updatedAt');
+
+  // 23b. Idempotência de pinScheduler + isolamento de /rss-pinterest.xml + zero "sem IA" em feedGenerator
+  const pinA = pinScheduler.enqueuePin({
+    source: 'hyperfokus',
+    sourceId: 'idemp_art_999',
+    title: 'Título Original do Pin',
+    description: 'Descrição original',
+    imageUrl: '/api/hyperfokus/pin/idemp_art_999',
+    targetUrl: 'https://pyxie.com.br/hyperfokus/teste-idemp',
+  });
+  const pinB = pinScheduler.enqueuePin({
+    source: 'hyperfokus',
+    sourceId: 'idemp_art_999',
+    title: 'Título Atualizado Sem Duplicar',
+    description: 'Descrição atualizada',
+    imageUrl: '/api/hyperfokus/pin/idemp_art_999',
+    targetUrl: 'https://pyxie.com.br/hyperfokus/teste-idemp',
+  });
+  assert.equal(pinA.id, pinB.id, 'enqueuePin deve atualizar o mesmo Pin por source:sourceId sem criar duplicata');
+  assert.equal(pinB.title, 'Título Atualizado Sem Duplicar');
+  pinScheduler.removePin(pinA.id);
+
+  const { generateMuseumOnlyPinterestRssXml } = require('../src/services/feedGenerator');
+  const museumPinXml = generateMuseumOnlyPinterestRssXml('pt');
+  assert.equal(/sem ia|no ai/i.test(museumPinXml), false, 'Feed Pinterest do Museu não deve vazar "sem IA"');
+
+  // 23c. Gate anti-paisagem e auditoria sharp 1200x675 sem EXIF nas 14 capas reais
+  const editorialCli = require('../scripts/hyperfokus_editorial_cli');
+  const coversDir = path.join(__dirname, '..', 'public', 'assets', 'hyperfokus', 'covers');
+  const coverFiles = fs.readdirSync(coversDir).filter((f) => f.endsWith('.jpg'));
+  assert.ok(coverFiles.length >= 14, `Esperadas >= 14 capas em covers/, encontradas ${coverFiles.length}`);
+  for (const file of coverFiles) {
+    const sharpCheck = await editorialCli.validateCoverImageSharp(path.join(coversDir, file));
+    assert.equal(sharpCheck.ok, true, `Capa ${file} inválida: ${sharpCheck.errors.join('; ')}`);
+  }
+
+  const landscapeDraft = {
+    slug: 'dor-cronica-neurodivergencia-respiracao-estresse-sono-estudos',
+    title: 'Dor Crônica, Respiração Lenta e Sono na Neurodivergência: Novos Estudos',
+    seoTitle: 'Dor Crônica, Respiração e Sono na Neurodivergência',
+    metaDescription: 'Estudos clínicos explicam a relação entre dor crônica, sistema nervoso autônomo, respiração lenta e sono em adultos neurodivergentes.',
+    categoryTags: ['Saúde Mental', 'Sono'],
+    coverImage: '/assets/hyperfokus/covers/dor-cronica-neurodivergencia-respiracao-estresse-sono-estudos.jpg',
+    coverConcept: 'Foto de paisagem com nascer do sol sobre o lago (lake sunrise landscape) e nebulosa de Órion',
+    publishAt: '2026-12-06T14:22:00-03:00',
+    contentMarkdown: `## O que dizem os estudos?\n\n${'Texto científico claro citando https://doi.org/10.1093/sleep/zsac001 e /hyperfokus/ferramentas/cartao-crise para leitores neurodivergentes. '.repeat(55)}`,
+  };
+  const rejectedLandscape = editorialCli.validateArticleDraft(landscapeDraft, { strictCoverConcept: true });
+  assert.equal(rejectedLandscape.ok, false, 'Deve rejeitar coverConcept de paisagem/nebulosa desconexa');
+
+  // 23d. Rotas autenticadas GET /api/hyperfokus/agent/state e POST /api/hyperfokus/agent/schedule
+  const prevToken = process.env.HYPERFOKUS_AGENT_TOKEN;
+  process.env.HYPERFOKUS_AGENT_TOKEN = 'test_agent_sync_secret_token_123456';
+  const express = require('express');
+  const syncApp = express();
+  syncApp.use(createHyperfokusRouter());
+  const syncSrv = await new Promise((resolve) => {
+    const s = syncApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  try {
+    const port = syncSrv.address().port;
+    const unauthRes = await fetch(`http://127.0.0.1:${port}/api/hyperfokus/agent/state`);
+    assert.equal(unauthRes.status, 401, 'GET /api/hyperfokus/agent/state sem token deve retornar 401');
+
+    const stateRes = await fetch(`http://127.0.0.1:${port}/api/hyperfokus/agent/state`, {
+      headers: { 'x-agent-token': 'test_agent_sync_secret_token_123456' },
+    });
+    assert.equal(stateRes.status, 200, 'GET /api/hyperfokus/agent/state autenticado deve retornar 200');
+    const stateJson = await stateRes.json();
+    assert.equal(stateJson.success, true);
+    assert.equal(typeof stateJson.publishedCount, 'number');
+    assert.ok(Array.isArray(stateJson.pendingHumanReview), 'Deve expor fila humana PENDING_REVIEW');
+
+    const validScheduleRes = await fetch(`http://127.0.0.1:${port}/api/hyperfokus/agent/schedule`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-agent-token': 'test_agent_sync_secret_token_123456',
+      },
+      body: JSON.stringify({
+        ...landscapeDraft,
+        coverConcept: 'Ilustração editorial figurativa de pessoa deitada à noite com ondas suaves de respiração dissolvendo espículas vermelhas de dor cervical',
+      }),
+    });
+    assert.equal(validScheduleRes.status, 201, 'POST /api/hyperfokus/agent/schedule válido deve retornar 201');
+  } finally {
+    await new Promise((r) => syncSrv.close(r));
+    if (prevToken === undefined) delete process.env.HYPERFOKUS_AGENT_TOKEN;
+    else process.env.HYPERFOKUS_AGENT_TOKEN = prevToken;
+  }
+}
+console.log('    ✅ 23. Blindagem anti-freshness-spam, deduplicação Pinterest, capas 1200x675 e Agent Sync validados com sucesso.');
+
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 
 })().catch((err) => {

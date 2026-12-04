@@ -162,7 +162,9 @@ function getFeedItems(lang = 'pt') {
         guid: `hyperfokus-${art.id}`,
         pubDate: new Date(art.publishedAt || art.updatedAt || Date.now()).toUTCString(),
         description: summary || art.title,
-        imageUrl: art.coverImage || `${SITE_URL}/api/hyperfokus/share-image/${encodeURIComponent(art.id)}`,
+        imageUrl: art.coverImage
+          ? (art.coverImage.startsWith('http') ? art.coverImage : `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}`)
+          : `${SITE_URL}/api/hyperfokus/share-image/${encodeURIComponent(art.id)}`,
         category: 'Hyperfokus',
       });
     }
@@ -570,42 +572,8 @@ function generatePinterestRssXml(lang = 'pt') {
     }).join('');
   }
 
-  // Integração com a Fila do Pinterest do Pyxie Hyperfokus (Fase 5 - Orçamento de 3 pins/dia, deduplicado)
-  try {
-    const pinScheduler = require('../modules/hyperfokus/pinScheduler');
-    const releasedPins = pinScheduler.getReleasedPins();
-    const seenPinTargets = new Set();
-    for (const pin of releasedPins) {
-      const dedupeKey = pin.sourceId || pin.targetUrl;
-      if (seenPinTargets.has(dedupeKey)) continue;
-      seenPinTargets.add(dedupeKey);
-      const pinTitle = pin.title;
-      const pinDesc = pin.description;
-      const pinImg = pin.imageUrl.startsWith('http') ? pin.imageUrl : `${SITE_URL}${pin.imageUrl.startsWith('/') ? '' : '/'}${pin.imageUrl}`;
-      const pinLink = `${pin.targetUrl}${pin.targetUrl.includes('?') ? '&' : '?'}utm_source=pinterest_rss&utm_medium=social&utm_campaign=hyperfokus_pin${isEn ? '&lang=en' : ''}`;
-      const pubDate = new Date(pin.releaseAt || pin.createdAt).toUTCString();
-      itemsXml += `
-    <item>
-      <title>${escapeXml(pinTitle)}</title>
-      <link>${escapeXml(pinLink)}</link>
-      <guid isPermaLink="false">${escapeXml(pin.id)}</guid>
-      <pubDate>${pubDate}</pubDate>
-      <dc:creator>Pyxie Hyperfokus</dc:creator>
-      <category>${escapeXml(isEn ? 'Hyperfocus' : 'Hiperfoco')}</category>
-      <description><![CDATA[${pinDesc}]]></description>
-      <content:encoded><![CDATA[
-        <p><img src="${escapeXml(pinImg)}" alt="${escapeXml(pin.altText || pinTitle)}" /></p>
-        <p>${pinDesc}</p>
-        <p><a href="${escapeXml(pinLink)}">${isEn ? 'Read full article on Pyxie Hyperfokus' : 'Ler relato completo no Pyxie Hyperfokus'}</a></p>
-      ]]></content:encoded>
-      <enclosure url="${escapeXml(pinImg)}" type="image/png" length="120000" />
-      <media:content url="${escapeXml(pinImg)}" medium="image" type="image/png" width="1000" height="1500">
-        <media:title>${escapeXml(pinTitle)}</media:title>
-        <media:description>${escapeXml(pinDesc)}</media:description>
-      </media:content>
-    </item>`;
-    }
-  } catch (_) {}
+  // Artigos do Hyperfokus possuem feed próprio dedicado (/hyperfokus/rss-pinterest.xml)
+  // conectado separadamente à pasta temática no Pinterest, evitando pins duplicados entre pastas.
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"
@@ -638,8 +606,8 @@ function generateMuseumOnlyPinterestRssXml(lang = 'pt') {
   const isEn = lang === 'en';
   const title = isEn ? 'Cringelândia Art Museum • Original Illustrations' : 'Museu de Artes da Cringelândia • Ilustrações Originais';
   const desc = isEn
-    ? 'Human-made illustrations, OCs, and traditional drawings from the Cringelândia community.'
-    : 'Ilustrações humanas, OCs e desenhos autorais da comunidade Cringelândia sem IA.';
+    ? 'Original illustrations, OCs, and traditional drawings from the Cringelândia community.'
+    : 'Ilustrações originais, OCs e desenhos autorais da comunidade Cringelândia.';
   const feedUrl = `${SITE_URL}/museu/rss-pinterest.xml${isEn ? '?lang=en' : ''}`;
   const rawArts = museumManager.getAllArts(50) || [];
   const seen = new Set();

@@ -22,7 +22,7 @@ const {
   renderPartnerFormPage,
 } = require('../modules/hyperfokus/renderer');
 const { checkWriter } = require('../services/cringelandiaMembership');
-const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml, resolveArticleDiscoverUrl } = require('../modules/hyperfokus/seoEngine');
+const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml, resolveArticleDiscoverUrl, pingWebSubHub } = require('../modules/hyperfokus/seoEngine');
 const { generateOgCard, generateDiscoverHero, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
 const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/toolsPages');
 const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
@@ -101,18 +101,27 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     return res.send(html);
   });
 
-  // 1e. Webhook opcional para salvar o Pulso Diário SEO (Apps Script GSC + GA4) na VPS
-  router.post('/api/seo/pulse', express.json({ limit: '256kb' }), (req, res) => {
+  function checkAgentAuth(req, res) {
     const expectedToken = String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
-    if (!expectedToken) return res.status(503).json({ success: false, error: 'token_not_configured' });
+    if (!expectedToken) {
+      res.status(503).json({ success: false, error: 'agent_token_not_configured' });
+      return false;
+    }
     const authHeader = String(req.headers.authorization || '').trim();
     const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
     const provided = String(req.headers['x-agent-token'] || bearer || '').trim();
     const a = Buffer.from(provided);
     const b = Buffer.from(expectedToken);
     if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(401).json({ success: false, error: 'unauthorized' });
+      res.status(401).json({ success: false, error: 'unauthorized' });
+      return false;
     }
+    return true;
+  }
+
+  // 1e. Webhook opcional para salvar o Pulso Diário SEO (Apps Script GSC + GA4) na VPS
+  router.post('/api/seo/pulse', express.json({ limit: '256kb' }), (req, res) => {
+    if (!checkAgentAuth(req, res)) return;
     const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
     const pulseFile = path.join(baseDir, 'hyperfokus', 'seo_pulses.json');
     const store = readJson(pulseFile, { pulses: [] });
@@ -160,7 +169,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       if (!art) return res.status(404).send('Not found');
       const buffer = await generateOgCard(art);
       res.setHeader('Content-Type', 'image/png');
-      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
       return res.send(buffer);
     } catch (err) {
       console.error('[API Hyperfokus OG] Erro:', err.message);
@@ -174,7 +183,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       if (!art) return res.status(404).send('Not found');
       const buffer = await generateDiscoverHero(art);
       res.setHeader('Content-Type', 'image/png');
-      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
       return res.send(buffer);
     } catch (err) {
       console.error('[API Hyperfokus Discover] Erro:', err.message);
@@ -188,7 +197,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       if (!art) return res.status(404).send('Not found');
       const buffer = await generatePinterestPin(art);
       res.setHeader('Content-Type', 'image/png');
-      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
       return res.send(buffer);
     } catch (err) {
       console.error('[API Hyperfokus Pin] Erro:', err.message);
@@ -390,21 +399,91 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     });
   });
 
+  // 9d-0. Estado editorial consolidado da VPS para o Administrador-Geral autônomo
+  router.get('/api/hyperfokus/agent/state', (req, res) => {
+    if (!checkAgentAuth(req, res)) return;
+    const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
+    const queueStore = readJson(path.join(baseDir, 'hyperfokus', 'scheduled_articles.json'), { articles: [] });
+    const pulseStore = readJson(path.join(baseDir, 'hyperfokus', 'seo_pulses.json'), { pulses: [] });
+    const pinStore = readJson(path.join(baseDir, 'hyperfokus', 'pin_queue.json'), { pins: [] });
+
+    const { items: published } = articleStore.listArticles({ status: 'PUBLISHED', sort: 'recent', page: 1, limit: 100 });
+    const { items: pendingReview } = articleStore.listArticles({ status: 'PENDING_REVIEW', sort: 'recent', page: 1, limit: 50 });
+    const queue = Array.isArray(queueStore.articles) ? queueStore.articles : [];
+    const pendingQueue = queue.filter((a) => a && a.status === 'PENDING');
+    const latestPulse = Array.isArray(pulseStore.pulses) && pulseStore.pulses.length > 0 ? pulseStore.pulses[0] : null;
+    const hyperfokusCtrOpportunities = (latestPulse?.opportunities || []).filter((op) => {
+      const u = String(op?.url || op?.page || '');
+      return u.includes('/hyperfokus');
+    });
+
+    return res.json({
+      success: true,
+      publishedCount: published.length,
+      phase: published.length >= 15 ? 'FASE_2_MANUTENCAO' : 'FASE_1_SPRINT_DISCOVER',
+      publishedArticles: published.map((a) => ({
+        id: a.id,
+        slug: a.slug,
+        title: a.title,
+        seoTitle: a.seoTitle || null,
+        metaDescription: a.metaDescription || null,
+        coverImage: a.coverImage || null,
+        viewsCount: a.viewsCount || 0,
+        publishedAt: a.publishedAt || a.createdAt,
+        updatedAt: a.updatedAt,
+      })),
+      pendingHumanReviewCount: pendingReview.length,
+      pendingHumanReview: pendingReview.map((a) => ({
+        id: a.id,
+        slug: a.slug,
+        title: a.title,
+        author: a.authors?.[0]?.globalName || a.authors?.[0]?.username || null,
+        createdAt: a.createdAt,
+      })),
+      scheduledPendingCount: pendingQueue.length,
+      scheduledQueue: pendingQueue.map((q) => ({
+        slug: q.slug,
+        title: q.title,
+        publishAt: q.publishAt,
+        coverImage: q.coverImage || null,
+      })),
+      pinQueueCount: Array.isArray(pinStore.pins) ? pinStore.pins.length : 0,
+      latestPulse: latestPulse
+        ? {
+            receivedAt: latestPulse.receivedAt,
+            period: latestPulse.period,
+            summary: latestPulse.summary,
+            opportunitiesCount: (latestPulse.opportunities || []).length,
+            hyperfokusCtrOpportunities,
+          }
+        : null,
+    });
+  });
+
+  // 9d-1. Enfileiramento remoto validado diretamente na VPS (POST /api/hyperfokus/agent/schedule)
+  router.post('/api/hyperfokus/agent/schedule', express.json({ limit: '512kb' }), (req, res) => {
+    if (!checkAgentAuth(req, res)) return;
+    try {
+      const editorialCli = require('../../scripts/hyperfokus_editorial_cli');
+      const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
+      const queueFile = path.join(baseDir, 'hyperfokus', 'scheduled_articles.json');
+      const result = editorialCli.enqueueValidatedArticle(req.body || {}, {
+        queueFile,
+        strictCoverConcept: Boolean(req.body?.coverConcept),
+      });
+      if (!result.success) {
+        return res.status(400).json({ success: false, errors: result.errors });
+      }
+      return res.status(201).json(result);
+    } catch (err) {
+      console.error('[API Hyperfokus Agent Schedule] Erro:', err.message);
+      return res.status(500).json({ success: false, error: 'schedule_failed' });
+    }
+  });
+
   // 9d. Rota rápida autenticada para publicação direta via Agent (POST /api/hyperfokus/agent/publish)
   router.post('/api/hyperfokus/agent/publish', express.json({ limit: '512kb' }), async (req, res) => {
-    const expectedToken = String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
-    if (!expectedToken) {
-      return res.status(503).json({ success: false, error: 'agent_token_not_configured' });
-    }
-
-    const authHeader = String(req.headers.authorization || '').trim();
-    const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
-    const provided = String(req.headers['x-agent-token'] || bearer || '').trim();
-    const a = Buffer.from(provided);
-    const b = Buffer.from(expectedToken);
-    if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return res.status(401).json({ success: false, error: 'unauthorized' });
-    }
+    if (!checkAgentAuth(req, res)) return;
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const title = String(body.title || '').trim();
@@ -442,7 +521,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       userId: String(rawAuthor.userId || '1543650200718155897'),
       username: String(rawAuthor.username || 'Pyxie'),
       globalName: rawAuthor.globalName || 'Pyxie',
-      cachedAvatarWebp: rawAuthor.cachedAvatarWebp || 'https://cdn.discordapp.com/avatars/1543650200718155897/a704c10839882c6de163b14683065617.webp?size=256',
+      cachedAvatarWebp: rawAuthor.cachedAvatarWebp || '/assets/pyxie/sticker/sticker_smile.png',
       role: 'AUTHOR',
     };
 
@@ -537,6 +616,8 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
           indexNowResult = { ok: false, error: err?.message || 'indexnow_error' };
         }
 
+        pingWebSubHub().catch(() => {});
+
         if (body.announceRadar !== false) {
           radarResult = await radarBridge.announceToRadar(saved, {
             bridge,
@@ -586,10 +667,8 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       return res.status(404).send('Artigo não disponível');
     }
 
-    // Incrementa contagem de visualizações
-    articleStore.updateArticle(article.id, {
-      viewsCount: (article.viewsCount || 0) + 1,
-    });
+    // Incrementa contagem de visualizações sem alterar updatedAt/dateModified (evita freshness-spam no Google Discover)
+    articleStore.incrementViews(article.id);
 
     const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
     analyticsEngine.recordPageView({
