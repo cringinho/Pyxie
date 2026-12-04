@@ -55,6 +55,7 @@ function buildArticleSeo({ article, lang = 'pt' }) {
   const title = article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
   const description = article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
   const coverImage = `${SITE_URL}/api/hyperfokus/og/${article.id}`;
+  const discoverImage = `${SITE_URL}/api/hyperfokus/discover/${article.id}`;
   const publishedIso = article.publishedAt ? new Date(article.publishedAt).toISOString() : new Date().toISOString();
   const updatedIso = article.updatedAt ? new Date(article.updatedAt).toISOString() : publishedIso;
 
@@ -69,7 +70,7 @@ function buildArticleSeo({ article, lang = 'pt' }) {
     image: a.cachedAvatarWebp || `${SITE_URL}/assets/pyxie/sticker/sticker_smile.png`,
   }));
 
-  // JSON-LD Schemas: BlogPosting + BreadcrumbList + Organization + FAQ (se aplicável)
+  // JSON-LD Schemas: BlogPosting (otimizado para Google Discover >= 1200px 16:9) + BreadcrumbList
   const jsonLdGraph = [
     {
       '@type': 'BlogPosting',
@@ -82,10 +83,27 @@ function buildArticleSeo({ article, lang = 'pt' }) {
       },
       headline: article.title,
       description,
-      image: [coverImage],
+      isAccessibleForFree: true,
+      image: [
+        {
+          '@type': 'ImageObject',
+          url: discoverImage,
+          width: 1200,
+          height: 675,
+        },
+        {
+          '@type': 'ImageObject',
+          url: coverImage,
+          width: 1200,
+          height: 630,
+        },
+      ],
       datePublished: publishedIso,
       dateModified: updatedIso,
-      mainEntityOfPage: canonical,
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': canonical,
+      },
       author: authorSchema.length === 1 ? authorSchema[0] : authorSchema,
       publisher: {
         '@type': 'Organization',
@@ -158,6 +176,7 @@ function buildArticleSeo({ article, lang = 'pt' }) {
           { lang: 'x-default', href: hreflangPt },
         ],
     coverImage,
+    discoverImage,
     publishedIso,
     updatedIso,
     authors,
@@ -499,7 +518,7 @@ function generateBlogRssXml(lang = 'pt') {
  * Gera RSS dedicado para Pinterest (/hyperfokus/rss-pinterest.xml) com Pins verticais 1000x1500 PNG.
  */
 function generateHyperfokusPinterestRssXml() {
-  const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 25 });
+  const { items: articles } = articleStore.listArticles({ status: 'PUBLISHED', limit: 5 });
   const feedUrl = `${SITE_URL}/hyperfokus/rss-pinterest.xml`;
 
   let itemsXml = '';
@@ -508,21 +527,26 @@ function generateHyperfokusPinterestRssXml() {
     const pubDate = new Date(art.publishedAt || art.createdAt || Date.now()).toUTCString();
     const pinImg = `${SITE_URL}/api/hyperfokus/pin/${art.id}`;
     const desc = art.metaDescription || (art.contentMarkdown || '').slice(0, 220).replace(/[#*`\n]/g, ' ').trim();
-    const tags = Array.isArray(art.categoryTags) && art.categoryTags.length > 0
-      ? art.categoryTags.map((t) => `<category>${escapeXml(t)}</category>`).join('\n      ')
-      : '<category>Neurodivergência</category>';
+    const rawTags = Array.isArray(art.categoryTags) && art.categoryTags.length > 0 ? art.categoryTags : ['Neurodivergencia', 'TDAH', 'Autismo'];
+    const tagList = [...new Set([...rawTags.map((t) => String(t).replace(/^#/, '').trim()).filter(Boolean), 'TDAH', 'Autismo', 'Neurodivergencia', 'SaudeMental'])].slice(0, 6);
+    const categoriesXml = tagList.map((t) => `<category>${escapeXml(t)}</category>`).join('\n      ');
+    const hashtagsText = tagList.map((t) => `#${t.replace(/\s+/g, '')}`).join(' ');
+    const fullTitle = String(art.seoTitle || art.title || '').slice(0, 95);
 
     itemsXml += `
     <item>
-      <title>${escapeXml(art.seoTitle || art.title)}</title>
+      <title>${escapeXml(fullTitle)}</title>
       <link>${escapeXml(link)}</link>
       <guid isPermaLink="false">hyperfokus-pin-${escapeXml(art.id)}</guid>
       <pubDate>${pubDate}</pubDate>
       <dc:creator>Pyxie Hyperfokus</dc:creator>
-      ${tags}
-      <description><![CDATA[${desc} — Leia completo no portal Pyxie Hyperfokus.]]></description>
+      ${categoriesXml}
+      <description><![CDATA[${desc} — Salve este guia para consultar depois. ${hashtagsText}]]></description>
       <enclosure url="${escapeXml(pinImg)}" type="image/png" length="120000" />
-      <media:content url="${escapeXml(pinImg)}" type="image/png" medium="image" width="1000" height="1500" />
+      <media:content url="${escapeXml(pinImg)}" type="image/png" medium="image" width="1000" height="1500">
+        <media:title>${escapeXml(fullTitle)}</media:title>
+        <media:keywords>${escapeXml(tagList.join(', '))}</media:keywords>
+      </media:content>
     </item>`;
   }
 

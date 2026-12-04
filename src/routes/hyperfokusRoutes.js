@@ -23,7 +23,7 @@ const {
 } = require('../modules/hyperfokus/renderer');
 const { checkWriter } = require('../services/cringelandiaMembership');
 const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml } = require('../modules/hyperfokus/seoEngine');
-const { generateOgCard, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
+const { generateOgCard, generateDiscoverHero, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
 const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/toolsPages');
 const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
@@ -153,7 +153,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     return res.send(renderStaticInfoPage({ pageKey: 'termos-e-regras', lang, user: req.account || null }));
   });
 
-  // 4. Imagens Dinâmicas (OG 1200x630 PNG, Pinterest Pin 1000x1500 PNG e Share Watermark)
+  // 4. Imagens Dinâmicas (OG 1200x630 PNG, Discover Hero 1200x675 PNG, Pinterest Pin 1000x1500 PNG e Share Watermark)
   router.get('/api/hyperfokus/og/:id', async (req, res) => {
     try {
       const art = articleStore.getArticleById(req.params.id) || articleStore.getArticleBySlug(req.params.id);
@@ -165,6 +165,20 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     } catch (err) {
       console.error('[API Hyperfokus OG] Erro:', err.message);
       return res.status(500).send('Erro ao renderizar imagem');
+    }
+  });
+
+  router.get('/api/hyperfokus/discover/:id', async (req, res) => {
+    try {
+      const art = articleStore.getArticleById(req.params.id) || articleStore.getArticleBySlug(req.params.id);
+      if (!art) return res.status(404).send('Not found');
+      const buffer = await generateDiscoverHero(art);
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      return res.send(buffer);
+    } catch (err) {
+      console.error('[API Hyperfokus Discover] Erro:', err.message);
+      return res.status(500).send('Erro ao renderizar capa Discover');
     }
   });
 

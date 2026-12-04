@@ -570,11 +570,15 @@ function generatePinterestRssXml(lang = 'pt') {
     }).join('');
   }
 
-  // Integração com a Fila do Pinterest do Pyxie Hyperfokus (Fase 5 - Orçamento de 3 pins/dia)
+  // Integração com a Fila do Pinterest do Pyxie Hyperfokus (Fase 5 - Orçamento de 3 pins/dia, deduplicado)
   try {
     const pinScheduler = require('../modules/hyperfokus/pinScheduler');
     const releasedPins = pinScheduler.getReleasedPins();
+    const seenPinTargets = new Set();
     for (const pin of releasedPins) {
+      const dedupeKey = pin.sourceId || pin.targetUrl;
+      if (seenPinTargets.has(dedupeKey)) continue;
+      seenPinTargets.add(dedupeKey);
       const pinTitle = pin.title;
       const pinDesc = pin.description;
       const pinImg = pin.imageUrl.startsWith('http') ? pin.imageUrl : `${SITE_URL}${pin.imageUrl.startsWith('/') ? '' : '/'}${pin.imageUrl}`;
@@ -594,8 +598,8 @@ function generatePinterestRssXml(lang = 'pt') {
         <p>${pinDesc}</p>
         <p><a href="${escapeXml(pinLink)}">${isEn ? 'Read full article on Pyxie Hyperfokus' : 'Ler relato completo no Pyxie Hyperfokus'}</a></p>
       ]]></content:encoded>
-      <enclosure url="${escapeXml(pinImg)}" type="image/webp" length="120000" />
-      <media:content url="${escapeXml(pinImg)}" medium="image" type="image/webp" width="1000" height="1500">
+      <enclosure url="${escapeXml(pinImg)}" type="image/png" length="120000" />
+      <media:content url="${escapeXml(pinImg)}" medium="image" type="image/png" width="1000" height="1500">
         <media:title>${escapeXml(pinTitle)}</media:title>
         <media:description>${escapeXml(pinDesc)}</media:description>
       </media:content>
@@ -627,6 +631,130 @@ function generatePinterestRssXml(lang = 'pt') {
 </rss>`;
 }
 
+/**
+ * Feed Pinterest exclusivo para Artes Humanas do Museu (sem Tarot e sem Hyperfokus).
+ */
+function generateMuseumOnlyPinterestRssXml(lang = 'pt') {
+  const isEn = lang === 'en';
+  const title = isEn ? 'Cringelândia Art Museum • Original Illustrations' : 'Museu de Artes da Cringelândia • Ilustrações Originais';
+  const desc = isEn
+    ? 'Human-made illustrations, OCs, and traditional drawings from the Cringelândia community.'
+    : 'Ilustrações humanas, OCs e desenhos autorais da comunidade Cringelândia sem IA.';
+  const feedUrl = `${SITE_URL}/museu/rss-pinterest.xml${isEn ? '?lang=en' : ''}`;
+  const rawArts = museumManager.getAllArts(50) || [];
+  const seen = new Set();
+  const minCreatedAt = Date.now() - PINTEREST_ART_MAX_AGE_MS;
+  const allArts = [];
+  for (const art of rawArts) {
+    if (!art) continue;
+    const ts = Number(art.createdAt || art.submittedAt || 0);
+    if (ts > 0 && ts < minCreatedAt) continue;
+    const dedupeKey = art.messageId || art.id;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    allArts.push(art);
+    if (allArts.length >= PINTEREST_MAX_MUSEUM_ITEMS) break;
+  }
+
+  const itemsXml = allArts.map((art) => {
+    const author = art.author || (isEn ? 'Community Artist' : 'Artista da Comunidade');
+    const cleanDesc = sanitizeDiscordText(art.description);
+    const hashtags = buildPinterestHashtags({ description: cleanDesc, author: art.author || '' }, lang);
+    const artTitle = buildPinterestArtTitle(cleanDesc, author, hashtags, lang);
+    const pinBody = cleanDesc.length >= 3
+      ? `"${cleanDesc}" — Arte por ${author} na comunidade Cringelândia & Pyxie.`
+      : `Ilustração autoral por ${author} no Museu Oficial da Cringelândia.`;
+    const pinDesc = withHashtags(pinBody, hashtags);
+    const artLink = `${SITE_URL}/museu?art=${encodeURIComponent(art.id)}&utm_source=pinterest_rss&utm_medium=social&utm_campaign=museum_only${isEn ? '&lang=en' : ''}`;
+    const imageUrl = `${SITE_URL}/api/museum/art-image/${encodeURIComponent(art.id)}.jpg`;
+    const pubDate = new Date(art.createdAt || art.submittedAt || Date.now()).toUTCString();
+    const artGuid = art.messageId ? `museum-only-msg-${art.messageId}` : `museum-only-${art.id}`;
+
+    return `
+    <item>
+      <title>${escapeXml(artTitle)}</title>
+      <link>${escapeXml(artLink)}</link>
+      <guid isPermaLink="false">${escapeXml(artGuid)}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <dc:creator>${escapeXml(author)}</dc:creator>
+      <category>${escapeXml(isEn ? 'Digital Art' : 'Arte Digital')}</category>
+      ${renderHashtagCategories(hashtags)}
+      <description><![CDATA[${pinDesc}]]></description>
+      <enclosure url="${escapeXml(imageUrl)}" type="image/jpeg" length="250000" />
+      <media:content url="${escapeXml(imageUrl)}" medium="image" type="image/jpeg" width="1200">
+        <media:title>${escapeXml(artTitle)}</media:title>
+        <media:description>${escapeXml(pinDesc)}</media:description>
+        <media:keywords>${escapeXml(hashtags.join(', '))}</media:keywords>
+      </media:content>
+    </item>`;
+  }).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>${escapeXml(title)}</title>
+    <link>${SITE_URL}/museu</link>
+    <description>${escapeXml(desc)}</description>
+    <language>${isEn ? 'en-US' : 'pt-BR'}</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
+    ${itemsXml}
+  </channel>
+</rss>`;
+}
+
+/**
+ * Feed Pinterest exclusivo para Tarot (Carta do Dia 600x1024 PNG, sem Museu nem Hyperfokus).
+ */
+function generateTarotOnlyPinterestRssXml(lang = 'pt') {
+  const isEn = lang === 'en';
+  const daily = getDailyTarotCard();
+  const tCard = localizeCard(daily.card, lang);
+  const catalogCard = getCardById(daily.card.id);
+  const isRev = daily.orientation === 'REVERSED';
+  const cardTitle = isEn
+    ? `${tCard.name} Tarot Card Meaning: Love, Career & Yes/No`
+    : `${tCard.name} no Tarot: Amor, Trabalho, Invertida e Sim/Não`;
+  const cardLink = catalogCard
+    ? `${cardUrl(catalogCard, lang)}?utm_source=pinterest_rss&utm_medium=social&utm_campaign=tarot_only`
+    : `${SITE_URL}/tarot?utm_source=pinterest_rss&utm_medium=social&utm_campaign=tarot_only`;
+  const cardImg = `${SITE_URL}/api/tarot/card-image?id=${tCard.id}&pos=${isRev ? 'reversed' : 'upright'}&lang=${lang}`;
+  const cardTags = isEn
+    ? ['Tarot', 'TarotCardMeaning', 'TarotReading', 'DailyTarot', 'LoveTarot', 'Pyxie']
+    : ['Tarot', 'SignificadoTarot', 'CartaDoDia', 'TarotDoAmor', 'Autoconhecimento', 'Pyxie'];
+  const cardBody = isEn
+    ? `${tCard.name} (${tCard.arcana}) — Keywords: ${(tCard.keywords || []).join(', ')}. ${isRev ? tCard.reversed : tCard.upright}`
+    : `${tCard.name} (${tCard.arcana}) — Palavras-chave: ${(tCard.keywords || []).join(', ')}. ${isRev ? tCard.reversed : tCard.upright}`;
+  const cardPinDesc = withHashtags(cardBody, cardTags);
+  const feedUrl = `${SITE_URL}/tarot/rss-pinterest.xml${isEn ? '?lang=en' : ''}`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>${escapeXml(isEn ? 'Pyxie Oracle • Daily Tarot Card Meanings' : 'Oráculo da Pyxie • Carta do Dia & Significados de Tarot')}</title>
+    <link>${SITE_URL}/tarot/cartas</link>
+    <description>${escapeXml(isEn ? 'Daily Tarot card meanings for love, career, and Yes/No guidance.' : 'Significado das 78 cartas do Tarot no amor, trabalho, invertida e Sim/Não.')}</description>
+    <language>${isEn ? 'en-US' : 'pt-BR'}</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
+    <item>
+      <title>${escapeXml(cardTitle)}</title>
+      <link>${escapeXml(cardLink)}</link>
+      <guid isPermaLink="false">tarot-only-${escapeXml(daily.dateStr)}-${escapeXml(tCard.id)}</guid>
+      <pubDate>${new Date().toUTCString()}</pubDate>
+      <dc:creator>Pyxie Oracle</dc:creator>
+      ${renderHashtagCategories(cardTags)}
+      <description><![CDATA[${cardPinDesc}]]></description>
+      <enclosure url="${escapeXml(cardImg)}" type="image/png" length="180000" />
+      <media:content url="${escapeXml(cardImg)}" medium="image" type="image/png" width="600" height="1024">
+        <media:title>${escapeXml(cardTitle)}</media:title>
+        <media:keywords>${escapeXml(cardTags.join(', '))}</media:keywords>
+      </media:content>
+    </item>
+  </channel>
+</rss>`;
+}
+
 module.exports = {
   getDailyTarotCard,
   getFeedItems,
@@ -634,6 +762,8 @@ module.exports = {
   generateAtomXml,
   generateJsonFeed,
   generatePinterestRssXml,
+  generateMuseumOnlyPinterestRssXml,
+  generateTarotOnlyPinterestRssXml,
   buildPinterestHashtags,
   sanitizeDiscordText,
 };

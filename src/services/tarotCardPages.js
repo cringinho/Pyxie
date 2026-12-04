@@ -23,6 +23,26 @@ const CARD_PATH = '/tarot/carta';
 const CARD_IMAGE_WIDTH = 600;
 const CARD_IMAGE_HEIGHT = 1024;
 
+// Overrides de alto CTR baseados no Pulso Diário SEO (GSC posição 4–20)
+const SEO_OVERRIDES = {
+  'en:a-forca': {
+    title: 'Strength Tarot Card Meaning: Love, Career & Advice',
+    description: "Uncover the Strength Tarot card meaning (Arcana VIII): upright and reversed insights for love, inner courage, and career in Pyxie's practical guide.",
+  },
+  'en:o-julgamento': {
+    title: 'Judgement Tarot Card Meaning (Arcana XX) | Pyxie',
+    description: "What does the Judgement Arcana mean in Tarot? Explore upright and reversed interpretations for love, career, and awakening with Pyxie's clear guide.",
+  },
+  'en:pajem-de-ouros': {
+    title: 'Page of Pentacles Tarot: Love Outcome, Meaning & Reversed',
+    description: "What does the Page of Pentacles mean as a love outcome? Explore upright and reversed feelings, commitment, and career advice in Pyxie's Tarot guide.",
+  },
+  'pt:o-sol': {
+    title: 'Carta O Sol no Tarot: Significado no Amor e Trabalho',
+    description: 'Qual o significado da carta O Sol no Tarot (Arcano XIX)? Veja a interpretação no amor, carreira, conselho do dia e posição invertida no guia Pyxie.',
+  },
+};
+
 const COPY = {
   pt: {
     htmlLang: 'pt-BR',
@@ -323,11 +343,12 @@ function renderCardPage(baseCard, lang = 'pt') {
   const isNumbered = /^(0|[IVXL]+)$/.test(String(baseCard.num));
   const position = fill(isNumbered ? copy.positionNumbered : copy.positionCourt, { num: card.num, group });
   const intro = fill(copy.cardIntro, { name, position, keywords });
-  const title = truncate(fill(copy.cardTitle, { name }), 60);
+  const override = SEO_OVERRIDES[`${lang}:${baseCard.slug}`];
+  const title = override ? override.title : truncate(fill(copy.cardTitle, { name }), 60);
   const rawDesc = lang === 'en'
     ? `${name} Tarot card meaning: ${card.upright} Explore love, career, reversed (Rx), Yes or No, and practical advice.`
     : `Significado de ${name} no Tarot: ${card.upright} Veja amor, trabalho, invertida (Rx), Sim ou Não e conselho prático.`;
-  const description = truncate(rawDesc, 155);
+  const description = override ? override.description : truncate(rawDesc, 155);
   const canonical = cardUrl(baseCard, lang);
   const image = cardImageUrl(baseCard, lang);
   const imageAlt = fill(copy.imageAlt, { name });
@@ -409,9 +430,17 @@ function renderCardPage(baseCard, lang = 'pt') {
       <img src="${escapeHtml(image)}" alt="${escapeHtml(imageAlt)}" width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" />
       <article>
         <h1>${escapeHtml(fill(copy.cardH1, { name }))}</h1>
+        <nav aria-label="${lang === 'en' ? 'Quick sections' : 'Salto rápido'}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:rgba(139,92,246,0.12);border:1px solid var(--line);font-size:0.86rem;">
+          <strong style="color:#fde68a;">${lang === 'en' ? 'In this guide:' : 'Neste guia:'}</strong>
+          <a href="#${lang === 'en' ? 'summary' : 'resumo'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Summary' : 'Resumo'}</a> ·
+          <a href="#${lang === 'en' ? 'love' : 'amor'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Love Outcome' : 'Amor'}</a> ·
+          <a href="#${lang === 'en' ? 'career' : 'trabalho'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Career' : 'Trabalho'}</a> ·
+          <a href="#${lang === 'en' ? 'reversed' : 'invertida'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Reversed (Rx)' : 'Invertida'}</a> ·
+          <a href="#${lang === 'en' ? 'advice' : 'conselho'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Advice' : 'Conselho'}</a>
+        </nav>
         <p class="intro">${escapeHtml(intro)}</p>
 
-        <section class="panel" aria-label="${lang === 'en' ? 'Quick 3-point summary' : 'Resumo em 3 pontos'}">
+        <section id="${lang === 'en' ? 'summary' : 'resumo'}" class="panel" aria-label="${lang === 'en' ? 'Quick 3-point summary' : 'Resumo em 3 pontos'}">
           <h2>${lang === 'en' ? '⚡ In 10 seconds' : '⚡ Em 10 segundos'}</h2>
           <ul class="reflect-list" style="margin-top:6px;">
             <li><strong>${lang === 'en' ? 'Core message:' : 'Recado central:'}</strong> ${escapeHtml(truncate(card.upright, 110))}</li>
@@ -452,7 +481,7 @@ function renderCardPage(baseCard, lang = 'pt') {
           <p>${escapeHtml(card.upright)}</p>
         </section>
 
-        <section class="panel">
+        <section id="${lang === 'en' ? 'reversed' : 'invertida'}" class="panel">
           <h2>${escapeHtml(copy.reversed)}</h2>
           <p>${escapeHtml(card.reversed)}</p>
         </section>
@@ -462,12 +491,19 @@ function renderCardPage(baseCard, lang = 'pt') {
           <ul class="chips">${card.keywords.map((kw) => `<li>${escapeHtml(kw)}</li>`).join('')}</ul>
         </section>
 
-        <section class="panel">
-          <h2>${escapeHtml(fill(copy.loveTitle, { name }))}</h2>
+        <section id="${lang === 'en' ? 'love' : 'amor'}" class="panel">
+          <h2>${escapeHtml(lang === 'en' ? `❤️ ${name} Love Outcome & Reversed Feelings` : fill(copy.loveTitle, { name }))}</h2>
           <p>${escapeHtml(guide.love)}</p>
+          <p style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(236,72,153,0.1);border-left:3px solid var(--pink);color:var(--muted);">
+            <strong>${lang === 'en' ? 'Reversed in Love (Rx):' : 'No Amor Invertida (Rx):'}</strong> ${escapeHtml(card.reversed)}
+          </p>
+          <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(139,92,246,0.14);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <span style="font-size:0.9rem;color:var(--muted);">${lang === 'en' ? 'Want to pull a free follow-up card or discuss this reading?' : 'Quer tirar uma carta de clarificação ou conversar sobre essa leitura?'}</span>
+            <a class="btn btn-primary" style="padding:7px 14px;font-size:0.86rem;" href="/invite?ref=tarot-love-cta" rel="nofollow">${lang === 'en' ? '💜 Draw on Discord' : '💜 Tirar no Discord'}</a>
+          </div>
         </section>
 
-        <section class="panel">
+        <section id="${lang === 'en' ? 'career' : 'trabalho'}" class="panel">
           <h2>${escapeHtml(fill(copy.careerTitle, { name }))}</h2>
           <p>${escapeHtml(guide.career)}</p>
         </section>
@@ -477,7 +513,7 @@ function renderCardPage(baseCard, lang = 'pt') {
           <p><strong class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}</strong> — ${escapeHtml(guide.yesNo.summary)}</p>
         </section>
 
-        <section class="panel">
+        <section id="${lang === 'en' ? 'advice' : 'conselho'}" class="panel">
           <h2>${escapeHtml(copy.adviceTitle)}</h2>
           <p>${escapeHtml(guide.advice)}</p>
           <ul class="reflect-list">${guide.reflections.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
@@ -498,6 +534,17 @@ function renderCardPage(baseCard, lang = 'pt') {
             <a class="btn btn-ghost" href="/hyperfokus">${escapeHtml(copy.hyperfokusCta)}</a>
           </div>
         </section>
+
+        ${lang === 'pt' ? `<section class="panel">
+          <h2>🧠 Hiperfoco &amp; Autoconhecimento</h2>
+          <p style="color:var(--muted);margin-top:0;">Curte usar o Tarot para refletir sobre foco, emoções e rotina? Explore os guias e ferramentas gratuitas do portal Hyperfokus e da Cringelândia:</p>
+          <div class="actions">
+            <a class="btn btn-ghost" href="/hyperfokus/brain-rot-ou-tdah-adolescentes-videos-curtos">📱 Brain Rot ou TDAH?</a>
+            <a class="btn btn-ghost" href="/hyperfokus/adaptacao-camuflagem-autismo-adulto-diagnostico-tardio">🧩 Adaptação ou Camuflagem</a>
+            <a class="btn btn-ghost" href="/hyperfokus/ferramentas">🛠️ Ferramentas ND Grátis</a>
+            <a class="btn btn-ghost" href="/cringelandia">💜 Hub Cringelândia</a>
+          </div>
+        </section>` : ''}
 
         <section class="panel">
           <h2>${escapeHtml(fill(copy.relatedTitle, { suit: currentSuitLabel }))}</h2>

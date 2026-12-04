@@ -107,8 +107,8 @@ const COPY = {
     footer: 'Pyxie Devs es un grupo independiente y no está afiliado a Roblox Corporation.',
   },
   pt: {
-    title: 'Pyxie Devs • Grupo indie de desenvolvimento de jogos no Roblox',
-    description: 'A Pyxie Devs é um grupo indie de desenvolvimento no Roblox. Criamos jogos autorais, dividimos o que aprendemos e testamos tudo com a nossa comunidade no Discord.',
+    title: 'Pyxie Devs: Estúdio Indie de Jogos Roblox & Sanctum Obscura',
+    description: 'Conheça a Pyxie Devs: criamos jogos autorais no Roblox como Sanctum Obscura, sistemas em Luau e testes abertos com a comunidade no Discord.',
     skip: 'Pular para o conteúdo',
     navLabel: 'Principal',
     navWhat: 'O que fazemos',
@@ -526,7 +526,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>© ${new Date().getFullYear()} Pyxie Devs. ${escapeHtml(c.footer)}</p>
+      <p>© ${new Date().getFullYear()} Pyxie Devs. ${escapeHtml(c.footer)} <a href="/">Pyxie Portal</a></p>
       <span class="lang-switch" role="group" aria-label="${escapeHtml(c.langLabel)}">${langSwitch}</span>
     </div>
   </footer>

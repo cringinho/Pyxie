@@ -24,6 +24,113 @@ function ensureFonts() {
   }
 }
 
+const EDITORIAL_PALETTES = [
+  {
+    name: 'cream',
+    bg0: '#FAF4EB',
+    bg1: '#F1E5D6',
+    glowA: 'rgba(230, 0, 103, 0.14)',
+    glowB: 'rgba(139, 92, 246, 0.12)',
+    border: '#E60067',
+    pillBg: '#E60067',
+    pillText: '#FFFFFF',
+    kicker: '#7E22CE',
+    title: '#1B0B2E',
+    sub: '#334155',
+    boxBg: '#FFFFFF',
+    boxBorder: 'rgba(27, 11, 46, 0.14)',
+    ctaA: '#E60067',
+    ctaB: '#9333EA',
+    ctaText: '#FFFFFF',
+    foot: '#475569',
+  },
+  {
+    name: 'indigo',
+    bg0: '#0E0A26',
+    bg1: '#191046',
+    glowA: 'rgba(253, 224, 71, 0.20)',
+    glowB: 'rgba(139, 92, 246, 0.24)',
+    border: '#FDE047',
+    pillBg: '#FDE047',
+    pillText: '#0E0A26',
+    kicker: '#FDE047',
+    title: '#FFFFFF',
+    sub: '#E2E8F0',
+    boxBg: 'rgba(15, 23, 42, 0.80)',
+    boxBorder: 'rgba(253, 224, 71, 0.42)',
+    ctaA: '#F59E0B',
+    ctaB: '#E60067',
+    ctaText: '#FFFFFF',
+    foot: '#CBD5E1',
+  },
+  {
+    name: 'sage',
+    bg0: '#081D1A',
+    bg1: '#0F2E28',
+    glowA: 'rgba(110, 231, 183, 0.22)',
+    glowB: 'rgba(20, 184, 166, 0.18)',
+    border: '#34D399',
+    pillBg: '#10B981',
+    pillText: '#052E16',
+    kicker: '#6EE7B7',
+    title: '#FFFFFF',
+    sub: '#D1FAE5',
+    boxBg: 'rgba(6, 36, 30, 0.85)',
+    boxBorder: 'rgba(110, 231, 183, 0.36)',
+    ctaA: '#059669',
+    ctaB: '#0D9488',
+    ctaText: '#FFFFFF',
+    foot: '#A7F3D0',
+  },
+  {
+    name: 'terracotta',
+    bg0: '#260D1A',
+    bg1: '#3B1124',
+    glowA: 'rgba(253, 164, 175, 0.22)',
+    glowB: 'rgba(244, 63, 94, 0.22)',
+    border: '#FDA4AF',
+    pillBg: '#FB7185',
+    pillText: '#FFFFFF',
+    kicker: '#FDE68A',
+    title: '#FFFFFF',
+    sub: '#FFE4E6',
+    boxBg: 'rgba(30, 10, 20, 0.80)',
+    boxBorder: 'rgba(253, 164, 175, 0.36)',
+    ctaA: '#E11D48',
+    ctaB: '#F97316',
+    ctaText: '#FFFFFF',
+    foot: '#FECDD3',
+  },
+  {
+    name: 'cobalt',
+    bg0: '#09152B',
+    bg1: '#10254A',
+    glowA: 'rgba(56, 189, 248, 0.24)',
+    glowB: 'rgba(99, 102, 241, 0.22)',
+    border: '#38BDF8',
+    pillBg: '#0EA5E9',
+    pillText: '#FFFFFF',
+    kicker: '#7DD3FC',
+    title: '#FFFFFF',
+    sub: '#E0F2FE',
+    boxBg: 'rgba(12, 26, 51, 0.84)',
+    boxBorder: 'rgba(56, 189, 248, 0.38)',
+    ctaA: '#0284C7',
+    ctaB: '#7C3AED',
+    ctaText: '#FFFFFF',
+    foot: '#BAE6FD',
+  },
+];
+
+function pickPalette(article) {
+  const key = String(article?.slug || article?.id || article?.title || 'pyxie');
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = ((hash * 31) + key.charCodeAt(i)) >>> 0;
+  }
+  return EDITORIAL_PALETTES[hash % EDITORIAL_PALETTES.length];
+}
+
 function drawRoundedRect(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -73,6 +180,7 @@ async function generateOgCard(article) {
   const height = 630;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
+  const pal = pickPalette(article);
 
   const title = String(article?.seoTitle || article?.title || 'Pyxie Hyperfokus').trim();
   const subtitle = String(article?.metaDescription || '').trim();
@@ -80,55 +188,49 @@ async function generateOgCard(article) {
   const tag = String(article?.categoryTags?.[0] || 'HIPERFOCO').toUpperCase().slice(0, 22);
   const readingTime = `${Math.max(1, Number(article?.readingTimeMinutes) || 3)} min de leitura`;
 
-  // Fundo escuro profundo + glows radiais
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#0a0414');
-  bg.addColorStop(0.52, '#16092b');
-  bg.addColorStop(1, '#07020e');
+  bg.addColorStop(0, pal.bg0);
+  bg.addColorStop(1, pal.bg1);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
   const glow1 = ctx.createRadialGradient(width * 0.85, height * 0.18, 20, width * 0.85, height * 0.18, 420);
-  glow1.addColorStop(0, 'rgba(230, 0, 103, 0.34)');
-  glow1.addColorStop(1, 'rgba(230, 0, 103, 0)');
+  glow1.addColorStop(0, pal.glowA);
+  glow1.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow1;
   ctx.fillRect(0, 0, width, height);
 
   const glow2 = ctx.createRadialGradient(width * 0.15, height * 0.85, 20, width * 0.15, height * 0.85, 380);
-  glow2.addColorStop(0, 'rgba(139, 92, 246, 0.28)');
-  glow2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+  glow2.addColorStop(0, pal.glowB);
+  glow2.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = glow2;
   ctx.fillRect(0, 0, width, height);
 
-  // Moldura externa neon
   drawRoundedRect(ctx, 24, 24, width - 48, height - 48, 26);
-  ctx.strokeStyle = 'rgba(230, 0, 103, 0.55)';
+  ctx.strokeStyle = pal.border;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Tag pill
   ctx.font = '700 20px PyxieSans, PyxieFallback, sans-serif';
   const tagWidth = Math.max(150, Math.ceil(ctx.measureText(tag).width) + 48);
   drawRoundedRect(ctx, 76, 68, tagWidth, 44, 22);
-  ctx.fillStyle = '#E60067';
+  ctx.fillStyle = pal.pillBg;
   ctx.fill();
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = pal.pillText;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
   ctx.fillText(tag, 76 + tagWidth / 2, 90);
 
-  // Tempo de leitura
   ctx.textAlign = 'right';
   ctx.font = '700 22px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#c4b5fd';
+  ctx.fillStyle = pal.kicker;
   ctx.fillText(readingTime, width - 76, 90);
 
-  // Título principal
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = '700 54px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = pal.title;
   const titleLines = wrapCanvasLines(ctx, title, width - 152, 3);
   let cursorY = 154;
   for (const line of titleLines) {
@@ -136,10 +238,9 @@ async function generateOgCard(article) {
     cursorY += 68;
   }
 
-  // Subtítulo / resumo se houver espaço
   if (subtitle && cursorY < 415) {
     ctx.font = '700 24px PyxieFallback, PyxieSans, sans-serif';
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = pal.sub;
     const subLines = wrapCanvasLines(ctx, subtitle, width - 152, 2);
     cursorY += 12;
     for (const line of subLines) {
@@ -148,30 +249,112 @@ async function generateOgCard(article) {
     }
   }
 
-  // Linha divisória do rodapé
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.strokeStyle = pal.boxBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(76, height - 108);
   ctx.lineTo(width - 76, height - 108);
   ctx.stroke();
 
-  // Autor + marca
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.font = '700 26px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = pal.title;
   ctx.fillText(`Por ${authorName}`, 76, height - 64);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#ff5ca8';
+  ctx.fillStyle = pal.border;
   ctx.fillText('pyxie.com.br/hyperfokus', width - 76, height - 64);
 
   return canvas.toBuffer('image/png');
 }
 
 /**
- * Gera Pin vertical para o Pinterest (1000 x 1500 px PNG, proporção 2:3) com tipografia nítida.
+ * Gera capa hero 16:9 (1200 x 675 px PNG) otimizada para Google Discover.
+ */
+async function generateDiscoverHero(article) {
+  ensureFonts();
+  const width = 1200;
+  const height = 675;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  const pal = pickPalette(article);
+
+  const title = String(article?.seoTitle || article?.title || 'Pyxie Hyperfokus').trim();
+  const subtitle = String(article?.metaDescription || '').trim();
+  const tag = String(article?.categoryTags?.[0] || 'HIPERFOCO').toUpperCase().slice(0, 22);
+  const readingTime = `${Math.max(1, Number(article?.readingTimeMinutes) || 3)} min de leitura`;
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, pal.bg0);
+  bg.addColorStop(1, pal.bg1);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  const glow = ctx.createRadialGradient(width * 0.82, height * 0.22, 30, width * 0.82, height * 0.22, 520);
+  glow.addColorStop(0, pal.glowA);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Barra lateral editorial forte
+  const barGrad = ctx.createLinearGradient(0, 64, 0, height - 64);
+  barGrad.addColorStop(0, pal.ctaA);
+  barGrad.addColorStop(1, pal.ctaB);
+  drawRoundedRect(ctx, 56, 64, 12, height - 128, 6);
+  ctx.fillStyle = barGrad;
+  ctx.fill();
+
+  ctx.font = '700 22px PyxieSans, PyxieFallback, sans-serif';
+  const tagWidth = Math.max(160, Math.ceil(ctx.measureText(tag).width) + 52);
+  drawRoundedRect(ctx, 100, 72, tagWidth, 48, 24);
+  ctx.fillStyle = pal.pillBg;
+  ctx.fill();
+
+  ctx.fillStyle = pal.pillText;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText(tag, 100 + tagWidth / 2, 96);
+
+  ctx.textAlign = 'right';
+  ctx.font = '700 22px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.kicker;
+  ctx.fillText(`PYXIE HYPERFOKUS • ${readingTime}`, width - 72, 96);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 58px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.title;
+  const lines = wrapCanvasLines(ctx, title, width - 180, 3);
+  let y = 166;
+  for (const line of lines) {
+    ctx.fillText(line, 100, y);
+    y += 74;
+  }
+
+  if (subtitle && y < 480) {
+    ctx.font = '700 26px PyxieFallback, PyxieSans, sans-serif';
+    ctx.fillStyle = pal.sub;
+    const subLines = wrapCanvasLines(ctx, subtitle, width - 180, 2);
+    y += 18;
+    for (const line of subLines) {
+      ctx.fillText(line, 100, y);
+      y += 38;
+    }
+  }
+
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.foot;
+  ctx.fillText('Dossiê Editorial • Neurodivergência, Ciência e Comunidade Cringelândia', 100, height - 80);
+
+  return canvas.toBuffer('image/png');
+}
+
+/**
+ * Gera Pin vertical para o Pinterest (1000 x 1500 px PNG, proporção 2:3)
+ * com 5 paletas editoriais rotativas, tipografia gigante e zona segura inferior (228px)
+ * para a pílula "Ver mais estatísticas" do Pinterest nunca cobrir o CTA.
  */
 async function generatePinterestPin(article) {
   ensureFonts();
@@ -179,107 +362,111 @@ async function generatePinterestPin(article) {
   const height = 1500;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
+  const pal = pickPalette(article);
 
   const title = String(article?.seoTitle || article?.title || 'Pyxie Hyperfokus').trim();
-  const excerpt = String(article?.metaDescription || 'Guia completo e leitura acessível na comunidade Pyxie & Cringelândia.').trim();
-  const authorName = article?.authors?.[0]?.globalName || article?.authors?.[0]?.username || 'Pyxie';
+  const excerpt = String(article?.metaDescription || 'Guia direto, visual e acessível na comunidade Pyxie & Cringelândia.').trim();
   const tag = String(article?.categoryTags?.[0] || 'HIPERFOCO').toUpperCase().slice(0, 22);
 
-  // Fundo vertical profundo + glows
   const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#090314');
-  bg.addColorStop(0.42, '#1a0836');
-  bg.addColorStop(1, '#07020e');
+  bg.addColorStop(0, pal.bg0);
+  bg.addColorStop(1, pal.bg1);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
 
-  const glowTop = ctx.createRadialGradient(width * 0.5, 280, 30, width * 0.5, 280, 520);
-  glowTop.addColorStop(0, 'rgba(230, 0, 103, 0.36)');
-  glowTop.addColorStop(1, 'rgba(230, 0, 103, 0)');
+  const glowTop = ctx.createRadialGradient(width * 0.5, 260, 40, width * 0.5, 260, 560);
+  glowTop.addColorStop(0, pal.glowA);
+  glowTop.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glowTop;
   ctx.fillRect(0, 0, width, height);
 
-  const glowBot = ctx.createRadialGradient(width * 0.5, 1180, 30, width * 0.5, 1180, 480);
-  glowBot.addColorStop(0, 'rgba(139, 92, 246, 0.30)');
-  glowBot.addColorStop(1, 'rgba(139, 92, 246, 0)');
+  const glowBot = ctx.createRadialGradient(width * 0.5, 1120, 40, width * 0.5, 1120, 520);
+  glowBot.addColorStop(0, pal.glowB);
+  glowBot.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glowBot;
   ctx.fillRect(0, 0, width, height);
 
-  // Moldura
+  // Moldura limpa
   drawRoundedRect(ctx, 32, 32, width - 64, height - 64, 38);
-  ctx.strokeStyle = 'rgba(230, 0, 103, 0.55)';
+  ctx.strokeStyle = pal.border;
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  // Tag badge
+  // Tag badge topo
   ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
-  const tagWidth = Math.max(180, Math.ceil(ctx.measureText(tag).width) + 56);
-  drawRoundedRect(ctx, 80, 96, tagWidth, 54, 27);
-  ctx.fillStyle = '#E60067';
+  const tagWidth = Math.max(190, Math.ceil(ctx.measureText(tag).width) + 60);
+  drawRoundedRect(ctx, 76, 86, tagWidth, 54, 27);
+  ctx.fillStyle = pal.pillBg;
   ctx.fill();
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = pal.pillText;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tag, 80 + tagWidth / 2, 123);
+  ctx.fillText(tag, 76 + tagWidth / 2, 113);
 
   ctx.textAlign = 'right';
   ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#c4b5fd';
-  ctx.fillText('Pyxie Hyperfokus', width - 80, 123);
+  ctx.fillStyle = pal.kicker;
+  ctx.fillText('Pyxie Hyperfokus', width - 76, 113);
 
-  // Título grande de alto CTR
+  // Título gigante legível mesmo em miniatura mobile
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = '700 68px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  const lines = wrapCanvasLines(ctx, title, width - 160, 5);
-  let y = 230;
+  ctx.font = '700 74px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.title;
+  const lines = wrapCanvasLines(ctx, title, width - 152, 4);
+  let y = 198;
   for (const line of lines) {
-    ctx.fillText(line, 80, y);
-    y += 86;
+    ctx.fillText(line, 76, y);
+    y += 94;
   }
 
-  // Card de resumo editorial
-  const boxY = Math.max(y + 56, 790);
-  const boxH = 380;
-  drawRoundedRect(ctx, 80, boxY, width - 160, boxH, 28);
-  ctx.fillStyle = 'rgba(15, 7, 30, 0.85)';
+  // Barra de acento abaixo do título
+  const lineY = Math.max(y + 18, 600);
+  drawRoundedRect(ctx, 76, lineY, 180, 10, 5);
+  ctx.fillStyle = pal.border;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.45)';
+
+  // Cartão de gancho com texto grande e espaçado
+  const boxY = Math.max(lineY + 46, 670);
+  const boxH = 440;
+  drawRoundedRect(ctx, 76, boxY, width - 152, boxH, 30);
+  ctx.fillStyle = pal.boxBg;
+  ctx.fill();
+  ctx.strokeStyle = pal.boxBorder;
   ctx.lineWidth = 2;
   ctx.stroke();
 
   ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#fde047';
-  ctx.fillText('DOSSIÊ EDITORIAL • PYXIE HYPERFOKUS', 120, boxY + 42);
+  ctx.fillStyle = pal.kicker;
+  ctx.fillText('GUIA PRÁTICO • NEURODIVERGÊNCIA', 118, boxY + 44);
 
-  ctx.font = '700 30px PyxieFallback, PyxieSans, sans-serif';
-  ctx.fillStyle = '#f1f5f9';
-  const excerptLines = wrapCanvasLines(ctx, excerpt, width - 240, 4);
-  let ey = boxY + 100;
+  ctx.font = '700 36px PyxieFallback, PyxieSans, sans-serif';
+  ctx.fillStyle = pal.sub;
+  const excerptLines = wrapCanvasLines(ctx, excerpt, width - 236, 5);
+  let ey = boxY + 106;
   for (const line of excerptLines) {
-    ctx.fillText(line, 120, ey);
-    ey += 44;
+    ctx.fillText(line, 118, ey);
+    ey += 52;
   }
 
-  ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#fda4af';
-  ctx.fillText(`Por ${authorName} • Cringelândia`, 120, boxY + boxH - 58);
-
-  // Botão CTA no rodapé
-  const ctaY = height - 168;
-  const ctaGrad = ctx.createLinearGradient(80, ctaY, width - 80, ctaY);
-  ctaGrad.addColorStop(0, '#E60067');
-  ctaGrad.addColorStop(1, '#8B5CF6');
-  drawRoundedRect(ctx, 80, ctaY, width - 160, 82, 41);
+  // Botão CTA elevado (y=1190) — zona segura inferior >= 228px livre do badge "Ver mais estatísticas"
+  const ctaY = 1190;
+  const ctaGrad = ctx.createLinearGradient(76, ctaY, width - 76, ctaY);
+  ctaGrad.addColorStop(0, pal.ctaA);
+  ctaGrad.addColorStop(1, pal.ctaB);
+  drawRoundedRect(ctx, 76, ctaY, width - 152, 82, 41);
   ctx.fillStyle = ctaGrad;
   ctx.fill();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 26px PyxieSans, PyxieFallback, sans-serif';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText('LEIA O GUIA COMPLETO EM PYXIE.COM.BR', width / 2, ctaY + 41);
+  ctx.font = '700 27px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.ctaText;
+  ctx.fillText('LER GUIA COMPLETO GRÁTIS →', width / 2, ctaY + 41);
+
+  ctx.font = '700 24px PyxieSans, PyxieFallback, sans-serif';
+  ctx.fillStyle = pal.foot;
+  ctx.fillText('pyxie.com.br/hyperfokus', width / 2, 1320);
 
   return canvas.toBuffer('image/png');
 }
@@ -324,6 +511,7 @@ async function generateWatermarkedShareImage(imageBufferOrPath) {
 
 module.exports = {
   generateOgCard,
+  generateDiscoverHero,
   generatePinterestPin,
   generateWatermarkedShareImage,
 };

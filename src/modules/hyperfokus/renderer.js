@@ -2046,14 +2046,17 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   <meta property="og:title" content="${escapeHtml(seo.title)}">
   <meta property="og:description" content="${escapeHtml(seo.description)}">
   <meta property="og:url" content="${escapeHtml(seo.canonical)}">
-  <meta property="og:image" content="${escapeHtml(seo.coverImage)}">
+  <meta property="og:image" content="${escapeHtml(seo.discoverImage || seo.coverImage)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="675">
   <meta property="og:type" content="article">
   <meta property="article:published_time" content="${escapeHtml(seo.publishedIso)}">
   <meta property="article:modified_time" content="${escapeHtml(seo.updatedIso)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(seo.title)}">
   <meta name="twitter:description" content="${escapeHtml(seo.description)}">
-  <meta name="twitter:image" content="${escapeHtml(seo.coverImage)}">
+  <meta name="twitter:image" content="${escapeHtml(seo.discoverImage || seo.coverImage)}">
+  <link rel="alternate" type="application/rss+xml" title="Pyxie Hyperfokus RSS" href="/hyperfokus/rss.xml${isEn ? '?lang=en' : ''}">
 
   <!-- Schema.org JSON-LD -->
   <script type="application/ld+json">
@@ -2126,12 +2129,16 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         </button>
       ` : ''}
 
-      <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('calendar', 14)} ${publishedDate}</span>
+      <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('calendar', 14)} <time datetime="${escapeHtml(seo.publishedIso)}">${publishedDate}</time></span>
       <span style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('clock', 14)} ${readingTime} ${isEn ? 'read' : 'de leitura'}</span>
       <button type="button" class="hf-bookmark-btn" style="margin-left:auto;" data-save-slug="${escapeHtml(article.slug)}" onclick="toggleSavedArticle('${escapeHtml(article.slug)}')">
         ${ico('bookmark', 13)} <span>${isEn ? 'Save' : 'Salvar'}</span>
       </button>
     </div>
+
+    <figure class="hf-discover-hero" style="margin: 1rem 0 1.5rem;">
+      <img src="${escapeHtml(seo.discoverImage || seo.coverImage)}" alt="${escapeHtml(article.title)}" width="1200" height="675" fetchpriority="high" decoding="async" style="width:100%; height:auto; border-radius:16px; border:1px solid var(--card-border); display:block;" />
+    </figure>
 
     ${tocItems.length >= 2 ? `
       <nav class="article-toc" aria-label="${isEn ? 'Article sections' : 'Sumário do artigo'}">
