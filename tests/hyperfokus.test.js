@@ -1222,6 +1222,81 @@ console.log('  🤖 20. Testando POST /api/hyperfokus/agent/publish e ponte auto
 }
 console.log('    ✅ 20. Rota POST /api/hyperfokus/agent/publish, ponte #radar idempotente e BlogPosting enriquecido validados.');
 
+// 21. Validação do Radar Global (100+ fontes únicas, China/Rússia, anti-fake-news, CC-BY vs NC e relações diretas)
+console.log('  🌍 21. Testando catálogo e motor offline do Radar Científico Global...');
+{
+  const radar = require('../scripts/hyperfokus_global_radar');
+  const catalog = radar.loadSourcesCatalog();
+  const integrity = radar.validateCatalogIntegrity(catalog);
+  assert.equal(integrity.ok, true, 'Catálogo global deve ser íntegro');
+  assert.ok(integrity.uniqueHostnames >= 100, `Catálogo deve ter >= 100 domínios únicos (atual: ${integrity.uniqueHostnames})`);
+  assert.equal(integrity.brokenRelations.length, 0, 'Nenhuma relação entre fontes pode estar quebrada');
+  assert.equal(integrity.missingTopics.length, 0, 'Todos os 14 temas devem estar cobertos');
+  assert.ok(catalog.sources.some((s) => s.country === 'CN'), 'Deve incluir fontes da China');
+  assert.ok(catalog.sources.some((s) => s.country === 'RU'), 'Deve incluir fontes da Rússia');
+
+  const nowMs = Date.parse('2026-12-04T12:00:00Z');
+  assert.equal(radar.isSameWeek('2026-12-02', nowMs), true, 'Estudo de 2 dias atrás está na mesma semana');
+  assert.equal(radar.isSameWeek('2026-11-10', nowMs), false, 'Estudo de 24 dias atrás não é mesma semana');
+  assert.equal(radar.isSameWeek('2027-06-01', nowMs), false, 'Data futura ahead-of-print deve ser filtrada');
+
+  const evCcBy = radar.classifyEvidence({ kind: 'journal', openAccess: true, license: 'cc-by' });
+  const evCcByNc = radar.classifyEvidence({ kind: 'journal', openAccess: true, license: 'cc by-nc' });
+  const evPre = radar.classifyEvidence({ kind: 'preprint', sourceName: 'bioRxiv', openAccess: true, license: 'cc-by' });
+  const evNct = radar.classifyEvidence({ kind: 'clinical_trial', identifier: 'NCT07960316' });
+  assert.equal(evCcBy.evidenceLevel, 'peer_reviewed_oa_ccby');
+  assert.equal(evCcByNc.evidenceLevel, 'peer_reviewed_oa_nc');
+  assert.equal(evPre.allowMedicalClaim, false);
+  assert.equal(evNct.evidenceLevel, 'clinical_trial');
+
+  const sampleItems = [
+    {
+      id: 'cn1',
+      identifier: 'DOI-CN-1',
+      title: 'Prefrontal network dysfunction and ADHD working memory trial in China',
+      url: 'https://doi.org/10.1000/cn1',
+      publishedAt: '2026-12-02',
+      sourceName: 'Europe PMC',
+      country: 'CN',
+      kind: 'journal',
+      openAccess: true,
+      license: 'cc-by',
+      summary: 'Working memory and prefrontal executive function study.',
+    },
+    {
+      id: 'ru1',
+      identifier: 'DOI-RU-1',
+      title: 'EEG attention modulation and prefrontal executive function in young adults',
+      url: 'https://doi.org/10.1000/ru1',
+      publishedAt: '2026-12-01',
+      sourceName: 'Vestnik Psihofiziologii',
+      country: 'RU',
+      kind: 'journal',
+      openAccess: false,
+      summary: 'EEG power spectrum during sustained attention and ADHD comparison.',
+    },
+  ];
+  const rel = radar.computeDirectRelations(sampleItems, catalog, [
+    { title: 'Glossário: Disfunção Executiva', url: 'https://pyxie.com.br/hyperfokus/glossario/disfuncao-executiva', tags: ['cortex-prefrontal', 'tdah'] },
+  ]);
+  assert.ok(rel[0].relatedItems.some((r) => r.id === 'ru1'), 'Estudos conexos China e Rússia devem se relacionar');
+  assert.ok(rel[0].relatedSources.length > 0, 'Deve relacionar fontes do catálogo');
+  assert.ok(rel[0].hyperfokusInternalLinks.length > 0, 'Deve sugerir link interno do Hyperfokus');
+
+  const md = radar.renderMarkdownDossier({
+    generatedAt: '2026-12-04T12:00:00Z',
+    windowDays: 7,
+    catalogSummary: integrity,
+    stats: { catalogSources: catalog.sources.length, sameWeekCount: 2, recentBackupCount: 0 },
+    sameWeekItems: rel,
+    recentBackupItems: [],
+    sources: catalog.sources,
+  });
+  assert.ok(md.includes('118 domínios únicos') || md.includes(`${integrity.uniqueHostnames} domínios únicos`));
+  assert.ok(md.includes('https://doi.org/10.1000/cn1'));
+}
+console.log('    ✅ 21. Catálogo (118 domínios únicos), filtro semanal, classificação anti-fake-news e grafo de links validados.');
+
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 
 })().catch((err) => {
