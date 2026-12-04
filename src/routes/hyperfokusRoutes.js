@@ -22,7 +22,7 @@ const {
   renderPartnerFormPage,
 } = require('../modules/hyperfokus/renderer');
 const { checkWriter } = require('../services/cringelandiaMembership');
-const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml } = require('../modules/hyperfokus/seoEngine');
+const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXml, resolveArticleDiscoverUrl } = require('../modules/hyperfokus/seoEngine');
 const { generateOgCard, generateDiscoverHero, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
 const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/toolsPages');
 const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
@@ -381,7 +381,7 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
         slug: a.slug,
         title: a.title,
         excerpt: String(a.metaDescription || a.contentMarkdown || '').replace(/[#*_>`~\[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140),
-        cover: a.coverImage || `/api/hyperfokus/og/${a.id}`,
+        cover: resolveArticleDiscoverUrl(a).replace(/^https:\/\/pyxie\.com\.br/i, ''),
         tags: (a.categoryTags || []).slice(0, 2),
         author: a.authors?.[0]?.globalName || a.authors?.[0]?.username || null,
         publishedAt: a.publishedAt || a.createdAt,
@@ -446,6 +446,35 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
       role: 'AUTHOR',
     };
 
+    const rawCoverImage = typeof body.coverImage === 'string' ? body.coverImage.trim() : '';
+    const safeCoverImage = rawCoverImage.startsWith('/assets/hyperfokus/covers/') && !rawCoverImage.includes('..') && !rawCoverImage.includes('\\')
+      ? rawCoverImage
+      : (existing?.coverImage || null);
+
+    let resolvedPublishedAt = null;
+    if (status === 'PUBLISHED') {
+      if (existing?.publishedAt) {
+        resolvedPublishedAt = existing.publishedAt;
+      } else if (body.publishedAt) {
+        const parsedMs = Date.parse(body.publishedAt);
+        resolvedPublishedAt = (Number.isFinite(parsedMs) && parsedMs <= Date.now()) ? new Date(parsedMs) : new Date();
+      } else {
+        resolvedPublishedAt = new Date();
+      }
+    }
+
+    const cleanBodyMetadata = body.metadata && typeof body.metadata === 'object'
+      ? { ...body.metadata }
+      : {};
+    delete cleanBodyMetadata.publishedVia;
+    delete cleanBodyMetadata.scheduledPublishAt;
+
+    const cleanExistingMetadata = existing?.metadata && typeof existing.metadata === 'object'
+      ? { ...existing.metadata }
+      : {};
+    delete cleanExistingMetadata.publishedVia;
+    delete cleanExistingMetadata.scheduledPublishAt;
+
     try {
       const saved = await articleStore.saveArticle(
         {
@@ -456,17 +485,16 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
           metaDescription,
           contentMarkdown,
           contentHtml,
-          coverImage: null,
+          coverImage: safeCoverImage,
           categoryTags,
           status,
           readingTimeMinutes,
           featured: body.featured ? 1 : 0,
-          publishedAt: status === 'PUBLISHED' ? (existing?.publishedAt || new Date()) : null,
+          publishedAt: resolvedPublishedAt,
           editedBy: authorEntry.userId,
           metadata: {
-            ...(existing?.metadata || {}),
-            ...(body.metadata && typeof body.metadata === 'object' ? body.metadata : {}),
-            publishedVia: 'agent_api',
+            ...cleanExistingMetadata,
+            ...cleanBodyMetadata,
           },
         },
         [authorEntry]

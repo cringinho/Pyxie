@@ -398,6 +398,28 @@ assert.equal(pinMeta.width, 1000, 'Pinterest Pin deve ter largura de 1000 px');
 assert.equal(pinMeta.height, 1500, 'Pinterest Pin deve ter altura de 1500 px (2:3)');
 assert.equal(pinMeta.format, 'png', 'Pinterest Pin deve estar em PNG');
 
+const discoverFallback = await imageCards.generateDiscoverHero(sampleArt);
+const discoverFallbackMeta = await sharp(discoverFallback).metadata();
+assert.equal(discoverFallbackMeta.width, 1200, 'Discover Hero fallback deve ter 1200 px');
+assert.equal(discoverFallbackMeta.height, 675, 'Discover Hero fallback deve ter 675 px (16:9)');
+assert.equal(discoverFallbackMeta.format, 'png', 'Discover Hero fallback deve estar em PNG');
+
+const realCoverSample = {
+  ...sampleArt,
+  slug: 'brain-rot-ou-tdah-adolescentes-videos-curtos',
+  coverImage: '/assets/hyperfokus/covers/brain-rot-ou-tdah-adolescentes-videos-curtos.jpg',
+};
+const realDiscover = await imageCards.generateDiscoverHero(realCoverSample);
+const realDiscoverMeta = await sharp(realDiscover).metadata();
+assert.equal(realDiscoverMeta.width, 1200);
+assert.equal(realDiscoverMeta.height, 675);
+const realOgMeta = await sharp(await imageCards.generateOgCard(realCoverSample)).metadata();
+assert.equal(realOgMeta.width, 1200);
+assert.equal(realOgMeta.height, 630);
+const realPinMeta = await sharp(await imageCards.generatePinterestPin(realCoverSample)).metadata();
+assert.equal(realPinMeta.width, 1000);
+assert.equal(realPinMeta.height, 1500);
+
 const watermarkedBuffer = await imageCards.generateWatermarkedShareImage(ogCardBuffer);
 assert.ok(Buffer.isBuffer(watermarkedBuffer), 'Imagem compartilhável deve ter marca d\'água');
 console.log('    ✅ 11. Sharp gerando OG (1200x630), Pin (1000x1500) e marca d\'água permanente com sucesso.');
@@ -415,7 +437,17 @@ const articleSeo = seoEngine.buildArticleSeo({
   },
   lang: 'pt',
 });
-assert.ok(articleSeo.canonical.includes('/hyperfokus/hiperfoco-astronomia-amadora'), 'Canonical sem query params');
+assert.equal(articleSeo.canonical.includes('/hyperfokus/hiperfoco-astronomia-amadora'), true);
+const resolvedRealUrl = seoEngine.resolveArticleDiscoverUrl({
+  id: 'art_cdn_test',
+  slug: 'brain-rot-ou-tdah-adolescentes-videos-curtos',
+  coverImage: 'https://cdn.discordapp.com/attachments/1/2/image.png',
+});
+assert.equal(
+  resolvedRealUrl,
+  'https://pyxie.com.br/assets/hyperfokus/covers/brain-rot-ou-tdah-adolescentes-videos-curtos.jpg',
+  'resolveArticleDiscoverUrl deve priorizar capa local permanente e ignorar CDN do Discord'
+);
 assert.equal(articleSeo.hreflangs.length, 2, 'Artigo só em PT-BR deve emitir apenas pt-BR e x-default');
 const bilingualSeo = seoEngine.buildArticleSeo({
   article: { ...sampleArt, metadata: { hasEnglishTranslation: true } },
@@ -1085,6 +1117,8 @@ console.log('  🤖 20. Testando POST /api/hyperfokus/agent/publish e ponte auto
         metaDescription: 'Resumo afiado para SEO e card do canal radar na Cringelândia.',
         contentMarkdown: sampleMd,
         categoryTags: ['Neurodivergência', 'Ciência'],
+        coverImage: '/assets/hyperfokus/covers/brain-rot-ou-tdah-adolescentes-videos-curtos.jpg',
+        publishedAt: '2026-12-01T14:23:00Z',
         radarSummary: 'Resumo chamativo exclusivo para o canal #radar!',
       }),
     });
@@ -1100,6 +1134,21 @@ console.log('  🤖 20. Testando POST /api/hyperfokus/agent/publish e ponte auto
     assert.ok(radarSent[0].payload.embeds[0].toJSON().description.includes('Resumo chamativo exclusivo'));
     assert.deepStrictEqual(radarSent[0].payload.allowedMentions, { parse: [] });
     createdId = pubJson.article.id;
+
+    const savedAgentArt = articleStore.getArticleById(createdId);
+    assert.equal(savedAgentArt.coverImage, '/assets/hyperfokus/covers/brain-rot-ou-tdah-adolescentes-videos-curtos.jpg');
+    assert.equal(savedAgentArt.metadata?.publishedVia, undefined, 'Nunca deve persistir publishedVia em metadata');
+    assert.equal(savedAgentArt.metadata?.scheduledPublishAt, undefined, 'Nunca deve persistir scheduledPublishAt em metadata');
+    assert.equal(new Date(savedAgentArt.publishedAt).getUTCMinutes(), 23, 'Deve preservar minuto orgânico enviado em publishedAt');
+
+    // Garante sigilo editorial: zero menção a "sem IA", "no AI" ou "anti-ai-banner" na UI pública
+    const { renderWebEditorPage, renderStaticInfoPage } = require('../src/modules/hyperfokus/renderer');
+    const editorPt = renderWebEditorPage({ lang: 'pt' });
+    const editorEn = renderWebEditorPage({ lang: 'en' });
+    const rulesPt = renderStaticInfoPage({ pageKey: 'termos-e-regras', lang: 'pt' });
+    for (const htmlSample of [editorPt, editorEn, rulesPt]) {
+      assert.equal(/sem IA|no AI|anti-ai-banner|agent_api/i.test(htmlSample), false, 'HTML público não deve conter vestígios ou regras anti-IA');
+    }
 
     // Re-anúncio sem force deve ser idempotente (não duplicar no #radar)
     const dupRadar = await radarBridge.announceToRadar(articleStore.getArticleById(createdId), { bridge: fakeBridge });

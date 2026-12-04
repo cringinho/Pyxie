@@ -1,6 +1,31 @@
 const articleStore = require('./articleStore');
+const { resolveLocalCoverUrl } = require('./imageCards');
 
 const SITE_URL = 'https://pyxie.com.br';
+
+/**
+ * Resolve a URL pública da imagem hero 16:9 (1200x675) de um artigo para Google Discover, RSS e cards.
+ * Prioriza capas permanentes em /assets/hyperfokus/covers/, ignora URLs expiráveis do Discord CDN
+ * e cai no gerador abstrato sem texto (/api/hyperfokus/discover/:id) quando ainda não houver capa.
+ */
+function resolveArticleDiscoverUrl(article) {
+  if (!article) return `${SITE_URL}/hyperfokus`;
+  const localRel = resolveLocalCoverUrl(article);
+  if (localRel) return `${SITE_URL}${localRel}`;
+  const rawCover = typeof article.coverImage === 'string' ? article.coverImage.trim() : '';
+  const isDiscordCdn = /cdn\.discordapp\.com|media\.discordapp\.net/i.test(rawCover);
+  if (rawCover && !isDiscordCdn) {
+    return /^https?:\/\//i.test(rawCover) ? rawCover : `${SITE_URL}${rawCover.startsWith('/') ? '' : '/'}${rawCover}`;
+  }
+  return `${SITE_URL}/api/hyperfokus/discover/${article.id}`;
+}
+
+function inferImageMimeType(url) {
+  const clean = String(url || '').split('?')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  return 'image/png';
+}
 
 function escapeXml(str) {
   if (!str) return '';
@@ -55,7 +80,7 @@ function buildArticleSeo({ article, lang = 'pt' }) {
   const title = article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
   const description = article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
   const coverImage = `${SITE_URL}/api/hyperfokus/og/${article.id}`;
-  const discoverImage = `${SITE_URL}/api/hyperfokus/discover/${article.id}`;
+  const discoverImage = resolveArticleDiscoverUrl(article);
   const publishedIso = article.publishedAt ? new Date(article.publishedAt).toISOString() : new Date().toISOString();
   const updatedIso = article.updatedAt ? new Date(article.updatedAt).toISOString() : publishedIso;
 
@@ -393,10 +418,7 @@ function generateSitemapXml() {
   for (const art of articles || []) {
     const loc = `${SITE_URL}/hyperfokus/${art.slug}`;
     const lastmod = art.updatedAt ? new Date(art.updatedAt).toISOString().slice(0, 10) : nowIso;
-    const isDiscordCdn = art.coverImage && /cdn\.discordapp\.com|media\.discordapp\.net/i.test(art.coverImage);
-    const cover = (art.coverImage && !isDiscordCdn)
-      ? (/^https?:\/\//i.test(art.coverImage) ? art.coverImage : `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}`)
-      : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
+    const cover = resolveArticleDiscoverUrl(art);
 
     const hasEn = Boolean(art.metadata?.hasEnglishTranslation);
     xml += `  <url>
@@ -474,10 +496,8 @@ function generateBlogRssXml(lang = 'pt') {
     const pubDate = new Date(art.publishedAt || art.createdAt || Date.now()).toUTCString();
     const authorName = art.authors && art.authors[0] ? art.authors[0].username : 'Comunidade Pyxie';
     const desc = art.metaDescription || (art.contentMarkdown || '').slice(0, 200).replace(/[#*`\n]/g, ' ').trim();
-    const isDiscordCdn = art.coverImage && /cdn\.discordapp\.com|media\.discordapp\.net/i.test(art.coverImage);
-    const cover = (art.coverImage && !isDiscordCdn)
-      ? (/^https?:\/\//i.test(art.coverImage) ? art.coverImage : `${SITE_URL}${art.coverImage.startsWith('/') ? '' : '/'}${art.coverImage}`)
-      : `${SITE_URL}/api/hyperfokus/og/${art.id}`;
+    const cover = resolveArticleDiscoverUrl(art);
+    const mimeType = inferImageMimeType(cover);
 
     itemsXml += `
     <item>
@@ -492,7 +512,7 @@ function generateBlogRssXml(lang = 'pt') {
         <div>${art.contentHtml || desc}</div>
         <p><a href="${escapeXml(link)}">${isEn ? 'Read full article' : 'Ler artigo completo'}</a></p>
       ]]></content:encoded>
-      <enclosure url="${escapeXml(cover)}" type="image/png" length="50000" />
+      <enclosure url="${escapeXml(cover)}" type="${mimeType}" length="95000" />
     </item>`;
   }
 
@@ -568,6 +588,7 @@ function generateHyperfokusPinterestRssXml() {
 }
 
 module.exports = {
+  resolveArticleDiscoverUrl,
   buildAuthorSeo,
   buildArticleSeo,
   buildHomeSeo,

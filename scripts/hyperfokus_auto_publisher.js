@@ -95,13 +95,14 @@ async function runScheduledPublish({
       metaDescription: due.metaDescription,
       contentMarkdown: due.contentMarkdown,
       categoryTags: due.categoryTags,
+      coverImage: due.coverImage || null,
+      publishedAt: due.publishAt,
       featured: Boolean(due.featured),
       radarSummary: due.radarSummary || '',
       announceRadar: due.announceRadar !== false,
       metadata: {
         ...(due.metadata || {}),
         audience: due.audience || null,
-        scheduledPublishAt: due.publishAt,
       },
     }),
   });

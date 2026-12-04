@@ -3,9 +3,13 @@ const { renderFooter } = require('../../utils/siteChrome');
 const SITE_CHROME_ASSETS = '<link rel="stylesheet" href="/css/fonts.css" /><link rel="stylesheet" href="/css/site-chrome.css?v=2" /><script src="/js/site-chrome.js?v=2" defer></script>';
 const { SUPPORT_EMAIL } = require('../../config/support');
 const articleStore = require('./articleStore');
-const { buildArticleSeo, buildHomeSeo, buildAuthorSeo, applyInternalLinks } = require('./seoEngine');
+const { buildArticleSeo, buildHomeSeo, buildAuthorSeo, applyInternalLinks, resolveArticleDiscoverUrl } = require('./seoEngine');
 const { getContextualProducts } = require('./shopeeContext');
 const { markdownToHtml } = require('./markdown');
+
+function relCoverPath(art) {
+  return resolveArticleDiscoverUrl(art).replace(/^https:\/\/pyxie\.com\.br/i, '');
+}
 
 /** Ícones vetoriais limpos (estilo Lucide) para manter UI moderna e consistente entre Android/iOS/Desktop. */
 const SVG_PATHS = {
@@ -916,6 +920,39 @@ function getSharedStyles() {
       border-color: rgba(230, 0, 103, 0.45);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
     }
+    .card-cover-wrap {
+      display: block;
+      margin: -1.5rem -1.5rem 1rem -1.5rem;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #140826;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .card-cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+    .card-editorial:hover .card-cover-wrap img { transform: scale(1.03); }
+    .featured-cover-wrap {
+      display: block;
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      max-height: 360px;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid var(--card-border);
+      background: #140826;
+      margin-bottom: 0.35rem;
+    }
+    .featured-cover-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
     .card-editorial-featured {
       position: relative;
       background: linear-gradient(135deg, #18092e 0%, #0d041a 100%);
@@ -1608,6 +1645,9 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
 
     return `
       <article class="card-editorial" data-article-slug="${escapeHtml(art.slug)}">
+        <a href="/hyperfokus/${encodeURIComponent(art.slug)}${isEn ? '?lang=en' : ''}" class="card-cover-wrap" tabindex="-1" aria-hidden="true">
+          <img src="${escapeHtml(relCoverPath(art))}" alt="${escapeHtml(art.title)}" width="1200" height="675" loading="lazy" decoding="async" />
+        </a>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; justify-content:space-between; margin-bottom:0.65rem;">
           <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
             ${(art.categoryTags || []).slice(0, 2).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
@@ -1708,6 +1748,9 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
     ${featured ? `
       <section style="margin-bottom: 2.5rem;">
         <article class="card-editorial-featured" data-article-slug="${escapeHtml(featured.slug)}">
+          <a href="/hyperfokus/${encodeURIComponent(featured.slug)}${isEn ? '?lang=en' : ''}" class="featured-cover-wrap" tabindex="-1" aria-hidden="true">
+            <img src="${escapeHtml(relCoverPath(featured))}" alt="${escapeHtml(featured.title)}" width="1200" height="675" fetchpriority="high" decoding="async" />
+          </a>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
             <span class="brand-tag" style="display:inline-flex; align-items:center; gap:0.3rem;">${ico('sparkles', 12)} ${isEn ? 'Featured Hyperfocus' : 'Hiperfoco em Destaque'}</span>
             ${(featured.categoryTags || []).slice(0, 3).map((tg) => `<span class="tag-pill">#${escapeHtml(tg)}</span>`).join('')}
@@ -2173,7 +2216,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         <a href="https://api.whatsapp.com/send?text=${encodeURIComponent(`${article.title} - ${seo.canonical}`)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
           WhatsApp
         </a>
-        <a href="https://pinterest.com/pin/create/button/?url=${encodeURIComponent(seo.canonical)}&media=${encodeURIComponent(seo.coverImage)}&description=${encodeURIComponent(article.title)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
+        <a href="https://pinterest.com/pin/create/button/?url=${encodeURIComponent(seo.canonical)}&media=${encodeURIComponent(`https://pyxie.com.br/api/hyperfokus/pin/${article.id}`)}&description=${encodeURIComponent(article.title)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.75rem;">
           Pinterest
         </a>
         <a href="/api/hyperfokus/share-image/${article.id}" download="hiperfoco-${article.slug}.webp" class="btn btn-outline" style="font-size:0.75rem;">
@@ -3739,7 +3782,7 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
       max-height: 600px;
       overflow-y: auto;
     }
-    .anti-ai-banner {
+    .editorial-standard-banner {
       background: rgba(230, 0, 103, 0.1);
       border: 1px solid rgba(230, 0, 103, 0.3);
       border-radius: 1rem;
@@ -3784,7 +3827,7 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
       ${isEn ? 'Write Your Authentic Hyperfocus' : 'Escreva seu Hiperfoco Autoral'}
     </h1>
 
-    <div class="anti-ai-banner">
+    <div class="editorial-standard-banner">
       🛡️ <b>${isEn ? 'Editorial Quality Standard:' : 'Padrão Editorial Hyperfokus:'}</b>
       ${isEn
         ? 'Pyxie Hyperfokus celebrates deep research, real perspectives, and thoughtful community writing. Every piece goes through editorial review.'
@@ -3835,7 +3878,7 @@ function renderWebEditorPage({ account, draft = null, lang = 'pt' } = {}) {
           <li>${isEn ? 'Use <strong>Heading</strong> and <strong>Subheading</strong> to split the text; it helps people (and Google) read it.' : 'Use <strong>Título</strong> e <strong>Subtítulo</strong> para dividir o texto; ajuda quem lê (e o Google).'}</li>
           <li>${isEn ? 'Link the source of every fact or number you cite.' : 'Coloque link para a fonte de cada fato ou número que citar.'}</li>
           <li>${isEn ? 'Code from GitHub: use the GitHub button in the toolbar.' : 'Código do GitHub: use o botão do GitHub na barra do editor.'}</li>
-          <li>${isEn ? 'Your words only, no AI.' : 'Só palavras suas, sem IA.'} <a href="/hyperfokus/termos-e-regras${isEn ? '?lang=en' : ''}">${isEn ? 'Rules' : 'Regras'}</a></li>
+          <li>${isEn ? 'Original writing, thoughtfully edited with clear sources.' : 'Texto autoral, bem revisado e com fontes claras.'} <a href="/hyperfokus/termos-e-regras${isEn ? '?lang=en' : ''}">${isEn ? 'Rules' : 'Regras'}</a></li>
           <li>${isEn ? 'Save often. Drafts stay private in your account until you submit them.' : 'Salve sempre. O rascunho fica só na sua conta até você enviar.'}</li>
         </ul>
       </aside>
@@ -3992,6 +4035,9 @@ function renderAuthorPage({ author, articles = [], lang = 'pt', user = null } = 
     const excerpt = extractExcerpt(art, 140);
     return `
       <article class="card-editorial">
+        <a href="/hyperfokus/${encodeURIComponent(art.slug)}${q}" class="card-cover-wrap" tabindex="-1" aria-hidden="true">
+          <img src="${escapeHtml(relCoverPath(art))}" alt="${escapeHtml(art.title)}" width="1200" height="675" loading="lazy" decoding="async" />
+        </a>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
           ${(art.categoryTags || []).slice(0, 2).map((tg) => `<a href="/hyperfokus/categoria/${encodeURIComponent(tg)}${q}" class="tag-pill">#${escapeHtml(tg)}</a>`).join('')}
           ${role === 'COLLABORATOR' ? `<span class="tag-pill">${isEn ? 'co-author' : 'coautoria'}</span>` : ''}
