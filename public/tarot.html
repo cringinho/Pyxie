@@ -705,7 +705,7 @@
       document.getElementById('lblCtaDiscord').textContent = S.ctaDiscord;
       document.getElementById('lblCtaMeaning').textContent = S.ctaMeaning;
       document.getElementById('footerCards').textContent = S.footerCards;
-      document.getElementById('footerCards').href = `/tarot/cartas${currentLang === 'en' ? '?lang=en' : ''}`;
+      document.getElementById('footerCards').href = `${currentLang === 'en' ? '/en' : ''}/tarot/cartas`;
 
       if (currentCard) {
         renderCardDetails(currentCard, currentOrientation);
@@ -717,7 +717,8 @@
       applyLang(next);
       try {
         const url = new URL(window.location.href);
-        url.searchParams.set('lang', next);
+        url.pathname = next === 'en' ? '/en/tarot' : '/tarot';
+        url.searchParams.delete('lang');
         window.history.replaceState({}, '', url);
       } catch (_) {}
     }
@@ -757,12 +758,12 @@
       // Página de significado completo da carta
       const meaningLink = document.getElementById('ctaMeaning');
       if (meaningLink && card.slug) {
-        meaningLink.href = `/tarot/carta/${card.slug}${currentLang === 'en' ? '?lang=en' : ''}`;
+        meaningLink.href = `${currentLang === 'en' ? '/en' : ''}/tarot/carta/${card.slug}`;
         meaningLink.style.display = '';
       }
 
       // Monta URLs de Compartilhamento Viral
-      const shareUrl = `https://pyxie.com.br/tarot?id=${card.id}&pos=${isReversed ? 'reversed' : 'upright'}&utm_source=social_share&lang=${currentLang}`;
+      const shareUrl = `https://pyxie.com.br${currentLang === 'en' ? '/en/tarot' : '/tarot'}?id=${card.id}&pos=${isReversed ? 'reversed' : 'upright'}&utm_source=social_share`;
       const shareText = currentLang === 'en'
         ? `🔮 I drew "${card.name}" (${isReversed ? 'Reversed' : 'Upright'}) on Pyxie's Daily Tarot Oracle! Check your reading:`
         : `🔮 Tirei a carta "${card.name}" (${isReversed ? 'Invertida' : 'Em Pé'}) no Oráculo de Tarot da Pyxie! Veja sua mensagem:`;

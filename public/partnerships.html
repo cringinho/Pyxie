@@ -1083,20 +1083,6 @@
   <!-- Container Principal -->
   <main class="container">
 
-    <!-- Anúncios / Patrocínio Superior (Shopee para PT / Adsterra para EN) com Astaroth em formato de destaque -->
-    <div class="monetization-pt">
-      <a href="/promo" class="promo-banner" data-hourly-promo="true" target="_blank" rel="noopener">
-        <div class="promo-content">
-          <img src="/assets/pyxie/icons/astaroth_pet1.webp" class="promo-icon-img-large" alt="Shopee Astaroth Deals" />
-          <div>
-            <div class="promo-title" id="ptBannerTitle">Presente Especial de Astaroth • Achadinhos da Comunidade</div>
-            <div class="promo-desc" id="ptBannerDesc">Confira pelúcias, colecionáveis e setups gamer com os melhores cupons na Shopee!</div>
-          </div>
-        </div>
-        <span class="promo-cta-btn" id="ptBannerBtn">Ver Ofertas ➔</span>
-      </a>
-    </div>
-
     <!-- Seletor de Categorias / Abas com Ícones PNG Padronizados (astaroth_gem e astaroth_icon2) -->
     <div class="tabs-wrap" id="tabs"></div>
 
@@ -1128,6 +1114,18 @@
     <div id="msg"></div>
     <div class="grid" id="catalog"></div>
 
+    <!-- Guias Públicos da Comunidade (malha interna limpa, sem afiliados) -->
+    <section id="publicGuidesSection" style="margin-top:42px; padding:24px; border-radius:18px; background:rgba(24,14,40,0.88); border:1px solid rgba(192,132,252,0.28);">
+      <h2 id="publicGuidesTitle" style="font-size:1.25rem; color:#fff; margin-bottom:8px;">Conheça nossos guias públicos</h2>
+      <p id="publicGuidesDesc" style="color:#cbd5e1; font-size:0.94rem; margin-bottom:14px;">Recursos gratuitos mantidos pela Cringelândia para acessibilidade, direitos de pessoas neurodivergentes e informação clara:</p>
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <a href="/cringelandia#ciptea" id="guideLinkCiptea" style="padding:8px 14px; border-radius:999px; background:rgba(139,92,246,0.2); border:1px solid rgba(168,85,247,0.4); color:#f5d0fe; text-decoration:none; font-size:0.86rem; font-weight:700;">🪪 Guia CIPTEA</a>
+        <a href="/cringelandia#laudo" id="guideLinkLaudo" style="padding:8px 14px; border-radius:999px; background:rgba(139,92,246,0.2); border:1px solid rgba(168,85,247,0.4); color:#f5d0fe; text-decoration:none; font-size:0.86rem; font-weight:700;">📋 Laudo Válido</a>
+        <a href="/cringelandia#autoajuda" id="guideLinkHelp" style="padding:8px 14px; border-radius:999px; background:rgba(236,72,153,0.18); border:1px solid rgba(236,72,153,0.4); color:#fbcfe8; text-decoration:none; font-size:0.86rem; font-weight:700;">🆘 Rede de Autoajuda</a>
+        <a href="/hyperfokus" id="guideLinkBlog" style="padding:8px 14px; border-radius:999px; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#bae6fd; text-decoration:none; font-size:0.86rem; font-weight:700;">📖 Blog Hyperfokus</a>
+      </div>
+    </section>
+
   </main>
 
   <!-- Rodapé com Mascote Astaroth Idling em FORMATO MAIOR (120px) -->
@@ -1142,8 +1140,6 @@
       <a href="/wiki" id="footerWikiLink">Wiki da Pyxie</a>
       <span>•</span>
       <a href="/bonus" id="footerBonusLink">Bônus Diário</a>
-      <span>•</span>
-      <a href="/promo" data-hourly-promo="true" target="_blank" rel="noopener" id="footerPromoLink">Ofertas Parceiras</a>
     </div>
   </footer>
 
@@ -1178,10 +1174,12 @@
         footerHome: 'Início',
         footerWiki: 'Wiki Oficial',
         footerBonus: 'Bônus Web',
-        footerPromo: 'Ofertas Parceiras',
-        ptBannerTitle: 'Presente Especial de Astaroth • Achadinhos da Comunidade',
-        ptBannerDesc: 'Confira pelúcias, colecionáveis e setups gamer com os melhores cupons na Shopee!',
-        ptBannerBtn: 'Ver Ofertas ➔',
+        publicGuidesTitle: 'Conheça nossos guias públicos',
+        publicGuidesDesc: 'Recursos gratuitos mantidos pela Cringelândia para acessibilidade, direitos de pessoas neurodivergentes e informação clara:',
+        guideCiptea: '🪪 Guia CIPTEA',
+        guideLaudo: '📋 Laudo Válido',
+        guideHelp: '🆘 Rede de Autoajuda',
+        guideBlog: '📖 Blog Hyperfokus',
         macro: {
           community: 'Comunidades',
           creator: 'Criadores',
@@ -1215,10 +1213,12 @@
         footerHome: 'Home',
         footerWiki: 'Official Wiki',
         footerBonus: 'Web Bonus',
-        footerPromo: 'Partner Deals',
-        ptBannerTitle: 'Astaroth Special Reward • Community Deals',
-        ptBannerDesc: 'Find plushies, anime figures and gaming gear with top coupons on Shopee!',
-        ptBannerBtn: 'Check Deals ➔',
+        publicGuidesTitle: 'Explore our public guides',
+        publicGuidesDesc: 'Free resources maintained by Cringelândia for accessibility, neurodivergent civil rights and clear information:',
+        guideCiptea: '🪪 CIPTEA ID Guide',
+        guideLaudo: '📋 Valid Autism Report',
+        guideHelp: '🆘 Self-Help Network',
+        guideBlog: '📖 Hyperfokus Blog',
         macro: {
           community: 'Communities',
           creator: 'Creators',
@@ -1425,36 +1425,25 @@
       $('footerHomeLink').textContent = I18N[lang].footerHome;
       $('footerWikiLink').textContent = I18N[lang].footerWiki;
       $('footerBonusLink').textContent = I18N[lang].footerBonus;
-      $('footerPromoLink').textContent = I18N[lang].footerPromo;
 
-      $('ptBannerTitle').textContent = I18N[lang].ptBannerTitle;
-      $('ptBannerDesc').textContent = I18N[lang].ptBannerDesc;
-      $('ptBannerBtn').textContent = I18N[lang].ptBannerBtn;
+      $('publicGuidesTitle').textContent = I18N[lang].publicGuidesTitle;
+      $('publicGuidesDesc').textContent = I18N[lang].publicGuidesDesc;
+      $('guideLinkCiptea').textContent = I18N[lang].guideCiptea;
+      $('guideLinkLaudo').textContent = I18N[lang].guideLaudo;
+      $('guideLinkHelp').textContent = I18N[lang].guideHelp;
+      $('guideLinkBlog').textContent = I18N[lang].guideBlog;
 
-      // Atualiza links com idioma atual
-      $('footerHomeLink').href = '/?lang=' + lang;
-      $('footerWikiLink').href = '/wiki?lang=' + lang;
-      $('footerBonusLink').href = '/bonus?lang=' + lang;
+      // Atualiza links com URL canônica por idioma (sem ?lang=)
+      const p = lang === 'en' ? '/en' : '';
+      $('footerHomeLink').href = lang === 'en' ? '/en/' : '/';
+      $('footerWikiLink').href = p + '/wiki';
+      $('footerBonusLink').href = '/bonus';
+      $('guideLinkCiptea').href = p + '/cringelandia#ciptea';
+      $('guideLinkLaudo').href = p + '/cringelandia#laudo';
+      $('guideLinkHelp').href = p + '/cringelandia#autoajuda';
+      $('guideLinkBlog').href = '/hyperfokus' + (lang === 'en' ? '?lang=en' : '');
 
       renderTabs();
-      syncHourlyPromoLinks();
-    }
-
-    async function syncHourlyPromoLinks() {
-      const promoEls = document.querySelectorAll('[data-hourly-promo="true"]');
-      try {
-        const res = await fetch('/api/shopee/hourly-promo');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && data.success && data.promo && data.promo.link) {
-          promoEls.forEach((el) => {
-            el.href = data.promo.link;
-            if (data.promo.name) {
-              el.setAttribute('title', `Shopee: ${data.promo.name} (${data.promo.commission || ''})`);
-            }
-          });
-        }
-      } catch (_) {}
     }
 
     async function load() {

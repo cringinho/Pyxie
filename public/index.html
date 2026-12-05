@@ -109,11 +109,14 @@
     .hero h1 em { font-style: normal; background: linear-gradient(100deg, var(--pink-soft), var(--violet-soft)); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .hero .lead { color: var(--muted); font-size: clamp(1.05rem, 1.6vw, 1.2rem); max-width: 56ch; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+    .quick-guides { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .quick-guides a { font-size: 0.78rem; font-weight: 700; text-decoration: none; padding: 0.32rem 0.68rem; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #f8fafc; }
+    .quick-guides a:hover { background: rgba(255,255,255,.12); }
     @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; text-align: center; }
+      .hero { grid-template-columns: 1fr; text-align: center; padding: 1.5rem 0 1.5rem; gap: 1.1rem; }
       .hero .lead { margin-inline: auto; }
       .hero-actions { justify-content: center; }
-      .mascot { width: min(280px, 70vw); grid-row: 1; }
+      .mascot { width: min(190px, 52vw); grid-row: 1; }
     }
 
     .doors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; padding-top: 1rem; }
@@ -173,7 +176,8 @@
       "hero.title": "Two homes, <em>one fairy</em> on duty.",
       "hero.lead": "This is where everything starts: Pyxie Devs, our Roblox game development group, and Cringelândia, a Brazilian self-help community on Discord, together with its blog, Hyperfokus.",
       "hero.ctaDevs": "Visit Pyxie Devs",
-      "hero.ctaCringe": "Visit Cringelândia",
+      "hero.ctaCringe": "Cringelândia & Guides",
+      "hero.ctaBlog": "Hyperfokus Blog",
       "hero.bubble": "I didn't come to welcome you, okay? I was just passing by. …Pick a door already.",
       "hero.alt": "Pyxie, the official mascot: a fairy in a black bear-ear beanie, a jacket and a purple skirt, winking and holding a wand",
       "devs.tag": "Roblox game studio",
@@ -193,6 +197,11 @@
       "cringe.blog": "Read Hyperfokus",
       "cringe.care": "<strong>In crisis right now?</strong> In Brazil, call 188 (CVV), free and 24/7, or 192 for an emergency. Elsewhere, call your local emergency number.",
       "cringe.postsLabel": "Latest on Hyperfokus",
+      "cringe.guidesLabel": "Public guides",
+      "cringe.guideCiptea": "CIPTEA ID Guide",
+      "cringe.guideReport": "Valid Autism Report",
+      "cringe.guideHelp": "Self-Help Network",
+      "cringe.guideTarot": "Tarot 78 Cards",
       "mascot.alt": "Pyxie laughing with her eyes closed",
       "mascot.title": "Pyxie, the official mascot",
       "mascot.text": "Pyxie lives in every corner: on the Pyxie Devs Discord, on Cringelândia and here on the site. A certified tsundere: she complains, but she helps.",
@@ -239,7 +248,8 @@
         <p class="lead" data-i18n="hero.lead">Aqui começa tudo: a Pyxie Devs, nosso grupo de desenvolvimento de jogos no Roblox, e a Cringelândia, comunidade brasileira de autoajuda no Discord, junto com o blog dela, o Hyperfokus.</p>
         <div class="hero-actions">
           <a class="btn btn--violet" href="/devs/pt" data-href-en="/devs" data-i18n="hero.ctaDevs">Conhecer a Pyxie Devs</a>
-          <a class="btn btn--pink" href="#cringelandia" data-i18n="hero.ctaCringe">Conhecer a Cringelândia</a>
+          <a class="btn btn--pink" href="/cringelandia" data-href-en="/en/cringelandia" data-i18n="hero.ctaCringe">Cringelândia & Guias</a>
+          <a class="btn btn--ghost" href="/hyperfokus" data-i18n="hero.ctaBlog">Blog Hyperfokus</a>
         </div>
       </div>
       <figure class="mascot" style="margin:0">
@@ -269,6 +279,12 @@
         <h2 class="sr-only" data-i18n="cringe.title">Cringelândia e Hyperfokus</h2>
         <p data-i18n="cringe.text">Uma comunidade brasileira de autoajuda no Discord: um lugar seguro para pessoas neurodivergentes e para quem está passando por um momento difícil. O Hyperfokus é o blog dela, escrito por quem é membro.</p>
         <p class="live" id="cringeLive" hidden><span class="dot" aria-hidden="true"></span><span id="cringeLiveText"></span></p>
+        <div class="quick-guides" aria-label="Guias públicos" data-i18n-aria="cringe.guidesLabel">
+          <a href="/cringelandia#ciptea" data-href-en="/en/cringelandia#ciptea" data-i18n="cringe.guideCiptea">Guia CIPTEA</a>
+          <a href="/cringelandia#laudo" data-href-en="/en/cringelandia#laudo" data-i18n="cringe.guideReport">Laudo Válido</a>
+          <a href="/cringelandia#autoajuda" data-href-en="/en/cringelandia#autoajuda" data-i18n="cringe.guideHelp">Rede de Autoajuda</a>
+          <a href="/tarot/cartas" data-href-en="/en/tarot/cartas" data-i18n="cringe.guideTarot">Tarot 78 Cartas</a>
+        </div>
         <div class="posts" id="blogPosts" hidden aria-label="Últimos textos do Hyperfokus" data-i18n-aria="cringe.postsLabel"></div>
         <p class="care" data-i18n="cringe.care"><strong>Em crise agora?</strong> Ligue 188 (CVV), de graça e a qualquer hora, ou 192 em emergência. Você não precisa esperar.</p>
         <div class="actions">

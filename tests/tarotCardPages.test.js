@@ -151,4 +151,36 @@ for (const command of [pyTarot, rootTarot]) {
 }
 console.log('  ✅ 6. /py-tarot em inglês nos servidores EN e botão para o significado completo.');
 
+// 7. Overrides CTR do Pulso SEO 04/12, ausência de ?lang=en em tarot.html, VideoObject e guias públicos limpos
+const ctrChecks = [
+  ['o-sol', 'en', 'The Sun Tarot Card Meaning: Joy, Love & Success | Pyxie'],
+  ['dez-de-ouros', 'en', 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love'],
+  ['oito-de-paus', 'en', 'Eight of Wands Tarot: Meaning, Reversed & Love Speed'],
+  ['o-hierofante', 'pt', 'O Hierofante no Tarot: Significado no Amor e Trabalho'],
+  ['rei-de-ouros', 'en', 'King of Pentacles Tarot Meaning: Stability, Love & Work'],
+];
+for (const [slug, lang, expectedTitle] of ctrChecks) {
+  const card = getCardBySlug(slug);
+  assert.ok(card, `Carta ${slug} encontrada no catálogo`);
+  const html = pages.renderCardPage(card, lang);
+  assert.ok(html.includes(`<title>${expectedTitle.replace(/&/g, '&amp;')}</title>`), `${slug} (${lang}) deve usar título SEO de alto CTR`);
+}
+
+const tarotHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'tarot.html'), 'utf8');
+assert.equal(/\/tarot\/carta\/[^\s'"]*\?lang=en/.test(tarotHtml), false, 'tarot.html não deve gerar URLs /tarot/carta/...?lang=en');
+assert.equal(/\/tarot\/cartas[^\s'"]*\?lang=en/.test(tarotHtml), false, 'tarot.html não deve gerar URL /tarot/cartas?lang=en');
+
+const partnershipsHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'partnerships.html'), 'utf8');
+assert.equal(partnershipsHtml.includes('data-hourly-promo'), false, '/parcerias não deve exibir afiliados Shopee');
+assert.equal(/href="\/promo"/.test(partnershipsHtml), false, '/parcerias não deve linkar para /promo');
+assert.ok(partnershipsHtml.includes('/cringelandia#ciptea') && partnershipsHtml.includes('/hyperfokus'), '/parcerias inclui bloco de guias públicos');
+
+const transparenciaHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'transparencia.html'), 'utf8');
+assert.ok(transparenciaHtml.includes('/cringelandia#ciptea') && transparenciaHtml.includes('/hyperfokus'), '/transparencia inclui bloco de guias públicos');
+
+const { renderDevsPage } = require('../src/site/devsPage');
+const devsEn = renderDevsPage({ lang: 'en', links: {} });
+assert.ok(devsEn.includes('"uploadDate":"2026-11-20T12:00:00-03:00"') && devsEn.includes('"embedUrl":"https://pyxie.com.br/devs#sanctumTitle"'), 'Devs VideoObject inclui uploadDate ISO 8601 e embedUrl');
+console.log('  ✅ 7. Overrides de CTR, eliminação de ?lang=en, VideoObject e guias públicos em /parcerias e /transparencia validados.');
+
 console.log('🎉 tests/tarotCardPages.test.js concluído com 100% de sucesso!');

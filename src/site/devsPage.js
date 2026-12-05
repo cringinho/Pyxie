@@ -271,6 +271,7 @@ function projectJsonLd(c, lang) {
       description: (c.trailers[t.id] || ['', ''])[1],
       thumbnailUrl: `${SITE_ORIGIN}${t.posterJpg}`,
       contentUrl: `${SITE_ORIGIN}${t.src}`,
+      embedUrl: `${SITE_ORIGIN}${LANGS[lang].path}#sanctumTitle`,
       uploadDate: t.uploadDate,
       duration: `PT${t.seconds}S`,
     })),

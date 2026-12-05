@@ -41,6 +41,26 @@ const SEO_OVERRIDES = {
     title: 'Carta O Sol no Tarot: Significado no Amor e Trabalho',
     description: 'Qual o significado da carta O Sol no Tarot (Arcano XIX)? Veja a interpretação no amor, carreira, conselho do dia e posição invertida no guia Pyxie.',
   },
+  'en:o-sol': {
+    title: 'The Sun Tarot Card Meaning: Joy, Love & Success | Pyxie',
+    description: "What does The Sun Tarot card (Arcana XIX) mean? Explore upright and reversed meanings for love, career, and yes-or-no readings in Pyxie's clear guide.",
+  },
+  'en:dez-de-ouros': {
+    title: 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love',
+    description: "Discover the Ten of Pentacles (X of Pentacles) Tarot meaning: legacy, financial stability, love, and reversed advice in Pyxie's practical Tarot guide.",
+  },
+  'en:oito-de-paus': {
+    title: 'Eight of Wands Tarot: Meaning, Reversed & Love Speed',
+    description: "Explore the Eight of Wands Tarot card meaning upright and reversed: fast movement, love messages, delays, and career clarity in Pyxie's Tarot guide.",
+  },
+  'pt:o-hierofante': {
+    title: 'O Hierofante no Tarot: Significado no Amor e Trabalho',
+    description: 'Entenda a carta O Hierofante (Arcano V) no Tarot: significado no amor, tradição, conselho prático e carta invertida no guia completo da Pyxie.',
+  },
+  'en:rei-de-ouros': {
+    title: 'King of Pentacles Tarot Meaning: Stability, Love & Work',
+    description: "Learn the King of Pentacles Tarot card meaning: abundance, loyal love, leadership, and reversed warnings in Pyxie's clear upright and reversed guide.",
+  },
 };
 
 const COPY = {
