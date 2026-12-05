@@ -16,6 +16,7 @@ const seasonalCalendar = require('./seasonalCalendar');
 const validator = require('./validator');
 const mediaProcessor = require('./mediaProcessor');
 const pushService = require('./pushService');
+const maintenance = require('./maintenance');
 const ssrRenderer = require('./ssrRenderer');
 const indexNowService = require('../services/indexNowService');
 const { pingWebSubHub } = require('../modules/hyperfokus/seoEngine');
@@ -159,6 +160,11 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
         media,
         videoData: videoCheck.videoData,
       });
+
+      // Se for o 1º post e ainda não houver Pin no feed, gera o 1º Pin imediatamente
+      if (db.listPins(1).length === 0) {
+        await maintenance.runPinterestPinDripJob({ force: true, fetchBufferImpl: imageFetch }).catch(() => {});
+      }
 
       const publicUrl = `${baseUrl}/achadinhos/${result.post.slug}`;
 
@@ -434,17 +440,48 @@ self.addEventListener('notificationclick', function(event) {
     return res.send(xml);
   });
 
-  router.get('/rss/achadinhos-pins.xml', (req, res) => {
+  router.get('/rss/achadinhos-pins.xml', async (req, res) => {
     const baseUrl = getBaseUrl();
     const pins = db.listPins(50);
-    const lastBuild = pins[0]?.createdAt ? new Date(pins[0].createdAt).toUTCString() : new Date().toUTCString();
 
-    const itemsXml = pins
+    const resolvePinMediaInfo = (imagePath) => {
+      const ext = path.extname(imagePath || '').toLowerCase();
+      const mimeType = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+      let byteLen = 120000;
+      try {
+        const full = path.join(mediaProcessor.getMediaDir(), path.basename(imagePath || ''));
+        if (fs.existsSync(full)) byteLen = fs.statSync(full).size || 120000;
+      } catch (_) {}
+      return { mimeType, byteLen };
+    };
+
+    let feedEntries = pins;
+    let lastBuild = pins[0]?.createdAt ? new Date(pins[0].createdAt).toUTCString() : new Date().toUTCString();
+
+    if (feedEntries.length === 0) {
+      const portalPinPath = await mediaProcessor.ensurePortalPinImage();
+      const nowIso = new Date().toISOString();
+      lastBuild = new Date(nowIso).toUTCString();
+      feedEntries = [
+        {
+          pinUuid: 'achadinhos-portal-pin-v1',
+          postSlug: '',
+          reviewLink: `${baseUrl}/achadinhos`,
+          imagePath: portalPinPath,
+          title: 'Achadinhos da Pyxie • Curadoria Shopee Verificada',
+          description: 'Reviews práticos, prós e contras reais e ofertas abaixo de R$ 20 com links verificados na Shopee. #afiliado',
+          createdAt: nowIso,
+        },
+      ];
+    }
+
+    const itemsXml = feedEntries
       .map((pin) => {
-        const reviewLink = `${baseUrl}/achadinhos/${pin.postSlug}`;
+        const reviewLink = pin.reviewLink || `${baseUrl}/achadinhos/${pin.postSlug}`;
         const mediaUrl = `${baseUrl}${pin.imagePath}`;
         const pubDate = new Date(pin.createdAt || Date.now()).toUTCString();
         const desc = pin.description.includes('#afiliado') ? pin.description : `${pin.description} #afiliado`;
+        const { mimeType, byteLen } = resolvePinMediaInfo(pin.imagePath);
         return `
     <item>
       <title>${escapeXml(pin.title)}</title>
@@ -452,8 +489,8 @@ self.addEventListener('notificationclick', function(event) {
       <guid isPermaLink="false">${escapeXml(pin.pinUuid)}</guid>
       <pubDate>${pubDate}</pubDate>
       <description><![CDATA[${desc}]]></description>
-      <enclosure url="${escapeXml(mediaUrl)}" type="image/webp" length="0" />
-      <media:content url="${escapeXml(mediaUrl)}" medium="image" type="image/webp" width="1000" height="1500" />
+      <enclosure url="${escapeXml(mediaUrl)}" type="${mimeType}" length="${byteLen}" />
+      <media:content url="${escapeXml(mediaUrl)}" medium="image" type="${mimeType}" width="1000" height="1500" />
     </item>`;
       })
       .join('');

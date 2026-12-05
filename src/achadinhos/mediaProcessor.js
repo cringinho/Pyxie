@@ -335,21 +335,83 @@ async function generatePinterestPinImage(post, pinUuid, opts = {}) {
     <rect x="998" y="1498" width="2" height="2" fill="#${hashByte.toString(16).padStart(2, '0')}1416"/>
   </svg>`;
 
-  const fileName = `${post.slug}-pin-${uuid8}.webp`;
+  const fileName = `${post.slug}-pin-${uuid8}.jpg`;
   const filePath = path.join(mediaDir, fileName);
   const outBuf = await sharp(Buffer.from(pinSvg))
     .composite([{ input: resizedPhoto, top: 376, left: 80 }])
-    .webp({ quality: 86 })
+    .jpeg({ quality: 88, mozjpeg: true })
     .toBuffer();
 
   writeBufferAtomic(filePath, outBuf);
   return `/media/achadinhos/${fileName}`;
 }
 
+const PORTAL_PIN_FILENAME = 'achadinhos-portal-pin.jpg';
+
+/**
+ * Garante o Pin vertical 2:3 (1000x1500 JPEG) oficial do portal para quando ainda
+ * não houver produtos publicados no catálogo (destrava cadastro no Pinterest Business).
+ */
+async function ensurePortalPinImage(opts = {}) {
+  const mediaDir = opts.mediaDir ? path.resolve(opts.mediaDir) : ensureMediaDir();
+  fs.mkdirSync(mediaDir, { recursive: true });
+  const filePath = path.join(mediaDir, PORTAL_PIN_FILENAME);
+  if (fs.existsSync(filePath) && fs.statSync(filePath).size > 5000) {
+    return `/media/achadinhos/${PORTAL_PIN_FILENAME}`;
+  }
+
+  const portalSvg = `
+  <svg width="1000" height="1500" viewBox="0 0 1000 1500" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="portalPinBg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#141416"/>
+        <stop offset="55%" stop-color="#1F1230"/>
+        <stop offset="100%" stop-color="#290D23"/>
+      </linearGradient>
+    </defs>
+    <rect width="1000" height="1500" fill="url(#portalPinBg)"/>
+    <circle cx="190" cy="210" r="260" fill="#8B5CF6" fill-opacity="0.24"/>
+    <circle cx="830" cy="1280" r="280" fill="#E60067" fill-opacity="0.24"/>
+    <rect x="44" y="44" width="912" height="1412" rx="42" fill="none" stroke="#8B5CF6" stroke-opacity="0.5" stroke-width="4"/>
+
+    <rect x="190" y="110" width="620" height="64" rx="32" fill="#E60067"/>
+    <text x="500" y="151" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="28">CURADORIA SHOPEE VERIFICADA</text>
+
+    <text x="500" y="290" text-anchor="middle" fill="#F8FAFC" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="64">Achadinhos da Pyxie</text>
+    <text x="500" y="365" text-anchor="middle" fill="#C4B5FD" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="36">Reviews Práticos &amp; Ofertas Reais</text>
+
+    <rect x="90" y="450" width="820" height="680" rx="36" fill="#1B1B23" stroke="#8B5CF6" stroke-opacity="0.45" stroke-width="3"/>
+    <rect x="140" y="515" width="720" height="126" rx="24" fill="#23232F" stroke="#E60067" stroke-opacity="0.45" stroke-width="2"/>
+    <text x="500" y="572" text-anchor="middle" fill="#F472B6" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="32">Prós, Contras &amp; Comparativos</text>
+    <text x="500" y="615" text-anchor="middle" fill="#CBD5E1" font-family="DejaVu Sans, Arial, sans-serif" font-size="24">Análise objetiva antes de você comprar</text>
+
+    <rect x="140" y="685" width="720" height="126" rx="24" fill="#23232F" stroke="#8B5CF6" stroke-opacity="0.45" stroke-width="2"/>
+    <text x="500" y="742" text-anchor="middle" fill="#DDD6FE" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="32">Achados Abaixo de R$ 20</text>
+    <text x="500" y="785" text-anchor="middle" fill="#CBD5E1" font-family="DejaVu Sans, Arial, sans-serif" font-size="24">Seleção diária de utilidades com desconto real</text>
+
+    <rect x="140" y="855" width="720" height="126" rx="24" fill="#23232F" stroke="#10B981" stroke-opacity="0.45" stroke-width="2"/>
+    <text x="500" y="912" text-anchor="middle" fill="#6EE7B7" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="32">Links Monitorados 24/7</text>
+    <text x="500" y="955" text-anchor="middle" fill="#CBD5E1" font-family="DejaVu Sans, Arial, sans-serif" font-size="24">Sem páginas quebradas ou ofertas expiradas</text>
+
+    <rect x="180" y="1220" width="640" height="100" rx="50" fill="#E60067"/>
+    <text x="500" y="1282" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="36">Ver ofertas -&gt;</text>
+
+    <text x="500" y="1395" text-anchor="middle" fill="#94A3B8" font-family="DejaVu Sans, Arial, sans-serif" font-size="22">pyxie.com.br/achadinhos • #afiliado</text>
+  </svg>`;
+
+  const buf = await sharp(Buffer.from(portalSvg))
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toBuffer();
+  writeBufferAtomic(filePath, buf);
+  return `/media/achadinhos/${PORTAL_PIN_FILENAME}`;
+}
+
 module.exports = {
+  PORTAL_PIN_FILENAME,
   getMediaDir,
   ensureMediaDir,
   processProductImages,
   generatePinterestPinImage,
+  ensurePortalPinImage,
   buildShortPinHeadline,
 };

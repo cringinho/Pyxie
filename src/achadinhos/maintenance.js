@@ -92,6 +92,7 @@ function runAutoCleanupJob({ orphanAgeDays = 30, telemetryRetentionDays = 90 } =
   try {
     const mediaDir = mediaProcessor.getMediaDir();
     const { activeFiles, stalePosts } = db.listStaleMediaPosts(orphanAgeDays);
+    activeFiles.add(mediaProcessor.PORTAL_PIN_FILENAME);
     let deletedFiles = 0;
 
     // 1. Apagar arquivos de posts broken/archived há > 30 dias

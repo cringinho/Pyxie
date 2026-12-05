@@ -191,6 +191,21 @@ let server = null;
     assert.ok(Array.isArray(badLinkJson.errors) && badLinkJson.errors.length >= 1, 'HTTP 422 deve detalhar erros');
     console.log('  ✅ 1. Autenticação 401 e rejeição 422 para link Shopee inválido.');
 
+    // 1b. Feed Pinterest mesmo com 0 posts retorna Pin oficial do portal em JPEG 1000x1500
+    const emptyPinsRes = await fetch(`${baseUrl}/rss/achadinhos-pins.xml`);
+    assert.equal(emptyPinsRes.status, 200);
+    const emptyPinsXml = await emptyPinsRes.text();
+    assert.ok(emptyPinsXml.includes('<item>'), 'Feed Pinterest sempre tem ao menos 1 item para cadastro');
+    assert.ok(emptyPinsXml.includes('achadinhos-portal-pin.jpg'), 'Feed vazio usa Pin oficial do portal');
+    assert.ok(emptyPinsXml.includes('type="image/jpeg"'), 'Enclosure/media em image/jpeg para Pinterest');
+    assert.ok(!emptyPinsXml.includes('length="0"'), 'Enclosure nunca usa length="0"');
+    const portalPinImgRes = await fetch(`${baseUrl}/media/achadinhos/achadinhos-portal-pin.jpg`);
+    assert.equal(portalPinImgRes.status, 200);
+    const portalPinMeta = await sharp(Buffer.from(await portalPinImgRes.arrayBuffer())).metadata();
+    assert.equal(portalPinMeta.format, 'jpeg');
+    assert.equal(portalPinMeta.width, 1000);
+    assert.equal(portalPinMeta.height, 1500);
+
     // 2. Publicação completa, Anti-AI Slop, micro_impulse <= R$ 20 e 301 em replacesBrokenSlug
     const pub1 = await fetch(`${baseUrl}/api/achadinhos/webhook`, {
       method: 'POST',
@@ -285,13 +300,16 @@ let server = null;
     assert.ok(!html2.includes('<iframe'), 'Post com vídeo descartado não renderiza iframe');
     console.log('  ✅ 3. SSR completo, JSON-LD multi-camada e filtro oEmbed anti-vídeo errado validados.');
 
-    // 4. RSS Público, Pinterest RSS (2:3 + #afiliado + link canônico), Sitemap & Robots
+    // 4. RSS Público, Pinterest RSS (2:3 JPEG + #afiliado + link canônico), Sitemap & Robots
+    assert.ok(db.listPins(5).length >= 1, 'Primeiro webhook já deve gerar o 1º Pin imediatamente');
     const dripRes = await maintenance.runPinterestPinDripJob({
       force: true,
       fetchBufferImpl: async () => sampleImg,
     });
     assert.equal(dripRes.skipped, false, 'Gotejamento de 1 Pin gerado');
+    assert.ok(dripRes.pin.imagePath.endsWith('.jpg'), 'Pin gerado em JPEG');
     const pinMeta = await sharp(path.join(tempMediaDir, path.basename(dripRes.pin.imagePath))).metadata();
+    assert.equal(pinMeta.format, 'jpeg');
     assert.equal(pinMeta.width, 1000);
     assert.equal(pinMeta.height, 1500, 'Pin vertical 2:3 (1000x1500)');
 
@@ -304,7 +322,8 @@ let server = null;
     assert.equal(pinsRes.status, 200);
     const pinsXml = await pinsRes.text();
     assert.ok(pinsXml.includes('xmlns:media="http://search.yahoo.com/mrss/"'));
-    assert.ok(pinsXml.includes('<media:content'));
+    assert.ok(pinsXml.includes('<media:content') && pinsXml.includes('type="image/jpeg"'));
+    assert.ok(!pinsXml.includes('length="0"'), 'Length real em bytes no enclosure');
     assert.ok(pinsXml.includes('<link>https://pyxie.com.br/achadinhos/'), 'Link do pin aponta para o review do site');
     assert.ok(!pinsXml.includes('<link>https://s.shopee.com.br'), 'Link do pin nunca aponta cru para Shopee');
     assert.ok(pinsXml.includes('#afiliado'), 'Descrição inclui #afiliado');
