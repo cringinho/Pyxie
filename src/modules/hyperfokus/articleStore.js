@@ -66,7 +66,7 @@ async function saveArticle(articleData, authors = []) {
 
   // 1. Persistência primária JSON (garante integridade mesmo sem Postgres ativo)
   const store = loadJsonStore();
-  store.articles[id] = { ...articleRecord, updatedAt: Date.now(), createdAt: articleRecord.createdAt.getTime() };
+  store.articles[id] = { ...articleRecord, updatedAt: now.getTime(), createdAt: articleRecord.createdAt.getTime() };
   
   store.authors[id] = (authors || []).map((a, idx) => ({
     id: `${id}:${a.userId}`,
