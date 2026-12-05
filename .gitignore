@@ -45,3 +45,5 @@ test-runs/
 
 .env.testing
 data-test/
+data/achadinhos/
+public/media/achadinhos/

@@ -8,6 +8,8 @@ import Museum from './pages/Museum';
 import Bonus from './pages/Bonus';
 import Profile from './pages/Profile';
 import Partnerships from './pages/Partnerships';
+import AchadinhosVitrine from './pages/AchadinhosVitrine';
+import AchadinhosReview from './pages/AchadinhosReview';
 import AmbientBackground from './components/effects/AmbientBackground';
 import { I18N } from './utils/i18n';
 import { langFromPath } from './utils/localePath';
@@ -103,6 +105,15 @@ export default function App() {
     CurrentPage = Bonus;
   } else if (path.includes('parcerias') || path.includes('partnerships')) {
     CurrentPage = Partnerships;
+  } else if (path === '/achadinhos' || path === '/achadinhos/') {
+    CurrentPage = AchadinhosVitrine;
+  } else if (path.startsWith('/achadinhos/')) {
+    const achSlug = window.location.pathname.replace(/^\/achadinhos\/+/i, '').split('/')[0];
+    if (achSlug && achSlug.toLowerCase() !== 'categoria') {
+      CurrentPage = () => <AchadinhosReview slug={achSlug} />;
+    } else {
+      CurrentPage = AchadinhosVitrine;
+    }
   } else if (path.startsWith('/u/') || path.includes('/u/')) {
     CurrentPage = Profile;
     const parts = window.location.pathname.split(/\/u\/?/i);

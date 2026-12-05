@@ -1,0 +1,595 @@
+/**
+ * Roteador completo do portal autônomo "Achadinhos da Pyxie":
+ * - Webhook bidirecional com Muse (/api/achadinhos/status, /api/achadinhos/webhook)
+ * - Redirect anti-adblock (/go/achado/:id)
+ * - RSS 2.0 público (/achadinhos/rss.xml), Pinterest Anti-Shadowban (/rss/achadinhos-pins.xml), Sitemap (/sitemap-achadinhos.xml)
+ * - Web Push VAPID (/api/achadinhos/push-*, /achadinhos-sw.js)
+ * - Widget Embedável (/api/achadinhos/widget, /embed/achadinhos.js)
+ * - Páginas SSR (/achadinhos, /achadinhos/categoria/:catSlug, /achadinhos/:slug)
+ */
+const express = require('express');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const db = require('./database');
+const seasonalCalendar = require('./seasonalCalendar');
+const validator = require('./validator');
+const mediaProcessor = require('./mediaProcessor');
+const pushService = require('./pushService');
+const ssrRenderer = require('./ssrRenderer');
+const indexNowService = require('../services/indexNowService');
+const { pingWebSubHub } = require('../modules/hyperfokus/seoEngine');
+
+function getBaseUrl() {
+  return String(process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
+}
+
+function escapeXml(str = '') {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function checkWebhookSecret(req, res) {
+  const expected = String(process.env.ACHADINHOS_WEBHOOK_SECRET || '').trim();
+  if (!expected) {
+    res.status(401).json({ success: false, error: 'webhook_secret_not_configured' });
+    return false;
+  }
+  const provided = String(req.headers['x-achadinhos-secret'] || '').trim();
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (!provided || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    res.status(401).json({ success: false, error: 'unauthorized' });
+    return false;
+  }
+  return true;
+}
+
+function createTelemetryLimiter() {
+  const hits = new Map();
+  const cleanup = setInterval(() => {
+    const now = Date.now();
+    for (const [ip, rec] of hits.entries()) {
+      if (now - rec.start > 60000) hits.delete(ip);
+    }
+  }, 300000);
+  if (cleanup.unref) cleanup.unref();
+
+  return (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    const now = Date.now();
+    const rec = hits.get(ip);
+    if (!rec || now - rec.start > 60000) {
+      hits.set(ip, { start: now, count: 1 });
+      return next();
+    }
+    rec.count += 1;
+    if (rec.count > 90) {
+      return res.status(429).json({ success: false, error: 'rate_limit' });
+    }
+    return next();
+  };
+}
+
+async function notifyDiscordLogSilently(post, mode, publicUrl) {
+  const hookUrl = String(process.env.DISCORD_ACHADINHOS_LOG_WEBHOOK_URL || '').trim();
+  if (!hookUrl || typeof global.fetch !== 'function') return;
+  try {
+    await global.fetch(hookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'Achadinhos da Pyxie',
+        content: `[${mode.toUpperCase()}] **${post.name}** — R$ ${Number(post.currentPrice).toFixed(2).replace('.', ',')}\n${publicUrl}`,
+        allowed_mentions: { parse: [] },
+      }),
+    });
+  } catch (_) {}
+}
+
+function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFetch = null, pushSender = null } = {}) {
+  const router = express.Router();
+  const telemetryLimiter = createTelemetryLimiter();
+  db.initDatabase();
+
+  // Servir mídias locais de achadinhos mesmo quando publicDir diferir ou env override estiver ativo
+  router.use('/media/achadinhos', (req, res, next) => {
+    const cleanRel = String(req.path || '').replace(/^\/+/, '');
+    if (!cleanRel || cleanRel.includes('..') || cleanRel.includes('\\')) return next();
+    const file = path.join(mediaProcessor.getMediaDir(), cleanRel);
+    if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+      res.setHeader('Cache-Control', 'public, max-age=2592000');
+      return res.sendFile(file);
+    }
+    return next();
+  });
+
+  // 1. Contrato Bidirecional com o Muse
+  router.get('/api/achadinhos/status', (req, res) => {
+    if (!checkWebhookSecret(req, res)) return;
+    const today = seasonalCalendar.getBrazilTodayIso();
+    const currentSeasonalEvent = seasonalCalendar.getCurrentSeasonalEvent();
+    const summary = db.getStatusSummary();
+    return res.json({
+      today,
+      currentSeasonalEvent,
+      ...summary,
+    });
+  });
+
+  router.post('/api/achadinhos/webhook', express.json({ limit: '1mb' }), async (req, res) => {
+    if (!checkWebhookSecret(req, res)) return;
+
+    const validation = validator.validateWebhookPayload(req.body);
+    if (!validation.valid) {
+      return res.status(422).json({
+        success: false,
+        error: 'validation_failed',
+        errors: validation.errors,
+      });
+    }
+
+    const { sanitized } = validation;
+    const baseUrl = getBaseUrl();
+
+    try {
+      const videoCheck = await validator.validateRelatedVideo(sanitized.relatedVideo, sanitized.product, {
+        fetchImpl: oembedFetch,
+      });
+
+      const media = await mediaProcessor.processProductImages(
+        sanitized.seo.slug,
+        sanitized.product.imageUrl,
+        {
+          name: sanitized.product.name,
+          category: sanitized.product.category,
+          seoTitle: sanitized.seo.seoTitle,
+          currentPrice: sanitized.product.currentPrice,
+          discountPercent: sanitized.product.discountPercent,
+        },
+        { fetchBufferImpl: imageFetch }
+      );
+
+      const result = db.upsertPost({
+        ...sanitized,
+        media,
+        videoData: videoCheck.videoData,
+      });
+
+      const publicUrl = `${baseUrl}/achadinhos/${result.post.slug}`;
+
+      // Pós-publicação assíncrona e não-bloqueante
+      setImmediate(() => {
+        if (process.env.INDEXNOW_KEY) {
+          indexNowService.submitIndexNowUrls([
+            publicUrl,
+            `${baseUrl}/achadinhos`,
+            `${baseUrl}/achadinhos/categoria/${result.post.categorySlug}`,
+            `${baseUrl}/sitemap-achadinhos.xml`,
+          ]).catch(() => {});
+        }
+        try {
+          pingWebSubHub(`${baseUrl}/achadinhos/rss.xml`);
+        } catch (_) {}
+        notifyDiscordLogSilently(result.post, result.mode, publicUrl);
+      });
+
+      // Web Push (max 1/dia, desconto >= 25% ou isPromo)
+      await pushService.dispatchPromoPushIfEligible(result.post, { sendNotificationImpl: pushSender });
+
+      return res.status(200).json({
+        status: result.mode,
+        publicUrl,
+        videoAccepted: videoCheck.videoAccepted,
+        activeCount: result.activeCount,
+        microImpulseCount: result.microImpulseCount,
+      });
+    } catch (err) {
+      console.error('[Achadinhos:Webhook]', err);
+      return res.status(500).json({ success: false, error: 'internal_error' });
+    }
+  });
+
+  // 2. APIs Públicas para Frontend React & Widget
+  router.get('/api/achadinhos/posts', (req, res) => {
+    const promo = req.query.promo === '1' || req.query.promo === 'true';
+    const tier = String(req.query.tier || 'all');
+    const categorySlug = String(req.query.category || '');
+    const sort = String(req.query.sort || 'recent');
+    const q = String(req.query.q || '');
+    const month = String(req.query.month || '');
+    const limit = Number(req.query.limit || 24);
+    const offset = Number(req.query.offset || 0);
+
+    const data = db.listPosts({ promo, tier, categorySlug, sort, q, month, limit, offset });
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    return res.json({
+      success: true,
+      total: data.total,
+      posts: data.posts,
+      categories: db.getCategories(),
+      archiveMonths: db.getArchiveMonths(),
+      seasonalEvent: seasonalCalendar.getCurrentSeasonalEvent(),
+    });
+  });
+
+  router.get('/api/achadinhos/posts/:slug', (req, res) => {
+    const slug = String(req.params.slug || '').trim();
+    const post = db.getPostBySlug(slug);
+    if (!post) {
+      const targetSlug = db.resolveRedirect(slug);
+      if (targetSlug) {
+        return res.json({ success: false, redirectTo: `/achadinhos/${targetSlug}` });
+      }
+      return res.status(404).json({ success: false, error: 'not_found' });
+    }
+    return res.json({
+      success: true,
+      post,
+      comparisons: post.comparisons || [],
+      relatedPosts: db.getRelatedPosts(post, 3),
+      microImpulsePosts: db.getMicroImpulsePosts(post.id, 4),
+    });
+  });
+
+  // 3. Telemetria própria no SQLite
+  router.post('/api/achadinhos/telemetry', telemetryLimiter, express.json({ limit: '16kb' }), (req, res) => {
+    const { postSlug = '', eventType = 'pageview', comparisonId = null, referrer = '' } = req.body || {};
+    const allowedEvents = new Set(['pageview', 'scroll_depth_25', 'scroll_depth_50', 'scroll_depth_75', 'scroll_depth_100']);
+    const cleanEvent = allowedEvents.has(String(eventType)) ? String(eventType) : 'pageview';
+    db.recordTelemetryEvent({
+      postSlug: String(postSlug).trim(),
+      eventType: cleanEvent,
+      comparisonId: comparisonId ? Number(comparisonId) : null,
+      referrer: String(referrer || req.get('referer') || '').trim(),
+    });
+    return res.status(204).end();
+  });
+
+  // 4. Web Push Nativo VAPID + Service Worker
+  router.get('/api/achadinhos/push-public-key', (req, res) => {
+    return res.json({ publicKey: pushService.getPublicVapidKey() });
+  });
+
+  router.post('/api/achadinhos/push-subscribe', express.json({ limit: '16kb' }), (req, res) => {
+    const sub = req.body?.subscription || req.body;
+    if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
+      return res.status(400).json({ success: false, error: 'invalid_subscription' });
+    }
+    const saved = db.savePushSubscription({
+      endpoint: String(sub.endpoint),
+      keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) },
+      preference: req.body?.preference === 'under20' ? 'under20' : 'all',
+    });
+    return res.status(201).json({ success: true, ...saved });
+  });
+
+  router.post('/api/achadinhos/push-unsubscribe', express.json({ limit: '8kb' }), (req, res) => {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    if (!endpoint) return res.status(400).json({ success: false, error: 'missing_endpoint' });
+    const removed = db.deletePushSubscription(endpoint);
+    return res.json({ success: true, removed });
+  });
+
+  router.get('/achadinhos-sw.js', (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.send(`
+self.addEventListener('push', function(event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  var title = data.title || 'Achadinhos da Pyxie';
+  var options = {
+    body: data.body || 'Nova promoção verificada na Shopee.',
+    icon: data.icon || '/assets/logo.png',
+    badge: '/assets/logo.png',
+    tag: data.tag || 'achadinhos-promo',
+    data: { url: data.url || '/achadinhos' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  var targetUrl = (event.notification.data && event.notification.data.url) || '/achadinhos';
+  event.waitUntil(clients.openWindow(targetUrl));
+});
+`);
+  });
+
+  // 5. Widget Embedável Anti-AdBlock
+  router.get('/api/achadinhos/widget', (req, res) => {
+    const limit = Math.max(1, Math.min(12, Number(req.query.limit || 4)));
+    const tier = String(req.query.tier || 'all');
+    const baseUrl = getBaseUrl();
+    const { posts } = db.listPosts({ tier, sort: 'recent', limit });
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.json({
+      items: posts.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.editorialTitleH1,
+        name: p.name,
+        category: p.category,
+        currentPrice: p.currentPrice,
+        originalPrice: p.originalPrice,
+        discountPercent: p.discountPercent,
+        tier: p.tier,
+        thumbUrl: p.thumbPath ? `${baseUrl}${p.thumbPath}` : `${baseUrl}/assets/logo.png`,
+        reviewUrl: `${baseUrl}/achadinhos/${p.slug}`,
+        goUrl: `${baseUrl}/go/achado/${p.id}?post=${encodeURIComponent(p.slug)}`,
+      })),
+    });
+  });
+
+  router.get('/embed/achadinhos.js', (req, res) => {
+    const baseUrl = getBaseUrl();
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Content-Type', 'application/javascript; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.send(`(function(){
+  var ORIGIN = ${JSON.stringify(baseUrl)};
+  var targets = document.querySelectorAll('[data-pyxie-achadinhos]');
+  if (!targets.length) return;
+  function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
+  function brl(v){return 'R$ ' + Number(v||0).toFixed(2).replace('.', ',');}
+  targets.forEach(function(el){
+    var limit = el.getAttribute('data-limit') || '4';
+    var tier = el.getAttribute('data-tier') || 'all';
+    fetch(ORIGIN + '/api/achadinhos/widget?limit=' + encodeURIComponent(limit) + '&tier=' + encodeURIComponent(tier))
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        var items = (data && data.items) || [];
+        if (!items.length) return;
+        var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;font-family:system-ui,sans-serif;">' +
+          items.map(function(item){
+            return '<article style="background:#141416;border:1px solid rgba(139,92,246,0.35);border-radius:14px;overflow:hidden;color:#F8FAFC;display:flex;flex-direction:column;">' +
+              '<a href="'+esc(item.reviewUrl)+'" style="display:block;aspect-ratio:16/9;overflow:hidden;background:#0D0D10;">' +
+                '<img src="'+esc(item.thumbUrl)+'" alt="'+esc(item.name)+'" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy"/>' +
+              '</a>' +
+              '<div style="padding:10px;display:flex;flex-direction:column;gap:6px;flex:1;">' +
+                '<a href="'+esc(item.reviewUrl)+'" style="color:#F8FAFC;font-weight:700;font-size:13px;line-height:1.3;text-decoration:none;">'+esc(item.title)+'</a>' +
+                '<div style="color:#F472B6;font-weight:800;font-size:16px;margin-top:auto;">'+esc(brl(item.currentPrice))+'</div>' +
+                '<a href="'+esc(item.goUrl)+'" target="_blank" rel="sponsored noopener noreferrer" style="display:block;text-align:center;background:#E60067;color:#fff;font-weight:700;font-size:12px;padding:7px 10px;border-radius:9px;text-decoration:none;">Ver oferta na Shopee</a>' +
+              '</div></article>';
+          }).join('') + '</div>';
+        el.innerHTML = html;
+      }).catch(function(){});
+  });
+})();`);
+  });
+
+  // 6. Redirect Anti-AdBlock (/go/achado/:id)
+  router.get('/go/achado/:id', (req, res) => {
+    const rawId = String(req.params.id || '').trim();
+    const postQuerySlug = String(req.query.post || '').trim();
+    const referrer = String(req.get('referer') || '').trim();
+
+    if (rawId.startsWith('cmp-')) {
+      const cmpId = Number(rawId.slice(4));
+      const cmp = Number.isInteger(cmpId) ? db.getComparisonById(cmpId) : null;
+      if (!cmp || !cmp.affiliateUrl) return res.status(404).send('Oferta não encontrada');
+      db.recordClick({ comparisonId: cmp.id, postId: cmp.postId, postSlug: postQuerySlug, referrer });
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return res.redirect(302, cmp.affiliateUrl);
+    }
+
+    let post = /^\d+$/.test(rawId) ? db.getPostById(Number(rawId)) : db.getPostBySlug(rawId);
+    if (!post && postQuerySlug) {
+      post = db.getPostBySlug(postQuerySlug);
+    }
+    if (!post || !post.affiliateUrl) {
+      return res.status(404).send('Oferta não encontrada');
+    }
+
+    db.recordClick({ postId: post.id, postSlug: post.slug, referrer });
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return res.redirect(302, post.affiliateUrl);
+  });
+
+  // 7. RSS Público (/achadinhos/rss.xml), Pinterest Anti-Shadowban (/rss/achadinhos-pins.xml) & Sitemap
+  router.get('/achadinhos/rss.xml', (req, res) => {
+    const baseUrl = getBaseUrl();
+    const { posts } = db.listPosts({ sort: 'recent', limit: 30 });
+    const lastBuild = posts[0]?.updatedAt ? new Date(posts[0].updatedAt).toUTCString() : new Date().toUTCString();
+
+    const itemsXml = posts
+      .map((p) => {
+        const link = `${baseUrl}/achadinhos/${p.slug}`;
+        const pubDate = new Date(p.publishedAt || Date.now()).toUTCString();
+        const imgUrl = p.coverPath ? `${baseUrl}${p.coverPath}` : `${baseUrl}/assets/logo.png`;
+        return `
+    <item>
+      <title>${escapeXml(p.editorialTitleH1)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <category>${escapeXml(p.category)}</category>
+      <description><![CDATA[${p.metaDescription}]]></description>
+      <enclosure url="${escapeXml(imgUrl)}" type="image/webp" length="0" />
+    </item>`;
+      })
+      .join('');
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Achadinhos da Pyxie</title>
+    <link>${escapeXml(baseUrl)}/achadinhos</link>
+    <description>Curadoria de ofertas Shopee com análise prática, comparativos e links verificados.</description>
+    <language>pt-BR</language>
+    <lastBuildDate>${lastBuild}</lastBuildDate>
+    <atom:link href="${escapeXml(baseUrl)}/achadinhos/rss.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="https://pubsubhubbub.appspot.com/" rel="hub" />${itemsXml}
+  </channel>
+</rss>`;
+
+    res.setHeader('Content-Type', 'application/rss+xml; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    return res.send(xml);
+  });
+
+  router.get('/rss/achadinhos-pins.xml', (req, res) => {
+    const baseUrl = getBaseUrl();
+    const pins = db.listPins(50);
+    const lastBuild = pins[0]?.createdAt ? new Date(pins[0].createdAt).toUTCString() : new Date().toUTCString();
+
+    const itemsXml = pins
+      .map((pin) => {
+        const reviewLink = `${baseUrl}/achadinhos/${pin.postSlug}`;
+        const mediaUrl = `${baseUrl}${pin.imagePath}`;
+        const pubDate = new Date(pin.createdAt || Date.now()).toUTCString();
+        const desc = pin.description.includes('#afiliado') ? pin.description : `${pin.description} #afiliado`;
+        return `
+    <item>
+      <title>${escapeXml(pin.title)}</title>
+      <link>${escapeXml(reviewLink)}</link>
+      <guid isPermaLink="false">${escapeXml(pin.pinUuid)}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <description><![CDATA[${desc}]]></description>
+      <enclosure url="${escapeXml(mediaUrl)}" type="image/webp" length="0" />
+      <media:content url="${escapeXml(mediaUrl)}" medium="image" type="image/webp" width="1000" height="1500" />
+    </item>`;
+      })
+      .join('');
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Achadinhos da Pyxie • Pins</title>
+    <link>${escapeXml(baseUrl)}/achadinhos</link>
+    <description>Pins verticais de ofertas curadas da Shopee. #afiliado</description>
+    <language>pt-BR</language>
+    <lastBuildDate>${lastBuild}</lastBuildDate>
+    <atom:link href="${escapeXml(baseUrl)}/rss/achadinhos-pins.xml" rel="self" type="application/rss+xml" />${itemsXml}
+  </channel>
+</rss>`;
+
+    res.setHeader('Content-Type', 'application/rss+xml; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    return res.send(xml);
+  });
+
+  router.get('/sitemap-achadinhos.xml', (req, res) => {
+    const baseUrl = getBaseUrl();
+    const { posts } = db.listPosts({ sort: 'recent', limit: 100 });
+    const categories = db.getCategories();
+    const hubLastMod = posts[0]?.updatedAt || new Date().toISOString();
+
+    let urls = `
+  <url>
+    <loc>${escapeXml(baseUrl)}/achadinhos</loc>
+    <lastmod>${escapeXml(hubLastMod)}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>`;
+
+    for (const c of categories) {
+      urls += `
+  <url>
+    <loc>${escapeXml(baseUrl)}/achadinhos/categoria/${escapeXml(c.slug)}</loc>
+    <lastmod>${escapeXml(c.lastUpdated || hubLastMod)}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>`;
+    }
+
+    for (const p of posts) {
+      urls += `
+  <url>
+    <loc>${escapeXml(baseUrl)}/achadinhos/${escapeXml(p.slug)}</loc>
+    <lastmod>${escapeXml(p.updatedAt || p.publishedAt)}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>`;
+    }
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}
+</urlset>`;
+
+    res.setHeader('Content-Type', 'application/xml; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=900');
+    return res.send(xml);
+  });
+
+  // 8. Rotas Públicas SSR (/achadinhos, /achadinhos/categoria/:catSlug, /achadinhos/:slug)
+  router.get('/achadinhos', (req, res) => {
+    const promo = req.query.promo === '1' || req.query.promo === 'true';
+    const tier = String(req.query.tier || '');
+    const sort = String(req.query.sort || '');
+    const q = String(req.query.q || '');
+    const month = String(req.query.month || '');
+
+    const { total, posts } = db.listPosts({ promo, tier, sort, q, month, limit: 36 });
+    const html = ssrRenderer.renderVitrinePage({
+      posts,
+      categories: db.getCategories(),
+      archiveMonths: db.getArchiveMonths(),
+      filters: { promo, tier, sort, q, month },
+      seasonalEvent: seasonalCalendar.getCurrentSeasonalEvent(),
+      totalCount: total,
+    });
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=180');
+    return res.send(html);
+  });
+
+  router.get('/achadinhos/categoria/:catSlug', (req, res) => {
+    const catSlug = String(req.params.catSlug || '').trim();
+    const categories = db.getCategories();
+    const category = categories.find((c) => c.slug === catSlug);
+    const { posts } = db.listPosts({ categorySlug: catSlug, limit: 48 });
+    if (!category && !posts.length) {
+      if (publicDir && fs.existsSync(path.join(publicDir, '404.html'))) {
+        return res.status(404).sendFile(path.join(publicDir, '404.html'));
+      }
+      return res.status(404).send('Categoria não encontrada');
+    }
+    const html = ssrRenderer.renderCategoryPage({
+      category: category || { name: catSlug, slug: catSlug, count: posts.length },
+      posts,
+      categories,
+      seasonalEvent: seasonalCalendar.getCurrentSeasonalEvent(),
+    });
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(html);
+  });
+
+  router.get('/achadinhos/:slug', (req, res) => {
+    const slug = String(req.params.slug || '').trim();
+    const post = db.getPostBySlug(slug);
+    if (!post) {
+      const targetSlug = db.resolveRedirect(slug);
+      if (targetSlug) {
+        return res.redirect(301, `/achadinhos/${targetSlug}`);
+      }
+      if (publicDir && fs.existsSync(path.join(publicDir, '404.html'))) {
+        return res.status(404).sendFile(path.join(publicDir, '404.html'));
+      }
+      return res.status(404).send('Achadinho não encontrado');
+    }
+
+    const html = ssrRenderer.renderReviewPage({
+      post,
+      comparisons: post.comparisons || [],
+      relatedPosts: db.getRelatedPosts(post, 3),
+      microImpulsePosts: db.getMicroImpulsePosts(post.id, 4),
+    });
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(html);
+  });
+
+  return router;
+}
+
+module.exports = {
+  createAchadinhosRouter,
+};

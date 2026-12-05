@@ -24,3 +24,5 @@ Allow: /
 
 Sitemap: https://pyxie.com.br/sitemap.xml
 Sitemap: https://pyxie.com.br/sitemap-hyperfokus.xml
+Sitemap: https://pyxie.com.br/sitemap-achadinhos.xml
+

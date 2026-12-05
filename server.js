@@ -37,6 +37,9 @@ const acervoAuditService = require('./src/services/acervoAuditService');
 const { createAdminMasterRouter } = require('./src/routes/adminMasterRoutes');
 const { createDashboardRouter } = require('./src/routes/dashboardRoutes');
 const { createHyperfokusRouter } = require('./src/routes/hyperfokusRoutes');
+const { createAchadinhosRouter } = require('./src/achadinhos/routes');
+const achadinhosMaintenance = require('./src/achadinhos/maintenance');
+const achadinhosDb = require('./src/achadinhos/database');
 const { createSiteRouter } = require('./src/routes/siteRoutes');
 const { createAccountRouter } = require('./src/routes/accountRoutes');
 const { createBotBridge } = require('./src/services/botBridge');
@@ -287,7 +290,7 @@ app.use((req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
     (embeddable ? 'frame-ancestors *; ' : "frame-ancestors 'self'; ") +
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://region1.google-analytics.com https://stats.g.doubleclick.net https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google; frame-src 'self' https://www.googletagmanager.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://www.googletagmanager.com https://region1.google-analytics.com https://stats.g.doubleclick.net https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google; frame-src 'self' https://www.googletagmanager.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://www.google.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self';"
   );
   next();
 });
@@ -356,6 +359,7 @@ app.use(
 
 app.use('/', createAccountRouter({ bridge: botBridge }));
 app.use('/', createHyperfokusRouter({ publicDir, bridge: botBridge }));
+app.use('/', createAchadinhosRouter({ publicDir }));
 app.use('/', createSiteRouter());
 
 // Tratamento gracioso de payloads JSON malformados
@@ -1940,6 +1944,7 @@ const server = app.listen(PORT, HOST, () => {
   workSeederService.startScheduler();
   quizSeederService.startScheduler();
   voiceSeederService.startScheduler();
+  achadinhosMaintenance.startSchedulers();
 
   // Motor de Ondas de Verificação Contínua (SSOT: VM <-> Painel <-> Site)
   try {
@@ -1970,6 +1975,8 @@ function handleServerShutdown() {
   workSeederService.stopScheduler();
   quizSeederService.stopScheduler();
   voiceSeederService.stopScheduler();
+  achadinhosMaintenance.stopSchedulers();
+  achadinhosDb.closeDb();
   flushSync();
   if (botProcess && !botProcess.killed) {
     try { botProcess.kill('SIGTERM'); } catch (_) {}
