@@ -26,6 +26,7 @@ const { generateBlogRssXml, generateSitemapXml, generateHyperfokusPinterestRssXm
 const { generateOgCard, generateDiscoverHero, generatePinterestPin, generateWatermarkedShareImage } = require('../modules/hyperfokus/imageCards');
 const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/toolsPages');
 const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
+const { ANCHOR_GUIDE_PATH, renderCipteaLaudoAnchorGuide } = require('../modules/hyperfokus/anchorGuides');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
 
 const OWNER_ID = '214153735281180673';
@@ -99,6 +100,13 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     res.setHeader('Content-Type', 'text/html; charset=UTF-8');
     res.setHeader('Cache-Control', cacheFor(req, 3600));
     return res.send(html);
+  });
+
+  // 1d-bis. Guia-Âncora Completo: CIPTEA & Laudo Válido (TEA/TDAH)
+  router.get(ANCHOR_GUIDE_PATH, (req, res) => {
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', cacheFor(req, 3600));
+    return res.send(renderCipteaLaudoAnchorGuide());
   });
 
   function checkAgentAuth(req, res) {

@@ -472,12 +472,13 @@ function renderCardPage(baseCard, lang = 'pt') {
         </nav>
         <p class="intro">${escapeHtml(intro)}</p>
 
-        <section id="${lang === 'en' ? 'summary' : 'resumo'}" class="panel" aria-label="${lang === 'en' ? 'Quick 3-point summary' : 'Resumo em 3 pontos'}">
-          <h2>${lang === 'en' ? '⚡ In 10 seconds' : '⚡ Em 10 segundos'}</h2>
+        <section id="${lang === 'en' ? 'summary' : 'resumo'}" class="panel" aria-label="${lang === 'en' ? 'Quick answer: Yes or No, Love Outcome & Reversed' : 'Resumo rápido: Sim ou Não, Amor e Invertida'}">
+          <h2>${lang === 'en' ? '⚡ Quick Answer: Yes or No, Love & Reversed (Rx)' : '⚡ Resumo Direto: Sim ou Não, Amor e Invertida (Rx)'}</h2>
           <ul class="reflect-list" style="margin-top:6px;">
-            <li><strong>${lang === 'en' ? 'Core message:' : 'Recado central:'}</strong> ${escapeHtml(truncate(card.upright, 110))}</li>
-            <li><strong>${lang === 'en' ? 'Yes or No:' : 'Sim ou Não:'}</strong> <span class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}</span> · ${escapeHtml(guide.elementEmoji)} ${escapeHtml(guide.element)}</li>
-            <li><strong>${lang === 'en' ? 'Watch out (Rx):' : 'Atenção (Invertida):'}</strong> ${escapeHtml(truncate(card.reversed, 100))}</li>
+            <li><strong>${lang === 'en' ? 'Yes or No:' : 'Sim ou Não:'}</strong> <span class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}</span> — ${escapeHtml(truncate(guide.yesNo.summary, 95))}</li>
+            <li><strong>${lang === 'en' ? 'Love Outcome:' : 'No Amor:'}</strong> ${escapeHtml(truncate(guide.love, 130))}</li>
+            <li><strong>${lang === 'en' ? 'Reversed (Rx):' : 'Invertida (Rx):'}</strong> ${escapeHtml(truncate(card.reversed, 125))}</li>
+            <li><strong>${lang === 'en' ? 'Upright:' : 'Em pé:'}</strong> ${escapeHtml(truncate(card.upright, 115))}</li>
           </ul>
           <div class="actions" style="margin-top:12px;">
             <a class="btn btn-primary" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>

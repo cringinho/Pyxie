@@ -1479,6 +1479,60 @@ console.log('  🧲 24. Validando prévia acima da dobra em /cartao-crise, Disco
 }
 console.log('    ✅ 24. Retenção em /cartao-crise, /foco-tdah, /glossario e malha do portal validada com sucesso.');
 
+// 25. Sitemap, IndexNow e Guia-Âncora CIPTEA & Laudo Válido (Article + BreadcrumbList + Cluster Links)
+console.log('  🧭 25. Validando Guia-Âncora CIPTEA/Laudo, sitemap.xml, IndexNow e cluster Home/Cringelândia/Glossário...');
+{
+  const { ANCHOR_GUIDE_PATH, renderCipteaLaudoAnchorGuide } = require('../src/modules/hyperfokus/anchorGuides');
+  const guideHtml = renderCipteaLaudoAnchorGuide();
+  assert.equal((guideHtml.match(/<h1[\s>]/g) || []).length, 1, 'Guia-âncora deve ter exatamente 1 H1');
+  assert.ok(guideHtml.includes(`href="https://pyxie.com.br${ANCHOR_GUIDE_PATH}"`), 'Guia-âncora deve ter canonical próprio');
+  assert.ok(guideHtml.includes('"@type":"Article"') && guideHtml.includes('"@type":"BreadcrumbList"') && guideHtml.includes('"@type":"FAQPage"'), 'Guia-âncora deve conter JSON-LD Article, BreadcrumbList e FAQPage');
+  assert.equal(/sem ia|no ai|gerado por ia/i.test(guideHtml), false, 'Guia-âncora sem vestígios de IA');
+
+  const { getGlossaryHtml, renderGlossaryTermPage } = (() => {
+    const mod = require('../src/modules/hyperfokus/glossaryPages');
+    return { getGlossaryHtml: mod.renderGlossaryHubPage, renderGlossaryTermPage: mod.renderGlossaryTermPage };
+  })();
+  assert.ok(getGlossaryHtml().includes(ANCHOR_GUIDE_PATH), 'Hub do Glossário deve apontar para o guia-âncora');
+  assert.ok(renderGlossaryTermPage('ciptea').includes(ANCHOR_GUIDE_PATH), 'Termo CIPTEA no Glossário deve apontar para o guia-âncora');
+  assert.ok(renderGlossaryTermPage('laudo-permanente-autismo').includes(ANCHOR_GUIDE_PATH), 'Termo Laudo Permanente no Glossário deve apontar para o guia-âncora');
+
+  const rootSitemap = fs.readFileSync(path.join(__dirname, '..', 'public', 'sitemap.xml'), 'utf8');
+  const { getDefaultUrlList } = require('../src/services/indexNowService');
+  const idxUrls = getDefaultUrlList();
+  for (const route of ['/hyperfokus', '/hyperfokus/guia-ciptea-laudo-tea-tdah', '/hyperfokus/ferramentas/foco-tdah', '/hyperfokus/ferramentas/cartao-crise', '/hyperfokus/glossario']) {
+    const fullUrl = `https://pyxie.com.br${route}`;
+    assert.ok(rootSitemap.includes(`<loc>${fullUrl}</loc>`), `public/sitemap.xml deve incluir ${fullUrl}`);
+    assert.ok(idxUrls.includes(fullUrl), `IndexNow getDefaultUrlList deve incluir ${fullUrl}`);
+  }
+
+  const rootHomeHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.ok(
+    rootHomeHtml.includes('/hyperfokus/guia-ciptea-laudo-tea-tdah') &&
+      rootHomeHtml.includes('/hyperfokus/ferramentas/foco-tdah') &&
+      rootHomeHtml.includes('/hyperfokus/ferramentas/cartao-crise') &&
+      rootHomeHtml.includes('/hyperfokus/glossario'),
+    'Home (/) deve ligar diretamente para Guia-Âncora, Ferramentas ND e Glossário'
+  );
+
+  const crgHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'cringelandia.html'), 'utf8');
+  assert.ok(crgHtml.includes('/hyperfokus/guia-ciptea-laudo-tea-tdah') && crgHtml.includes('/hyperfokus/ferramentas/cartao-crise'), 'Cringelândia deve ligar para o Guia-Âncora e Cartão de Crise');
+
+  const express = require('express');
+  const gApp = express();
+  gApp.use(createHyperfokusRouter());
+  const gSrv = await new Promise((resolve) => {
+    const s = gApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  try {
+    const res = await fetch(`http://127.0.0.1:${gSrv.address().port}${ANCHOR_GUIDE_PATH}`);
+    assert.equal(res.status, 200, 'Rota GET /hyperfokus/guia-ciptea-laudo-tea-tdah deve retornar 200');
+  } finally {
+    await new Promise((r) => gSrv.close(r));
+  }
+}
+console.log('    ✅ 25. Guia-Âncora CIPTEA/Laudo, public/sitemap.xml, IndexNow e cluster completo validados com sucesso.');
+
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 
 })().catch((err) => {

@@ -171,6 +171,15 @@ for (const [slug, lang, expectedTitle] of ctrChecks) {
 }
 const foolTemplateHtml = pages.renderCardPage(getCardBySlug('o-louco'), 'en');
 assert.ok(foolTemplateHtml.includes('Reversed (Rx) &amp; Yes/No</title>'), 'Template EN padrão deve destacar Reversed (Rx) & Yes/No');
+assert.ok(
+  foolTemplateHtml.includes('Yes or No:') && foolTemplateHtml.includes('Love Outcome:') && foolTemplateHtml.includes('Reversed (Rx):'),
+  'Bloco acima da dobra EN deve responder Yes or No, Love Outcome e Reversed (Rx)'
+);
+const foolPtHtml = pages.renderCardPage(getCardBySlug('o-louco'), 'pt');
+assert.ok(
+  foolPtHtml.includes('Sim ou Não:') && foolPtHtml.includes('No Amor:') && foolPtHtml.includes('Invertida (Rx):'),
+  'Bloco acima da dobra PT deve responder Sim ou Não, No Amor e Invertida (Rx)'
+);
 
 const tarotHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'tarot.html'), 'utf8');
 assert.equal(/\/tarot\/carta\/[^\s'"]*\?lang=en/.test(tarotHtml), false, 'tarot.html não deve gerar URLs /tarot/carta/...?lang=en');

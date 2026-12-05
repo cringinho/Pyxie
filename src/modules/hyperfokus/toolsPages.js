@@ -291,7 +291,8 @@ function renderCrisisCardTool() {
     <section class="card">
       <h2 style="margin:0 0 8px;">Leituras, guias e ferramentas relacionadas</h2>
       <div class="btn-row">
-        <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA (Todos os Estados)</a>
+        <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
+        <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Portais CIPTEA (27 Estados)</a>
         <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido (TEA)</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Termômetro de Bateria Social</a>
@@ -684,6 +685,7 @@ function renderAdhdFocusTool() {
     <section class="card">
       <h2 style="margin:0 0 8px;">Guias da Cringelândia &amp; Leituras relacionadas</h2>
       <div class="btn-row">
+        <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
         <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
         <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido (TEA/TDAH)</a>
         <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>

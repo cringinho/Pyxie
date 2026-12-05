@@ -79,8 +79,8 @@ for (const block of blocks) {
   cluster.set(loc, alternates);
 }
 for (const [loc, alternates] of cluster) {
-  // Páginas PT/EN têm 3 (pt-BR, en, x-default); a Pyxie Devs tem 4 (en, es, pt-BR, x-default).
-  const expected = /^https:\/\/pyxie\.com\.br\/devs(\/|$)/.test(loc) ? 4 : 3;
+  // Páginas PT/EN têm 3 (pt-BR, en, x-default); /devs tem 4 (en, es, pt-BR, x-default); /hyperfokus* são monolíngues PT-BR (0).
+  const expected = /^https:\/\/pyxie\.com\.br\/hyperfokus(\/|$)/.test(loc) ? 0 : (/^https:\/\/pyxie\.com\.br\/devs(\/|$)/.test(loc) ? 4 : 3);
   assert.equal(alternates.length, expected, `${loc}: ${expected} hreflang no sitemap`);
   for (const href of alternates) assert.ok(cluster.has(href), `${loc}: hreflang ${href} também está no sitemap`);
 }

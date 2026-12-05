@@ -506,13 +506,14 @@ function renderGlossaryHubPage() {
       <p class="lead">Explicações diretas, sem jargão frio e com exemplos reais do dia a dia. Clique em qualquer termo para ver como funciona na prática e ferramentas de apoio.</p>
       <input id="g-search" class="search-box" type="search" placeholder="Filtrar termo... (ex.: masking, burnout, body doubling, CIPTEA)" aria-label="Filtrar termos do glossário">
       <div class="grid" id="g-grid">${cards}</div>
-      <section class="card" style="margin-top:20px;">
-        <h2 style="margin:0 0 8px; font-size:1.12rem;">🛠️ Ferramentas e guias da Cringelândia</h2>
+      <section class="card" style="margin-top:20px; border-color:rgba(45,212,191,0.45); background:linear-gradient(135deg, rgba(45,212,191,0.10), rgba(139,92,246,0.14));">
+        <h2 style="margin:0 0 8px; font-size:1.14rem;">🪪 Guia-Âncora: CIPTEA Passo a Passo e Laudo TEA/TDAH Válido</h2>
+        <p style="margin:0 0 12px; color:#e2e8f0; font-size:0.94rem;">Confira os documentos para emitir sua CIPTEA gratuita nos 27 estados e o checklist legal que impede recusas em escolas, concursos e planos de saúde.</p>
         <div class="btn-row">
-          <a class="btn" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
+          <a class="btn" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Abrir Guia Completo CIPTEA &amp; Laudo →</a>
+          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
           <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
-          <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
-          <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido</a>
+          <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Portais dos 27 Estados</a>
           <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
         </div>
       </section>
@@ -585,6 +586,19 @@ function renderGlossaryTermPage(slug) {
       </section>`
     : '';
 
+  const isRightsClusterTerm = ['ciptea', 'laudo-permanente-autismo', 'diagnostico-tardio', 'sobrecarga-sensorial', 'burnout-autista'].includes(item.slug);
+  const anchorGuideCallout = isRightsClusterTerm
+    ? `<section class="card" style="border-color:rgba(45,212,191,0.5); background:linear-gradient(135deg, rgba(45,212,191,0.12), rgba(139,92,246,0.16));">
+        <span class="badge" style="background:rgba(45,212,191,0.2); border-color:rgba(45,212,191,0.5); color:#ccfbf1;">🪪 Guia Prático Completo</span>
+        <h2 style="margin:0 0 8px; font-size:1.15rem;">CIPTEA Passo a Passo &amp; Checklist do Laudo TEA/TDAH Válido</h2>
+        <p style="margin:0 0 12px; color:#e2e8f0;">Veja os documentos necessários para emitir a CIPTEA gratuita, os 6 itens obrigatórios pela Lei nº 14.624/2023 e links diretos para os 27 estados.</p>
+        <div class="btn-row">
+          <a class="btn" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Ler Guia Completo CIPTEA &amp; Laudo →</a>
+          <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Escolher meu Estado</a>
+        </div>
+      </section>`
+    : '';
+
   return renderGlossaryLayout({
     title,
     description,
@@ -610,15 +624,16 @@ function renderGlossaryTermPage(slug) {
         <p style="margin:0; color:#cbd5e1;">${escapeHtml(item.faqA)}</p>
       </section>
 
+      ${anchorGuideCallout}
       <section class="card">
         <h2 style="margin:0 0 8px; font-size:1.15rem;">🛠️ Ferramentas gratuitas &amp; Guias da Cringelândia</h2>
         <p style="margin:0 0 12px; color:#cbd5e1;">Use direto no navegador sem login ou consulte os guias de direitos e apoio da Cringelândia.</p>
         <div class="btn-row">
-          <a class="btn" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
+          <a class="btn" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
+          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
           <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Bateria Social PNG</a>
           <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
-          <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
-          <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido</a>
+          <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ 27 Estados CIPTEA</a>
           <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
         </div>
       </section>

@@ -438,8 +438,15 @@ ${hasEn ? `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(loc)}
 
   const { TOOLS_CATALOG } = require('./toolsPages');
   const { GLOSSARY_TERMS } = require('./glossaryPages');
+  const { ANCHOR_GUIDE_PATH } = require('./anchorGuides');
 
   xml += `  <url>
+    <loc>${SITE_URL}${ANCHOR_GUIDE_PATH}</loc>
+    <lastmod>${nowIso}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>${SITE_URL}/hyperfokus/ferramentas</loc>
     <lastmod>${nowIso}</lastmod>
     <changefreq>weekly</changefreq>

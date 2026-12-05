@@ -1949,7 +1949,8 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
         <div class="widget">
           <h3 class="widget-title">${ico('book', 16)} ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
           <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.875rem;">
-            <li><a href="${cringelandiaHref}#ciptea" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'CIPTEA Autistic ID Guide' : 'Guia Nacional da CIPTEA'}</a></li>
+            <li><a href="/hyperfokus/guia-ciptea-laudo-tea-tdah" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'CIPTEA & Valid Report Guide' : 'Guia Completo CIPTEA & Laudo'}</a></li>
+            <li><a href="${cringelandiaHref}#ciptea" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'CIPTEA Autistic ID Guide' : 'Portais CIPTEA (27 Estados)'}</a></li>
             <li><a href="${cringelandiaHref}#laudo" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'Valid Autism Report Checklist' : 'Laudo Válido (TEA)'}</a></li>
             <li><a href="${cringelandiaHref}#autoajuda" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('heart', 14)} ${isEn ? 'Free Self-Help Network' : 'Rede Gratuita de Autoajuda'}</a></li>
             <li><a href="/hyperfokus/glossario" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'ND Glossary (32 terms)' : 'Glossário ND (32 termos)'}</a></li>

@@ -27,6 +27,16 @@ const PRIORITY = {
 
 const CHANGEFREQ = { index: 'daily', market: 'daily', tarot: 'weekly', cringelandia: 'weekly' };
 
+const HYPERFOKUS_HUB_URLS = [
+  { path: '/hyperfokus', changefreq: 'daily', priority: '0.9' },
+  { path: '/hyperfokus/guia-ciptea-laudo-tea-tdah', changefreq: 'monthly', priority: '0.9' },
+  { path: '/hyperfokus/ferramentas', changefreq: 'weekly', priority: '0.85' },
+  { path: '/hyperfokus/ferramentas/foco-tdah', changefreq: 'weekly', priority: '0.9' },
+  { path: '/hyperfokus/ferramentas/cartao-crise', changefreq: 'weekly', priority: '0.9' },
+  { path: '/hyperfokus/ferramentas/bateria-social', changefreq: 'weekly', priority: '0.85' },
+  { path: '/hyperfokus/glossario', changefreq: 'weekly', priority: '0.85' },
+];
+
 const escapeXml = (value) =>
   String(value)
     .replace(/&/g, '&amp;')
@@ -50,6 +60,15 @@ ${alternates}
   </url>`;
 }
 
+function buildHyperfokusHubEntries(lastmod) {
+  return HYPERFOKUS_HUB_URLS.map((u) => `  <url>
+    <loc>${escapeXml(`https://pyxie.com.br${u.path}`)}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`).join('\n');
+}
+
 function buildSitemap(lastmod = new Date().toISOString().slice(0, 10)) {
   const pages = Object.keys(SEO_CONFIG)
     .flatMap((pageKey) => [pageEntry(pageKey, 'pt', lastmod), pageEntry(pageKey, 'en', lastmod)])
@@ -60,6 +79,10 @@ function buildSitemap(lastmod = new Date().toISOString().slice(0, 10)) {
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <!-- Páginas geradas por scripts/generate_sitemap.js a partir do SEO_CONFIG (uma URL por idioma). -->
 ${pages.join('\n')}
+
+  <!-- hyperfokus-hubs:start -->
+${buildHyperfokusHubEntries(lastmod)}
+  <!-- hyperfokus-hubs:end -->
 
   <!-- tarot-cards:start (gerado por scripts/generate_tarot_sitemap.js) -->
 ${buildSitemapEntries(lastmod)}
@@ -76,4 +99,4 @@ if (require.main === module) {
   console.log(`[Sitemap] Gerado com ${total} URLs (${Object.keys(SEO_CONFIG).length} páginas × 2 idiomas + cartas do tarot).`);
 }
 
-module.exports = { buildSitemap, pageEntry };
+module.exports = { buildSitemap, pageEntry, HYPERFOKUS_HUB_URLS };

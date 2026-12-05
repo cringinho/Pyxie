@@ -101,7 +101,16 @@ function getDefaultUrlList() {
   });
   // Pyxie Devs: inglês, espanhol e português, fora do SEO_CONFIG (renderizada no servidor).
   const devs = Object.values(require('../site/devsPage').LANGS).map((l) => `https://${INDEXNOW_HOST}${l.path}`);
-  const urls = [...pages, ...devs, `https://${INDEXNOW_HOST}/rss.xml`, ...require('./tarotCardPages').getAllTarotPageUrls()];
+  const hyperfokusHubs = [
+    '/hyperfokus',
+    '/hyperfokus/guia-ciptea-laudo-tea-tdah',
+    '/hyperfokus/ferramentas',
+    '/hyperfokus/ferramentas/foco-tdah',
+    '/hyperfokus/ferramentas/cartao-crise',
+    '/hyperfokus/ferramentas/bateria-social',
+    '/hyperfokus/glossario',
+  ].map((p) => `https://${INDEXNOW_HOST}${p}`);
+  const urls = [...pages, ...devs, ...hyperfokusHubs, `https://${INDEXNOW_HOST}/rss.xml`, ...require('./tarotCardPages').getAllTarotPageUrls()];
   return [...new Set(urls)];
 }
 
