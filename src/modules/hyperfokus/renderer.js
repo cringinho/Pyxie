@@ -1732,7 +1732,9 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
       <!-- Ecosystem Quick Navigation Buttons -->
       <div class="hf-eco-actions">
         <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" onclick="trackClick('hero:discord')">${ico('discord', 15)} ${isEn ? 'Join Cringelândia Discord' : 'Entrar na Cringelândia'}</a>
-        <a href="${cringelandiaHref}" class="btn btn-outline hf-eco-btn--cringelandia" onclick="trackClick('nav:cringelandia')">${ico('users', 15)} ${isEn ? 'Cringelândia Page' : 'Conheça a Cringelândia'}</a>
+        <a href="/hyperfokus/ferramentas/foco-tdah" class="btn btn-outline" onclick="trackClick('nav:foco-tdah')">${ico('clock', 15)} ${isEn ? 'ADHD Focus Timer' : 'Timer Foco TDAH'}</a>
+        <a href="/hyperfokus/glossario" class="btn btn-outline" onclick="trackClick('nav:glossario')">${ico('book', 15)} ${isEn ? 'ND Glossary' : 'Glossário ND (32 termos)'}</a>
+        <a href="${cringelandiaHref}" class="btn btn-outline hf-eco-btn--cringelandia" onclick="trackClick('nav:cringelandia')">${ico('users', 15)} ${isEn ? 'Cringelândia Page' : 'Guias da Cringelândia'}</a>
         <a href="${museumHref}" class="btn btn-outline" onclick="trackClick('nav:museum')">${ico('palette', 15)} ${isEn ? 'Art Museum' : 'Museu de Artes'}</a>
         <a href="${devsHref}" class="btn btn-outline hf-eco-btn--devs" onclick="trackClick('nav:devs')">${ico('gamepad', 15)} Pyxie Devs</a>
       </div>
@@ -1881,7 +1883,7 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
             </li>`).join('')}
           </ul>` : `<p style="font-size:0.875rem; color:var(--text-muted); margin-bottom:0.9rem;">${isEn ? 'Channels, shops, art and communities from people around here.' : 'Canais, lojas, artes e comunidades de quem anda por aqui.'}</p>`}
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <a href="/parcerias${isEn ? '?lang=en' : ''}" class="btn btn-outline" style="font-size:0.75rem; flex:1; justify-content:center;">${isEn ? 'See the wall' : 'Ver o mural'}</a>
+            <a href="${isEn ? '/en/partnerships' : '/parcerias'}" class="btn btn-outline" style="font-size:0.75rem; flex:1; justify-content:center;">${isEn ? 'See the wall' : 'Ver o mural'}</a>
             <a href="/meu-perfil/divulgar${isEn ? '?lang=en' : ''}" class="btn btn-pink" style="font-size:0.75rem; flex:1; justify-content:center;">${isEn ? 'Promote yours' : 'Divulgar o seu'}</a>
           </div>
         </div>
@@ -1943,13 +1945,18 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
           </a>
         </div>
 
-        <!-- Institutional Links -->
+        <!-- Institutional & Public Guides Links -->
         <div class="widget">
           <h3 class="widget-title">${ico('book', 16)} ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
           <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.875rem;">
+            <li><a href="${cringelandiaHref}#ciptea" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'CIPTEA Autistic ID Guide' : 'Guia Nacional da CIPTEA'}</a></li>
+            <li><a href="${cringelandiaHref}#laudo" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'Valid Autism Report Checklist' : 'Laudo Válido (TEA)'}</a></li>
+            <li><a href="${cringelandiaHref}#autoajuda" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('heart', 14)} ${isEn ? 'Free Self-Help Network' : 'Rede Gratuita de Autoajuda'}</a></li>
+            <li><a href="/hyperfokus/glossario" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'ND Glossary (32 terms)' : 'Glossário ND (32 termos)'}</a></li>
+            <li><a href="/hyperfokus/ferramentas/foco-tdah" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('clock', 14)} ${isEn ? 'ADHD Focus Timer & Tools' : 'Timer Foco TDAH & Ferramentas'}</a></li>
             <li><a href="/hyperfokus/como-participar${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('pen', 14)} ${isEn ? 'How to participate & publish' : 'Como participar e publicar'}</a></li>
             <li><a href="/hyperfokus/termos-e-regras${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('book', 14)} ${isEn ? 'Community guidelines & rules' : 'Regras da comunidade e licença'}</a></li>
-            <li><a href="/wiki${isEn ? '?lang=en' : ''}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'Pyxie Encyclopedia & Tarot' : 'Enciclopédia da Pyxie & Tarot'}</a></li>
+            <li><a href="${isEn ? '/en/wiki' : '/wiki'}" style="display:inline-flex; align-items:center; gap:0.4rem;">${ico('sparkles', 14)} ${isEn ? 'Pyxie Encyclopedia & Tarot' : 'Enciclopédia da Pyxie & Tarot'}</a></li>
           </ul>
         </div>
       </aside>

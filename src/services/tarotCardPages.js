@@ -34,8 +34,8 @@ const SEO_OVERRIDES = {
     description: "What does the Judgement Arcana mean in Tarot? Explore upright and reversed interpretations for love, career, and awakening with Pyxie's clear guide.",
   },
   'en:pajem-de-ouros': {
-    title: 'Page of Pentacles Tarot: Love Outcome, Meaning & Reversed',
-    description: "What does the Page of Pentacles mean as a love outcome? Explore upright and reversed feelings, commitment, and career advice in Pyxie's Tarot guide.",
+    title: 'Page of Pentacles: Yes or No, Love Outcome & Reversed',
+    description: "Is the Page of Pentacles a yes or no in love? See upright and reversed meanings, love outcome, commitment signs, and career advice on Pyxie's guide.",
   },
   'pt:o-sol': {
     title: 'Carta O Sol no Tarot: Significado no Amor e Trabalho',
@@ -60,6 +60,18 @@ const SEO_OVERRIDES = {
   'en:rei-de-ouros': {
     title: 'King of Pentacles Tarot Meaning: Stability, Love & Work',
     description: "Learn the King of Pentacles Tarot card meaning: abundance, loyal love, leadership, and reversed warnings in Pyxie's clear upright and reversed guide.",
+  },
+  'en:o-mago': {
+    title: 'The Magician Reversed (Rx) & Upright Meaning | Pyxie',
+    description: "Explore The Magician Tarot card upright and reversed (Rx): hidden manipulation, untapped willpower, love, and career advice in Pyxie's clear guide.",
+  },
+  'en:rainha-de-espadas': {
+    title: 'Queen of Swords Reversed (Rx) & Upright Tarot Meaning',
+    description: "What does the Queen of Swords reversed (Rx) mean? Discover clear upright and reversed meanings for love, boundaries, and career in Pyxie's Tarot guide.",
+  },
+  'en:rei-de-paus': {
+    title: 'King of Wands Reversed & Upright Tarot Card Meaning',
+    description: "Uncover the King of Wands reversed and upright Tarot meaning: impulsiveness, bold leadership, love dynamics, and practical advice on Pyxie's guide.",
   },
 };
 
@@ -122,7 +134,7 @@ const COPY = {
     home: 'Home',
     tarot: 'Tarot',
     hub: 'All 78 cards',
-    cardTitle: '{name} Tarot Card Meaning & Advice',
+    cardTitle: '{name} Tarot: Upright, Reversed (Rx) & Yes/No',
     cardH1: '{name} tarot card meaning',
     cardIntro: '{name} is {position}. Keywords: {keywords}.',
     positionNumbered: 'card {num} {group}',

@@ -158,6 +158,10 @@ const ctrChecks = [
   ['oito-de-paus', 'en', 'Eight of Wands Tarot: Meaning, Reversed & Love Speed'],
   ['o-hierofante', 'pt', 'O Hierofante no Tarot: Significado no Amor e Trabalho'],
   ['rei-de-ouros', 'en', 'King of Pentacles Tarot Meaning: Stability, Love & Work'],
+  ['o-mago', 'en', 'The Magician Reversed (Rx) & Upright Meaning | Pyxie'],
+  ['pajem-de-ouros', 'en', 'Page of Pentacles: Yes or No, Love Outcome & Reversed'],
+  ['rainha-de-espadas', 'en', 'Queen of Swords Reversed (Rx) & Upright Tarot Meaning'],
+  ['rei-de-paus', 'en', 'King of Wands Reversed & Upright Tarot Card Meaning'],
 ];
 for (const [slug, lang, expectedTitle] of ctrChecks) {
   const card = getCardBySlug(slug);
@@ -165,6 +169,8 @@ for (const [slug, lang, expectedTitle] of ctrChecks) {
   const html = pages.renderCardPage(card, lang);
   assert.ok(html.includes(`<title>${expectedTitle.replace(/&/g, '&amp;')}</title>`), `${slug} (${lang}) deve usar título SEO de alto CTR`);
 }
+const foolTemplateHtml = pages.renderCardPage(getCardBySlug('o-louco'), 'en');
+assert.ok(foolTemplateHtml.includes('Reversed (Rx) &amp; Yes/No</title>'), 'Template EN padrão deve destacar Reversed (Rx) & Yes/No');
 
 const tarotHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'tarot.html'), 'utf8');
 assert.equal(/\/tarot\/carta\/[^\s'"]*\?lang=en/.test(tarotHtml), false, 'tarot.html não deve gerar URLs /tarot/carta/...?lang=en');

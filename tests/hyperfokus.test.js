@@ -1452,6 +1452,33 @@ console.log('  🛡️ 23. Testando blindagem anti-freshness-spam, deduplicaçã
 }
 console.log('    ✅ 23. Blindagem anti-freshness-spam, deduplicação Pinterest, capas 1200x675 e Agent Sync validados com sucesso.');
 
+// 24. Retenção e Conversão em Ferramentas, Glossário e Malha Interna do Hyperfokus
+console.log('  🧲 24. Validando prévia acima da dobra em /cartao-crise, Discord/Shopee em /foco-tdah e Glossário...');
+{
+  const { renderToolBySlug } = require('../src/modules/hyperfokus/toolsPages');
+  const { renderGlossaryHubPage } = require('../src/modules/hyperfokus/glossaryPages');
+
+  const crisisHtml = renderToolBySlug('cartao-crise');
+  assert.ok(crisisHtml.includes('id="cc-canvas"') && crisisHtml.includes('id="cc-download-top"') && crisisHtml.includes('id="cc-editor"'), 'cartao-crise deve exibir canvas pronto, download no topo e editor');
+  assert.ok(crisisHtml.indexOf('id="cc-canvas"') < crisisHtml.indexOf('id="cc-editor"'), 'Prévia pronta em cartao-crise deve aparecer antes do formulário editor');
+  assert.equal(crisisHtml.includes('#direitos'), false, 'cartao-crise não deve manter âncora quebrada #direitos');
+  assert.ok(crisisHtml.includes('/cringelandia#ciptea'), 'cartao-crise deve ligar para /cringelandia#ciptea');
+
+  const focusHtml = renderToolBySlug('foco-tdah');
+  assert.ok(focusHtml.includes('/discord?ref=foco-tdah'), 'foco-tdah deve exibir CTA de body doubling no Discord');
+  assert.ok(focusHtml.includes('/cringelandia#ciptea') && focusHtml.includes('/hyperfokus/glossario'), 'foco-tdah deve ligar para CIPTEA e Glossário');
+  assert.ok(focusHtml.includes('Kit de foco e conforto sensorial') && focusHtml.includes('sponsored nofollow'), 'foco-tdah deve exibir bloco leve Shopee contextual');
+
+  const glossaryHtml = renderGlossaryHubPage();
+  assert.ok(glossaryHtml.includes('Kit de foco e conforto sensorial') && glossaryHtml.includes('sponsored nofollow'), 'glossario deve exibir bloco leve Shopee contextual');
+  assert.ok(glossaryHtml.includes('/hyperfokus/ferramentas/foco-tdah') && glossaryHtml.includes('/cringelandia#ciptea'), 'glossario deve ligar para foco-tdah e CIPTEA');
+
+  const portalHtml = renderer.renderHomePage({ articles: [sampleArt], total: 1, page: 1, totalPages: 1, lang: 'en', museumTotal: 0, museumArts: [] });
+  assert.ok(portalHtml.includes('/hyperfokus/ferramentas/foco-tdah') && portalHtml.includes('/hyperfokus/glossario'), 'Portal Hyperfokus deve destacar atalhos de Foco TDAH e Glossário');
+  assert.equal(portalHtml.includes('/parcerias?lang=en') || portalHtml.includes('/wiki?lang=en'), false, 'Portal Hyperfokus não deve gerar links legados /parcerias?lang=en ou /wiki?lang=en');
+}
+console.log('    ✅ 24. Retenção em /cartao-crise, /foco-tdah, /glossario e malha do portal validada com sucesso.');
+
 console.log('🎉 TODAS AS FASES (0 A 8) DO PLANO PYXIE HYPERFOKUS CONCLUÍDAS COM 100% DE SUCESSO!\n');
 
 })().catch((err) => {

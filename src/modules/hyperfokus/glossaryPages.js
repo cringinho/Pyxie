@@ -3,8 +3,36 @@
  * 32 termos de alta busca no Brasil com Schema DefinedTerm + FAQPage + malha de links internos.
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
+const { getContextualProducts } = require('./shopeeContext');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
+
+function renderGlossarySensoryShopeeBlock(titleHint = 'Kit de foco e conforto sensorial') {
+  const items = getContextualProducts({
+    tags: ['Neurodivergência', 'TDAH', 'Sensorial'],
+    title: titleHint,
+    limit: 3,
+    campaign: 'glossario_nd',
+  });
+  if (!items || items.length === 0) return '';
+  return `
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:1.12rem;">🛍️ Kit de foco e conforto sensorial</h2>
+        <span style="font-size:0.76rem;color:#94a3b8;">Achados selecionados · Links afiliados Shopee</span>
+      </div>
+      <div class="grid">
+        ${items.map((p) => `
+          <a class="term-card" href="${escapeHtml(p.link)}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:flex;gap:12px;align-items:center;">
+            ${p.imagem ? `<img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" width="56" height="56" loading="lazy" style="border-radius:10px;object-fit:cover;flex:none;" />` : ''}
+            <span style="min-width:0;display:block;">
+              <strong style="display:block;font-size:0.9rem;color:#fff;margin-bottom:4px;">${escapeHtml(p.titulo)}</strong>
+              <span style="font-size:0.84rem;font-weight:800;color:#4ade80;">${escapeHtml(p.preco || '')}</span>
+            </span>
+          </a>`).join('')}
+      </div>
+    </section>`;
+}
 
 const GLOSSARY_TERMS = [
   {
@@ -478,6 +506,17 @@ function renderGlossaryHubPage() {
       <p class="lead">Explicações diretas, sem jargão frio e com exemplos reais do dia a dia. Clique em qualquer termo para ver como funciona na prática e ferramentas de apoio.</p>
       <input id="g-search" class="search-box" type="search" placeholder="Filtrar termo... (ex.: masking, burnout, body doubling, CIPTEA)" aria-label="Filtrar termos do glossário">
       <div class="grid" id="g-grid">${cards}</div>
+      <section class="card" style="margin-top:20px;">
+        <h2 style="margin:0 0 8px; font-size:1.12rem;">🛠️ Ferramentas e guias da Cringelândia</h2>
+        <div class="btn-row">
+          <a class="btn" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
+          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
+          <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
+          <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido</a>
+          <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
+        </div>
+      </section>
+      ${renderGlossarySensoryShopeeBlock('Kit de foco e conforto sensorial TEA TDAH')}
       <script>
         (function(){
           var inp = document.getElementById('g-search');
@@ -572,17 +611,20 @@ function renderGlossaryTermPage(slug) {
       </section>
 
       <section class="card">
-        <h2 style="margin:0 0 8px; font-size:1.15rem;">🛠️ Ferramentas gratuitas para o dia a dia</h2>
-        <p style="margin:0 0 12px; color:#cbd5e1;">Use direto no navegador sem login ou converse com outras pessoas neurodivergentes na Cringelândia.</p>
+        <h2 style="margin:0 0 8px; font-size:1.15rem;">🛠️ Ferramentas gratuitas &amp; Guias da Cringelândia</h2>
+        <p style="margin:0 0 12px; color:#cbd5e1;">Use direto no navegador sem login ou consulte os guias de direitos e apoio da Cringelândia.</p>
         <div class="btn-row">
           <a class="btn" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
           <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Bateria Social PNG</a>
           <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
-          <a class="btn btn-ghost" href="/cringelandia">💜 Comunidade Discord</a>
+          <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
+          <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido</a>
+          <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
         </div>
       </section>
 
       ${relatedHtml}
+      ${renderGlossarySensoryShopeeBlock(`${item.term} ${item.category} foco sensorial`)}
     `,
   });
 }

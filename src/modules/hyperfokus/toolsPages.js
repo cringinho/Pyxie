@@ -6,8 +6,35 @@
  * 4. /hyperfokus/ferramentas/foco-tdah           — Timer Foco TDAH + Ruído Marrom/Rosa + Destravador em 3 Passos
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
+const { getContextualProducts } = require('./shopeeContext');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
+
+function renderSensoryShopeeBlock(tags, campaign) {
+  const items = getContextualProducts({
+    tags,
+    title: 'Kit de foco e conforto sensorial TDAH autismo',
+    limit: 3,
+    campaign,
+  });
+  if (!items || items.length === 0) return '';
+  const cards = items.map((p) => `
+    <a href="${escapeHtml(p.link)}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:#0b0518;border:1px solid rgba(168,85,247,0.28);text-decoration:none;color:#f8fafc;">
+      ${p.imagem ? `<img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" width="56" height="56" loading="lazy" style="border-radius:10px;object-fit:cover;flex:none;" />` : ''}
+      <span style="min-width:0;display:block;">
+        <strong style="display:block;font-size:0.88rem;line-height:1.3;color:#fff;">${escapeHtml(p.titulo)}</strong>
+        <span style="display:inline-block;margin-top:4px;font-size:0.84rem;font-weight:800;color:#4ade80;">${escapeHtml(p.preco || '')}</span>
+      </span>
+    </a>`).join('');
+  return `
+    <section class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:1.12rem;">🛍️ Kit de foco e conforto sensorial</h2>
+        <span style="font-size:0.76rem;color:#94a3b8;">Achados selecionados · Links afiliados Shopee</span>
+      </div>
+      <div class="grid-3">${cards}</div>
+    </section>`;
+}
 
 const TOOLS_CATALOG = [
   {
@@ -218,14 +245,22 @@ function renderCrisisCardTool() {
     <p class="lead">Crie um wallpaper legível (1080×1920) para salvar na tela de bloqueio do celular e mostrar em momentos de shutdown, sobrecarga sensorial ou crise de ansiedade sem precisar falar.</p>
 
     <div class="grid-2">
-      <section class="card">
-        <label>Modelo rápido</label>
-        <div class="pill-group" id="presets">
+      <section class="card" style="text-align:center;">
+        <div style="font-size:0.86rem; font-weight:800; color:#fde047; margin-bottom:8px;">✨ Cartão pronto para uso imediato (1080×1920)</div>
+        <div class="pill-group" style="justify-content:center; margin-bottom:12px;" id="presets">
           <button type="button" class="pill-btn active" data-preset="tea">Autismo / Sobrecarga</button>
           <button type="button" class="pill-btn" data-preset="shutdown">Mutismo / Shutdown</button>
           <button type="button" class="pill-btn" data-preset="ansiedade">Crise de Ansiedade</button>
         </div>
+        <canvas id="cc-canvas" class="preview" width="1080" height="1920"></canvas>
+        <div class="btn-row" style="justify-content:center;">
+          <button type="button" id="cc-download-top" class="btn">⬇️ Baixar PNG pronto</button>
+          <a href="#cc-editor" id="cc-edit-btn" class="btn btn-ghost">✏️ Editar meu cartão</a>
+        </div>
+      </section>
 
+      <section class="card" id="cc-editor">
+        <h2 style="margin:0 0 8px; font-size:1.12rem;">✏️ Personalizar texto e contato</h2>
         <label for="cc-title">Título do cartão</label>
         <input id="cc-title" type="text" value="ESTOU EM SOBRECARGA SENSORIAL" maxlength="44">
 
@@ -251,20 +286,17 @@ function renderCrisisCardTool() {
           <button type="button" id="cc-download" class="btn">⬇️ Baixar PNG (Tela de Bloqueio)</button>
         </div>
       </section>
-
-      <section class="card" style="text-align:center;">
-        <div style="font-size:0.84rem; color:#94a3b8; margin-bottom:10px;">Prévia em tempo real (1080×1920)</div>
-        <canvas id="cc-canvas" class="preview" width="1080" height="1920"></canvas>
-      </section>
     </div>
 
     <section class="card">
-      <h2 style="margin:0 0 8px;">Leituras e ferramentas relacionadas</h2>
+      <h2 style="margin:0 0 8px;">Leituras, guias e ferramentas relacionadas</h2>
       <div class="btn-row">
+        <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA (Todos os Estados)</a>
+        <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido (TEA)</a>
+        <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Termômetro de Bateria Social</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/sobrecarga-sensorial">📚 O que é Sobrecarga Sensorial?</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/shutdown">📚 O que é Shutdown?</a>
-        <a class="btn btn-ghost" href="/cringelandia#direitos">🪪 Guia CIPTEA e Direitos</a>
       </div>
     </section>
   `;
@@ -384,12 +416,17 @@ function renderCrisisCardTool() {
         document.getElementById(id).addEventListener('input', draw);
         document.getElementById(id).addEventListener('change', draw);
       });
-      document.getElementById('cc-download').addEventListener('click', function() {
+      function triggerPngDownload() {
         var a = document.createElement('a');
         a.download = 'cartao-crise-pyxie.png';
         a.href = canvas.toDataURL('image/png');
         a.click();
-      });
+      }
+      document.getElementById('cc-download').addEventListener('click', triggerPngDownload);
+      var topBtn = document.getElementById('cc-download-top');
+      if (topBtn) topBtn.addEventListener('click', triggerPngDownload);
+      var editBtn = document.getElementById('cc-edit-btn');
+      if (editBtn) editBtn.addEventListener('click', function() { setTimeout(function() { document.getElementById('cc-title').focus(); }, 180); });
       draw();
     })();
   `;
@@ -636,14 +673,27 @@ function renderAdhdFocusTool() {
       </section>
     </div>
 
+    <section class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; background:linear-gradient(135deg, rgba(230,0,103,0.14), rgba(139,92,246,0.16));">
+      <div style="flex:1; min-width:240px;">
+        <h2 style="margin:0 0 4px; font-size:1.12rem;">Quer focar em grupo / body doubling?</h2>
+        <p style="margin:0; color:#cbd5e1; font-size:0.92rem;">Entre na sala de foco da Cringelândia no Discord para estudar ou trabalhar em companhia gentil, sem pressão.</p>
+      </div>
+      <a class="btn" href="/discord?ref=foco-tdah" target="_blank" rel="noopener noreferrer">💜 Entrar na sala de foco no Discord</a>
+    </section>
+
     <section class="card">
-      <h2 style="margin:0 0 8px;">Leia também</h2>
+      <h2 style="margin:0 0 8px;">Guias da Cringelândia &amp; Leituras relacionadas</h2>
       <div class="btn-row">
+        <a class="btn btn-ghost" href="/cringelandia#ciptea">🪪 Guia CIPTEA</a>
+        <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido (TEA/TDAH)</a>
+        <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
+        <a class="btn btn-ghost" href="/hyperfokus/glossario">📚 Glossário ND (32 termos)</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/disfuncao-executiva">📚 Disfunção Executiva</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/body-doubling">📚 O que é Body Doubling?</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
       </div>
     </section>
+    ${renderSensoryShopeeBlock(['TDAH', 'Foco', 'Sensorial'], 'foco_tdah')}
   `;
 
   const extraScript = `
