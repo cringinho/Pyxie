@@ -358,6 +358,21 @@ export default function Bonus({ t, lang }) {
 
       {/* Shopee Bento Grid ("Achadinhos da Fada") */}
       <ShopeeBentoGrid t={t} lang={lang} />
+
+      <section className="w-full max-w-5xl mx-auto mt-6 px-2 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-black text-white">
+            {lang === 'en' ? 'Shopee Picks & Real Reviews' : 'Achadinhos da Pyxie • Curadoria Verificada'}
+          </h2>
+          <a
+            href="/achadinhos"
+            className="text-xs font-bold text-pink-400 hover:text-pink-300 underline"
+          >
+            {lang === 'en' ? 'See all reviews' : 'Ver vitrine completa'}
+          </a>
+        </div>
+        <div data-pyxie-achadinhos="" data-limit="4" />
+      </section>
     </div>
   );
 }

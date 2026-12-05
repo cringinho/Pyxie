@@ -172,6 +172,7 @@
       "nav.devs": "Pyxie Devs",
       "nav.cringe": "Cringelândia",
       "nav.blog": "Hyperfokus",
+      "nav.achadinhos": "Shopee Picks",
       "hero.eyebrow": "✦ Pyxie's home on the internet",
       "hero.title": "Two homes, <em>one fairy</em> on duty.",
       "hero.lead": "This is where everything starts: Pyxie Devs, our Roblox game development group, and Cringelândia, a Brazilian self-help community on Discord, together with its blog, Hyperfokus.",
@@ -204,6 +205,7 @@
       "cringe.guideGlossary": "ND Glossary",
       "cringe.guideHelp": "Self-Help Network",
       "cringe.guideTarot": "Tarot 78 Cards",
+      "cringe.guideAchadinhos": "Shopee Picks",
       "mascot.alt": "Pyxie laughing with her eyes closed",
       "mascot.title": "Pyxie, the official mascot",
       "mascot.text": "Pyxie lives in every corner: on the Pyxie Devs Discord, on Cringelândia and here on the site. A certified tsundere: she complains, but she helps.",
@@ -234,6 +236,7 @@
         <a class="nav-link" href="/devs/pt" data-href-en="/devs" data-i18n="nav.devs">Pyxie Devs</a>
         <a class="nav-link" href="#cringelandia" data-i18n="nav.cringe">Cringelândia</a>
         <a class="nav-link" href="/hyperfokus" data-i18n="nav.blog">Hyperfokus</a>
+        <a class="nav-link" href="/achadinhos" data-i18n="nav.achadinhos">Achadinhos</a>
         <span class="lang-switch">
           <a href="/" hreflang="pt-BR" lang="pt-BR" aria-current="true" data-lang="pt" data-en-current="false">PT</a>
           <a href="/en/" hreflang="en" lang="en" aria-current="false" data-lang="en" data-en-current="true">EN</a>
@@ -288,6 +291,7 @@
           <a href="/hyperfokus/glossario" data-i18n="cringe.guideGlossary">Glossário ND</a>
           <a href="/cringelandia#autoajuda" data-href-en="/en/cringelandia#autoajuda" data-i18n="cringe.guideHelp">Rede de Autoajuda</a>
           <a href="/tarot/cartas" data-href-en="/en/tarot/cartas" data-i18n="cringe.guideTarot">Tarot 78 Cartas</a>
+          <a href="/achadinhos" data-i18n="cringe.guideAchadinhos">Achadinhos Shopee</a>
         </div>
         <div class="posts" id="blogPosts" hidden aria-label="Últimos textos do Hyperfokus" data-i18n-aria="cringe.postsLabel"></div>
         <p class="care" data-i18n="cringe.care"><strong>Em crise agora?</strong> Ligue 188 (CVV), de graça e a qualquer hora, ou 192 em emergência. Você não precisa esperar.</p>
@@ -311,6 +315,9 @@
           <img src="/assets/brand/stickers/win_victory.webp" width="320" height="320" alt="Pyxie comemorando uma vitória" data-i18n-alt="mascot.s4" loading="lazy" />
         </div>
       </div>
+    </section>
+    <section class="wrap" style="margin-top:1.5rem">
+      <div data-pyxie-achadinhos data-limit="4"></div>
     </section>
   </main>
 
@@ -395,5 +402,6 @@
       items.forEach(function (el) { io.observe(el); });
     })();
   </script>
+  <script src="/embed/achadinhos.js" defer></script>
 </body>
 </html>
