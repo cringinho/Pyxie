@@ -154,7 +154,11 @@ let server = null;
       createAchadinhosRouter({
         publicDir: path.join(__dirname, '..', 'public'),
         oembedFetch: oembedStub,
-        imageFetch: async () => sampleImg,
+        imageFetch: async (url) => (String(url).includes('broken-img') ? null : sampleImg),
+        extractShopeeMeta: async (affUrl) =>
+          String(affUrl).includes('RecoverShopeeImg')
+            ? { image: 'https://down-br.img.susercontent.com/file/recovered-from-shopee.jpg' }
+            : null,
       })
     );
 
@@ -293,12 +297,22 @@ let server = null;
     assert.ok(html1.includes('youtube-nocookie.com/embed/MATCH123xyz'), 'Embed YouTube nocookie presente');
     assert.ok(html1.includes('Canal Setup Lab'), 'Crédito ao criador exibido');
     assert.ok(html1.includes('"@type":"Product"') && html1.includes('"@type":"FAQPage"'), 'JSON-LD Product e FAQPage presentes');
+    assert.ok(html1.includes('"positiveNotes"') && html1.includes('"negativeNotes"'), 'Schema Review oficial com positiveNotes/negativeNotes');
     assert.ok(html1.includes('rel="sponsored noopener noreferrer"'), 'Links de afiliado com rel=sponsored');
+    assert.ok(!/curadoria automatizada/i.test(html1), 'Zero menção a curadoria automatizada/IA');
+    assert.ok(html1.includes('Compartilhar') && html1.includes('Copiar link') && html1.includes('WhatsApp'), 'Botões de compartilhamento visíveis');
+    assert.ok(html1.includes('Esquentar +1') && html1.includes('ach-float-close'), 'Termômetro Pelando e barra flutuante compacta presentes');
+
+    const vitrineRes = await fetch(`${baseUrl}/achadinhos`);
+    assert.equal(vitrineRes.status, 200);
+    const vitrineHtml = await vitrineRes.text();
+    assert.ok(!/curadoria automatizada/i.test(vitrineHtml), 'Vitrine sem menção a automação/IA');
+    assert.ok(vitrineHtml.includes('ach-seasonal-carousel') && vitrineHtml.includes('ach-trust-strip'), 'Vitrine com carrossel sazonal e faixa de confiança');
 
     const html2Res = await fetch(`${baseUrl}/achadinhos/organizador-cabos-magnetico-kawaii`);
     const html2 = await html2Res.text();
     assert.ok(!html2.includes('<iframe'), 'Post com vídeo descartado não renderiza iframe');
-    console.log('  ✅ 3. SSR completo, JSON-LD multi-camada e filtro oEmbed anti-vídeo errado validados.');
+    console.log('  ✅ 3. SSR completo, E-E-A-T, compartilhamento, carrossel sazonal e zero IA validados.');
 
     // 4. RSS Público, Pinterest RSS (2:3 JPEG + #afiliado + link canônico), Sitemap & Robots
     assert.ok(db.listPins(5).length >= 1, 'Primeiro webhook já deve gerar o 1º Pin imediatamente');
@@ -413,9 +427,58 @@ let server = null;
     assert.equal(widgetRes.headers.get('access-control-allow-origin'), '*');
     const embedRes = await fetch(`${baseUrl}/embed/achadinhos.js`);
     assert.equal(embedRes.status, 200);
+    const embedJs = await embedRes.text();
+    assert.ok(embedJs.includes('pxa-embed-style') && embedJs.includes('-webkit-line-clamp:2') && embedJs.includes('flex-shrink:0'), 'Embed protegido contra sobreposição');
+
+    // 7. Votação Pelando, compartilhamento e validação estrita/recuperação de imagem
+    const vHot = await fetch(`${baseUrl}/api/achadinhos/vote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'TestVoter/1.0' },
+      body: JSON.stringify({ postId: post2.id, vote: 'hot' }),
+    });
+    assert.equal(vHot.status, 200);
+    assert.equal((await vHot.json()).temperature, 10);
+
+    const vCold = await fetch(`${baseUrl}/api/achadinhos/vote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': 'TestVoter/1.0' },
+      body: JSON.stringify({ postId: post2.id, vote: 'cold' }),
+    });
+    assert.equal((await vCold.json()).temperature, -5, 'Troca de voto recalcula temperatura sem duplicar');
+
+    const shareApi = await fetch(`${baseUrl}/api/achadinhos/share`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId: post2.id, channel: 'whatsapp' }),
+    });
+    assert.equal((await shareApi.json()).sharesCount, 1);
+
+    const noImgRes = await fetch(`${baseUrl}/api/achadinhos/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-achadinhos-secret': process.env.ACHADINHOS_WEBHOOK_SECRET },
+      body: JSON.stringify(
+        makeValidPayload({
+          product: { imageUrl: 'https://cf.shopee.com.br/file/broken-img.jpg', affiliateUrl: 'https://s.shopee.com.br/NoFallback' },
+          seo: { slug: 'produto-sem-foto-rejeitado' },
+        })
+      ),
+    });
+    assert.equal(noImgRes.status, 422, 'Post sem imagem real nem fallback Shopee é rejeitado com 422');
+
+    const recImgRes = await fetch(`${baseUrl}/api/achadinhos/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-achadinhos-secret': process.env.ACHADINHOS_WEBHOOK_SECRET },
+      body: JSON.stringify(
+        makeValidPayload({
+          product: { imageUrl: 'https://cf.shopee.com.br/file/broken-img.jpg', affiliateUrl: 'https://s.shopee.com.br/RecoverShopeeImg' },
+          seo: { slug: 'produto-com-foto-recuperada-shopee' },
+        })
+      ),
+    });
+    assert.equal(recImgRes.status, 200, 'Fallback automático de extractShopeeMetadata recupera foto real');
 
     assert.ok(validator.slugify('Fone Bluetooth Sem Fio!').includes('fone-bluetooth'));
-    console.log('  ✅ 6. /go/achado, lowCtrArticles, brokenProducts, calendário, Push VAPID e Widget validados.');
+    console.log('  ✅ 6. /go/achado, Pelando votes, embed blindado, bloqueio 422 sem foto e recuperação Shopee validados.');
 
     console.log('🎉 tests/achadinhos.test.js concluído com 100% de sucesso!');
   } finally {

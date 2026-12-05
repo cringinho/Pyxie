@@ -1,7 +1,8 @@
 /**
  * Renderizador SSR / Prerender completo do portal "Achadinhos da Pyxie" (/achadinhos).
- * Estética dark-kawaii (#141416, #8B5CF6, #E60067) inspirada no Hyperfokus,
- * 100% desacoplada de articleStore e otimizada para Google Discover + Anti-AdBlock.
+ * Design editorial + comunidade (Pelando/Slickdeals/Wirecutter), zero menção a IA/automação,
+ * JSON-LD E-E-A-T completo (Review + positiveNotes/negativeNotes), carrossel sazonal,
+ * compartilhamento visível e tabela 100% responsiva no mobile.
  */
 const { renderFooter } = require('../utils/siteChrome');
 const { markdownToHtml } = require('../modules/hyperfokus/markdown');
@@ -46,7 +47,7 @@ function getSharedStyles() {
   return `
     :root {
       --ach-bg: #141416;
-      --ach-surface: #1C1C21;
+      --ach-surface: #1B1B20;
       --ach-surface-2: #24242C;
       --ach-border: rgba(139, 92, 246, 0.24);
       --ach-purple: #8B5CF6;
@@ -54,7 +55,7 @@ function getSharedStyles() {
       --ach-text: #F8FAFC;
       --ach-muted: #94A3B8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
     html, body {
       background: radial-gradient(circle at 12% 0%, rgba(139,92,246,0.14), transparent 36%),
                   radial-gradient(circle at 90% 12%, rgba(230,0,103,0.12), transparent 32%),
@@ -66,66 +67,104 @@ function getSharedStyles() {
     }
     a { color: #F472B6; text-decoration: none; transition: color 0.18s ease, transform 0.18s ease; }
     a:hover { color: #FFFFFF; }
+
+    /* Header compacto em 1 única linha responsiva */
     .ach-header {
       position: sticky; top: 0; z-index: 90;
-      background: rgba(20, 20, 22, 0.9);
+      background: rgba(20, 20, 22, 0.92);
       backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--ach-border);
-      padding: 0.85rem 1.25rem;
+      padding: 0.65rem 1rem;
     }
     .ach-header-inner {
       max-width: 1180px; margin: 0 auto;
-      display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; flex-wrap: nowrap;
     }
-    .ach-brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 800; font-size: 1.05rem; color: #FFF; }
+    .ach-brand {
+      display: flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: 0.98rem;
+      color: #FFF; white-space: nowrap; flex-shrink: 0;
+    }
     .ach-brand-pill {
       background: linear-gradient(135deg, var(--ach-pink), var(--ach-purple));
-      color: #FFF; font-size: 0.72rem; font-weight: 800; padding: 0.18rem 0.55rem; border-radius: 999px;
+      color: #FFF; font-size: 0.66rem; font-weight: 800; padding: 0.16rem 0.5rem; border-radius: 999px;
       letter-spacing: 0.04em; text-transform: uppercase;
     }
-    .ach-nav { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; font-size: 0.88rem; font-weight: 600; }
-    .ach-nav a { color: var(--ach-muted); padding: 0.32rem 0.65rem; border-radius: 999px; }
+    .ach-nav {
+      display: flex; align-items: center; gap: 0.35rem; flex-wrap: nowrap;
+      overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; font-size: 0.84rem; font-weight: 600;
+    }
+    .ach-nav::-webkit-scrollbar { display: none; }
+    .ach-nav a { color: var(--ach-muted); padding: 0.3rem 0.62rem; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
     .ach-nav a:hover { color: #FFF; background: rgba(139,92,246,0.16); }
-    .ach-wrap { max-width: 1180px; margin: 0 auto; padding: 1.75rem 1.25rem 3.5rem; }
+
+    .ach-wrap { max-width: 1180px; margin: 0 auto; padding: 1.4rem 1rem 4.2rem; }
     .ach-hero {
       background: linear-gradient(145deg, rgba(139,92,246,0.14), rgba(230,0,103,0.10));
       border: 1px solid var(--ach-border);
-      border-radius: 24px; padding: 1.8rem; margin-bottom: 1.75rem;
-      display: flex; flex-direction: column; gap: 0.95rem;
+      border-radius: 24px; padding: 1.55rem; margin-bottom: 1.35rem;
+      display: flex; flex-direction: column; gap: 0.85rem;
     }
     .ach-eyebrow {
       display: inline-flex; align-items: center; gap: 0.45rem; align-self: flex-start;
-      font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+      font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
       color: #DDD6FE; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45);
-      padding: 0.3rem 0.75rem; border-radius: 999px;
+      padding: 0.28rem 0.72rem; border-radius: 999px;
     }
-    .ach-h1 { font-size: clamp(1.6rem, 3.2vw, 2.35rem); font-weight: 800; line-height: 1.2; color: #FFF; }
-    .ach-sub { color: #CBD5E1; max-width: 78ch; font-size: 0.98rem; }
-    .ach-actions-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.25rem; }
+    .ach-h1 { font-size: clamp(1.48rem, 3.2vw, 2.25rem); font-weight: 800; line-height: 1.2; color: #FFF; }
+    .ach-sub { color: #CBD5E1; max-width: 78ch; font-size: 0.96rem; }
+    .ach-trust-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem;
+      margin-top: 0.25rem;
+    }
+    .ach-trust-stat {
+      background: rgba(20, 20, 22, 0.72); border: 1px solid rgba(139, 92, 246, 0.22);
+      border-radius: 14px; padding: 0.65rem 0.85rem;
+    }
+    .ach-trust-val { font-size: 1.15rem; font-weight: 900; color: #F8FAFC; }
+    .ach-trust-lbl { font-size: 0.74rem; color: var(--ach-muted); font-weight: 600; }
+
+    .ach-actions-row { display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center; margin-top: 0.2rem; }
     .ach-btn-primary {
       display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
       background: linear-gradient(135deg, var(--ach-pink), #BE185D);
-      color: #FFF !important; font-weight: 800; font-size: 0.92rem;
-      padding: 0.72rem 1.25rem; border-radius: 14px; border: none; cursor: pointer;
-      box-shadow: 0 8px 24px rgba(230, 0, 103, 0.28);
+      color: #FFF !important; font-weight: 800; font-size: 0.9rem;
+      padding: 0.68rem 1.15rem; border-radius: 13px; border: none; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(230, 0, 103, 0.26); white-space: nowrap;
     }
-    .ach-btn-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .ach-btn-primary:hover { transform: translateY(-1px); filter: brightness(1.07); }
     .ach-btn-secondary {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
       background: rgba(139, 92, 246, 0.16); color: #EDE9FE !important;
-      border: 1px solid rgba(139, 92, 246, 0.45); font-weight: 700; font-size: 0.88rem;
-      padding: 0.65rem 1.05rem; border-radius: 12px; cursor: pointer;
+      border: 1px solid rgba(139, 92, 246, 0.42); font-weight: 700; font-size: 0.84rem;
+      padding: 0.56rem 0.92rem; border-radius: 12px; cursor: pointer; white-space: nowrap;
     }
     .ach-btn-secondary:hover { background: rgba(139, 92, 246, 0.28); }
+
+    /* Carrossel Sazonal Horizontal */
+    .ach-seasonal-sec { margin-bottom: 1.55rem; }
+    .ach-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .ach-sec-title { font-size: 1.15rem; font-weight: 800; color: #FFF; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .ach-carousel-nav { display: flex; gap: 0.4rem; }
+    .ach-carousel-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--ach-border);
+      background: var(--ach-surface); color: #FFF; font-weight: 800; cursor: pointer; font-size: 1.05rem;
+    }
+    .ach-carousel-btn:hover { border-color: var(--ach-pink); background: rgba(230,0,103,0.18); }
+    .ach-carousel {
+      display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory;
+      scroll-behavior: smooth; padding-bottom: 0.4rem; scrollbar-width: thin;
+    }
+    .ach-carousel .ach-card { flex: 0 0 min(305px, 82vw); scroll-snap-align: start; }
+
     .ach-filters {
       display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: space-between;
-      margin-bottom: 1.4rem; background: var(--ach-surface); padding: 0.95rem 1.1rem;
+      margin-bottom: 1.35rem; background: var(--ach-surface); padding: 0.9rem 1rem;
       border-radius: 18px; border: 1px solid var(--ach-border);
     }
     .ach-chip-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
     .ach-chip {
-      padding: 0.4rem 0.82rem; border-radius: 999px; font-size: 0.83rem; font-weight: 700;
-      background: var(--ach-surface-2); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.08);
+      padding: 0.38rem 0.78rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+      background: var(--ach-surface-2); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
     }
     .ach-chip.is-active, .ach-chip:hover {
       background: rgba(230, 0, 103, 0.18); color: #FFF; border-color: var(--ach-pink);
@@ -133,89 +172,179 @@ function getSharedStyles() {
     .ach-search-form { display: flex; gap: 0.45rem; flex: 1 1 240px; max-width: 340px; }
     .ach-search-input {
       width: 100%; background: #141416; border: 1px solid rgba(139,92,246,0.35); color: #FFF;
-      border-radius: 10px; padding: 0.5rem 0.8rem; font-size: 0.88rem;
+      border-radius: 10px; padding: 0.48rem 0.78rem; font-size: 0.86rem;
     }
-    .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 1.2rem; }
+
+    /* Cards com zoom suave + brilho sheen + termômetro estilo Pelando */
+    .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(275px, 1fr)); gap: 1.15rem; }
     .ach-card {
       background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 20px;
-      overflow: hidden; display: flex; flex-direction: column; transition: transform 0.2s, border-color 0.2s;
+      overflow: hidden; display: flex; flex-direction: column; transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
-    .ach-card:hover { transform: translateY(-3px); border-color: var(--ach-pink); }
-    .ach-card-img-wrap { position: relative; aspect-ratio: 16 / 9; background: #0E0E11; overflow: hidden; }
-    .ach-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .ach-badge-stack { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .ach-card:hover { transform: translateY(-4px); border-color: var(--ach-pink); box-shadow: 0 14px 32px rgba(0,0,0,0.42); }
+    .ach-card-img-wrap { position: relative; aspect-ratio: 16 / 9; background: #0E0E11; overflow: hidden; display: block; flex-shrink: 0; }
+    .ach-card-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.42s cubic-bezier(.22,.61,.36,1); }
+    .ach-card:hover .ach-card-img { transform: scale(1.06); }
+    .ach-card-img-wrap::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.12) 50%, transparent 70%);
+      transform: translateX(-120%); transition: transform 0.65s ease;
+    }
+    .ach-card:hover .ach-card-img-wrap::after { transform: translateX(120%); }
+    .ach-badge-stack { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 2; }
     .ach-badge {
-      font-size: 0.72rem; font-weight: 800; padding: 0.22rem 0.55rem; border-radius: 999px; color: #FFF;
+      font-size: 0.7rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 999px; color: #FFF;
       background: var(--ach-pink);
     }
     .ach-badge.is-purple { background: var(--ach-purple); }
     .ach-badge.is-drop { background: #10B981; color: #052E16; }
-    .ach-card-body { padding: 1.05rem; display: flex; flex-direction: column; gap: 0.65rem; flex: 1; }
-    .ach-card-cat { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: #C4B5FD; font-weight: 800; }
-    .ach-card-title { font-size: 1.04rem; font-weight: 800; line-height: 1.35; color: #FFF; }
-    .ach-card-price-row { display: flex; align-items: baseline; gap: 0.55rem; margin-top: auto; padding-top: 0.35rem; }
-    .ach-price-now { font-size: 1.25rem; font-weight: 900; color: #F472B6; }
-    .ach-price-old { font-size: 0.82rem; color: var(--ach-muted); text-decoration: line-through; }
-    .ach-card-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin-top: 0.35rem; }
-    .ach-article-wrap { max-width: 880px; margin: 0 auto; }
-    .ach-breadcrumb { font-size: 0.83rem; color: var(--ach-muted); margin-bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
-    .ach-cover-figure {
-      margin: 1.25rem 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--ach-border);
-      background: #0F0F13;
+
+    .ach-card-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.55rem; flex: 1; }
+    .ach-card-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .ach-card-cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #C4B5FD; font-weight: 800; }
+    .ach-card-title {
+      font-size: 1rem; font-weight: 800; line-height: 1.35; color: #FFF;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .ach-cover-figure img { width: 100%; height: auto; display: block; aspect-ratio: 16/9; object-fit: cover; }
+    .ach-card-price-row { display: flex; align-items: baseline; gap: 0.55rem; margin-top: auto; padding-top: 0.25rem; }
+    .ach-price-now { font-size: 1.24rem; font-weight: 900; color: #F472B6; }
+    .ach-price-old { font-size: 0.8rem; color: var(--ach-muted); text-decoration: line-through; }
+
+    /* Barra Pelando + Compartilhar */
+    .ach-social-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
+      padding-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .ach-thermo {
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px; padding: 0.16rem 0.4rem; font-size: 0.78rem; font-weight: 800;
+    }
+    .ach-vote-btn {
+      background: transparent; border: none; color: #CBD5E1; cursor: pointer; font-weight: 800;
+      font-size: 0.85rem; padding: 0.1rem 0.32rem; border-radius: 999px;
+    }
+    .ach-vote-btn:hover, .ach-vote-btn.is-voted { color: #FFF; background: rgba(230,0,103,0.28); }
+    .ach-temp-val { color: #FDBA74; padding: 0 0.2rem; }
+    .ach-mini-actions { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .ach-icon-btn {
+      background: rgba(139,92,246,0.14); border: 1px solid rgba(139,92,246,0.3); color: #E2E8F0;
+      border-radius: 9px; padding: 0.24rem 0.5rem; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .ach-icon-btn:hover { background: rgba(230,0,103,0.22); border-color: var(--ach-pink); color: #FFF; }
+    .ach-card-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; margin-top: 0.2rem; }
+
+    /* Página de Review */
+    .ach-article-wrap { max-width: 880px; margin: 0 auto; }
+    .ach-breadcrumb { font-size: 0.8rem; color: var(--ach-muted); margin-bottom: 0.85rem; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .ach-byline { display: flex; flex-wrap: wrap; gap: 0.65rem; font-size: 0.8rem; color: var(--ach-muted); align-items: center; }
+    .ach-share-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+      background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 16px;
+      padding: 0.72rem 0.9rem; margin: 0.95rem 0;
+    }
+    .ach-cover-figure {
+      margin: 1rem 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--ach-border);
+      background: #0F0F13; position: relative;
+    }
+    .ach-cover-figure img {
+      width: 100%; height: auto; display: block; aspect-ratio: 16/9; object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+    .ach-cover-figure:hover img { transform: scale(1.03); }
+    .ach-gallery-thumbs { display: flex; gap: 0.55rem; margin-top: 0.6rem; overflow-x: auto; padding: 0.25rem; }
+    .ach-gallery-thumb {
+      width: 88px; height: 62px; border-radius: 10px; overflow: hidden; border: 2px solid transparent;
+      cursor: pointer; flex-shrink: 0; background: #141416; padding: 0;
+    }
+    .ach-gallery-thumb.is-active { border-color: var(--ach-pink); }
+    .ach-gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
     .ach-offer-box {
       background: linear-gradient(135deg, rgba(230,0,103,0.14), rgba(139,92,246,0.14));
-      border: 1px solid rgba(230,0,103,0.45); border-radius: 20px; padding: 1.25rem;
-      margin: 1.25rem 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+      border: 1px solid rgba(230,0,103,0.45); border-radius: 20px; padding: 1.15rem;
+      margin: 1.15rem 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem;
+    }
+    .ach-verdict-box {
+      background: linear-gradient(145deg, rgba(16,185,129,0.10), rgba(139,92,246,0.10));
+      border: 1px solid rgba(16,185,129,0.38); border-radius: 18px; padding: 1.1rem 1.25rem; margin: 1.1rem 0;
     }
     .ach-prose {
       background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 20px;
-      padding: 1.5rem; margin-bottom: 1.4rem;
+      padding: 1.4rem; margin-bottom: 1.35rem;
     }
-    .ach-prose h2, .article-h2 { font-size: 1.35rem; font-weight: 800; color: #F5D0FE; margin: 1.3rem 0 0.6rem; }
-    .ach-prose h3, .article-h3 { font-size: 1.1rem; font-weight: 700; color: #DDD6FE; margin: 1rem 0 0.45rem; }
-    .ach-prose p, .article-p { color: #E2E8F0; margin-bottom: 0.9rem; }
-    .ach-prose ul, .article-ul { padding-left: 1.25rem; margin-bottom: 0.9rem; color: #E2E8F0; }
+    .ach-prose h2, .article-h2 { font-size: 1.3rem; font-weight: 800; color: #F5D0FE; margin: 1.2rem 0 0.55rem; }
+    .ach-prose h3, .article-h3 { font-size: 1.08rem; font-weight: 700; color: #DDD6FE; margin: 0.95rem 0 0.4rem; }
+    .ach-prose p, .article-p { color: #E2E8F0; margin-bottom: 0.85rem; }
+    .ach-prose ul, .article-ul { padding-left: 1.25rem; margin-bottom: 0.85rem; color: #E2E8F0; }
     .ach-prose li, .article-li { margin-bottom: 0.35rem; }
-    .ach-pros-cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1.25rem 0; }
+    .ach-pros-cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.95rem; margin: 1.15rem 0; }
     .ach-box-pro, .ach-box-con {
-      background: var(--ach-surface); border-radius: 18px; padding: 1.15rem; border: 1px solid var(--ach-border);
+      background: var(--ach-surface); border-radius: 18px; padding: 1.1rem; border: 1px solid var(--ach-border);
     }
     .ach-box-pro { border-color: rgba(16, 185, 129, 0.45); }
     .ach-box-con { border-color: rgba(244, 63, 94, 0.45); }
-    .ach-box-pro h2, .ach-box-con h2 { font-size: 1.05rem; margin-bottom: 0.65rem; }
-    .ach-cmp-table-wrap { overflow-x: auto; margin: 1.35rem 0; border-radius: 18px; border: 1px solid var(--ach-border); background: var(--ach-surface); }
+    .ach-box-pro h2, .ach-box-con h2 { font-size: 1.05rem; margin-bottom: 0.6rem; }
+
+    /* Tabela Comparativa 100% Responsiva (cards no mobile) */
+    .ach-cmp-table-wrap { margin: 1.3rem 0; border-radius: 18px; border: 1px solid var(--ach-border); background: var(--ach-surface); overflow: hidden; }
     .ach-cmp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    .ach-cmp-table th, .ach-cmp-table td { padding: 0.8rem 0.95rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .ach-cmp-table th, .ach-cmp-table td { padding: 0.78rem 0.92rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
     .ach-cmp-table th { color: #DDD6FE; font-weight: 800; background: rgba(139,92,246,0.12); }
-    .ach-faq-item { background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 14px; padding: 1rem 1.15rem; margin-bottom: 0.75rem; }
-    .ach-faq-q { font-weight: 800; color: #FFF; margin-bottom: 0.35rem; }
-    .ach-video-box { background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 18px; padding: 1.15rem; margin: 1.35rem 0; }
-    .ach-video-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; margin-top: 0.65rem; background: #000; }
+    @media (max-width: 720px) {
+      .ach-cmp-table thead { display: none; }
+      .ach-cmp-table, .ach-cmp-table tbody, .ach-cmp-table tr, .ach-cmp-table td { display: block; width: 100%; }
+      .ach-cmp-table tr { padding: 0.85rem; border-bottom: 1px solid rgba(139,92,246,0.22); }
+      .ach-cmp-table td { padding: 0.35rem 0; border-bottom: none; display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; font-size: 0.86rem; }
+      .ach-cmp-table td::before { content: attr(data-label); font-weight: 800; color: #C4B5FD; flex-shrink: 0; }
+      .ach-cmp-table td:last-child { padding-top: 0.6rem; }
+      .ach-cmp-table td:last-child::before { display: none; }
+    }
+
+    .ach-share-hook {
+      background: linear-gradient(135deg, rgba(139,92,246,0.16), rgba(230,0,103,0.12));
+      border: 1px solid rgba(139,92,246,0.42); border-radius: 18px; padding: 1.15rem; margin: 1.3rem 0;
+      display: flex; flex-direction: column; gap: 0.65rem;
+    }
+    .ach-faq-item { background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 14px; padding: 0.95rem 1.1rem; margin-bottom: 0.7rem; }
+    .ach-faq-q { font-weight: 800; color: #FFF; margin-bottom: 0.3rem; }
+    .ach-video-box { background: var(--ach-surface); border: 1px solid var(--ach-border); border-radius: 18px; padding: 1.1rem; margin: 1.25rem 0; }
+    .ach-video-frame { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; margin-top: 0.6rem; background: #000; }
+
+    /* Barra Flutuante Compacta de 1 Linha (nunca cobre o FAQ) */
     .ach-floating-cta {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(120%);
-      z-index: 95; background: rgba(28, 28, 33, 0.96); backdrop-filter: blur(14px);
-      border: 1px solid var(--ach-pink); border-radius: 16px; padding: 0.65rem 1rem;
-      display: flex; align-items: center; gap: 0.9rem; box-shadow: 0 14px 36px rgba(0,0,0,0.6);
-      transition: transform 0.25s ease; max-width: calc(100vw - 24px);
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(140%);
+      z-index: 95; background: rgba(24, 24, 29, 0.96); backdrop-filter: blur(14px);
+      border: 1px solid var(--ach-pink); border-radius: 999px; padding: 0.45rem 0.65rem 0.45rem 1rem;
+      display: flex; align-items: center; gap: 0.65rem; flex-wrap: nowrap;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65); transition: transform 0.25s ease;
+      width: min(560px, calc(100vw - 24px));
     }
     .ach-floating-cta.is-visible { transform: translateX(-50%) translateY(0); }
+    .ach-float-title {
+      flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 0.82rem; font-weight: 700; color: #FFF;
+    }
+    .ach-float-close {
+      background: transparent; border: none; color: #94A3B8; font-size: 1rem; font-weight: 800; cursor: pointer; padding: 0 0.25rem;
+    }
+
     .ach-disclosure {
-      margin-top: 2rem; padding: 1rem 1.2rem; border-radius: 14px;
+      margin-top: 1.8rem; padding: 0.95rem 1.15rem; border-radius: 14px;
       background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-      font-size: 0.84rem; color: var(--ach-muted);
+      font-size: 0.82rem; color: var(--ach-muted);
     }
     .ach-push-box {
       display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
       background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.35);
-      padding: 0.5rem 0.75rem; border-radius: 14px;
+      padding: 0.48rem 0.72rem; border-radius: 14px;
     }
     .ach-push-select {
       background: #141416; color: #F8FAFC; border: 1px solid rgba(139,92,246,0.45);
-      border-radius: 8px; padding: 0.35rem 0.55rem; font-size: 0.82rem;
+      border-radius: 8px; padding: 0.34rem 0.52rem; font-size: 0.82rem;
     }
     .ach-push-status { font-size: 0.8rem; color: #C4B5FD; }
+    .is-hidden { display: none !important; }
   `;
 }
 
@@ -237,6 +366,128 @@ function renderClientScript(postSlug = '') {
   return `<script>
   (function() {
     var postSlug = ${JSON.stringify(postSlug || '')};
+    function getSavedIds() {
+      try { return JSON.parse(localStorage.getItem('achadinhos_saved') || '[]'); } catch(_) { return []; }
+    }
+    function setSavedIds(arr) {
+      try { localStorage.setItem('achadinhos_saved', JSON.stringify(arr)); } catch(_) {}
+    }
+    function copyText(text, btn, labelDone) {
+      var orig = btn ? btn.textContent : '';
+      var ok = function() {
+        if (btn) {
+          btn.textContent = labelDone || 'Copiado!';
+          setTimeout(function(){ btn.textContent = orig; }, 1800);
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(ok).catch(function() { ok(); });
+      } else {
+        ok();
+      }
+    }
+
+    document.addEventListener('click', function(e) {
+      var voteBtn = e.target.closest('[data-vote-post]');
+      if (voteBtn) {
+        var pid = Number(voteBtn.getAttribute('data-vote-post'));
+        var vtype = voteBtn.getAttribute('data-vote-type');
+        fetch('/api/achadinhos/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ postId: pid, vote: vtype })
+        }).then(function(r){ return r.json(); }).then(function(res){
+          if (!res || !res.success) return;
+          document.querySelectorAll('[data-temp-post="' + pid + '"]').forEach(function(el){
+            el.textContent = res.temperature + '°';
+          });
+          if (vtype === 'report_broken') {
+            voteBtn.textContent = 'Aviso enviado!';
+          }
+        }).catch(function(){});
+        return;
+      }
+
+      var copyBtn = e.target.closest('[data-copy-url]');
+      if (copyBtn) {
+        var url = copyBtn.getAttribute('data-copy-url');
+        var pid = Number(copyBtn.getAttribute('data-post-id') || 0);
+        copyText(url, copyBtn, 'Link copiado!');
+        if (pid) fetch('/api/achadinhos/share', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ postId: pid, channel: 'copy' }) }).catch(function(){});
+        return;
+      }
+
+      var copyPitchBtn = e.target.closest('[data-copy-pitch]');
+      if (copyPitchBtn) {
+        var pitch = copyPitchBtn.getAttribute('data-copy-pitch');
+        var pid2 = Number(copyPitchBtn.getAttribute('data-post-id') || 0);
+        copyText(pitch, copyPitchBtn, 'Resumo copiado!');
+        if (pid2) fetch('/api/achadinhos/share', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ postId: pid2, channel: 'pitch' }) }).catch(function(){});
+        return;
+      }
+
+      var shareBtn = e.target.closest('[data-share-url]');
+      if (shareBtn) {
+        var sUrl = shareBtn.getAttribute('data-share-url');
+        var sTitle = shareBtn.getAttribute('data-share-title') || 'Achadinho da Pyxie';
+        var pid3 = Number(shareBtn.getAttribute('data-post-id') || 0);
+        if (navigator.share) {
+          navigator.share({ title: sTitle, url: sUrl }).catch(function(){});
+        } else {
+          copyText(sUrl, shareBtn, 'Link copiado!');
+        }
+        if (pid3) fetch('/api/achadinhos/share', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ postId: pid3, channel: 'webshare' }) }).catch(function(){});
+        return;
+      }
+
+      var saveBtn = e.target.closest('[data-save-post]');
+      if (saveBtn) {
+        var spid = String(saveBtn.getAttribute('data-save-post'));
+        var cur = getSavedIds();
+        var idx = cur.indexOf(spid);
+        if (idx >= 0) {
+          cur.splice(idx, 1);
+          saveBtn.textContent = 'Salvar';
+        } else {
+          cur.push(spid);
+          saveBtn.textContent = 'Salvo!';
+        }
+        setSavedIds(cur);
+        return;
+      }
+
+      var thumbBtn = e.target.closest('[data-gallery-src]');
+      if (thumbBtn) {
+        var mainImg = document.getElementById('ach-main-cover');
+        if (mainImg) mainImg.src = thumbBtn.getAttribute('data-gallery-src');
+        document.querySelectorAll('.ach-gallery-thumb').forEach(function(b){ b.classList.remove('is-active'); });
+        thumbBtn.classList.add('is-active');
+        return;
+      }
+
+      var navCarousel = e.target.closest('[data-carousel-dir]');
+      if (navCarousel) {
+        var track = document.getElementById('ach-seasonal-carousel');
+        if (track) {
+          var dir = Number(navCarousel.getAttribute('data-carousel-dir') || 1);
+          track.scrollBy({ left: dir * 320, behavior: 'smooth' });
+        }
+      }
+    });
+
+    var savedFilterBtn = document.getElementById('ach-filter-saved');
+    if (savedFilterBtn) {
+      savedFilterBtn.addEventListener('click', function() {
+        var active = savedFilterBtn.classList.toggle('is-active');
+        var saved = getSavedIds();
+        document.querySelectorAll('#ach-main-grid .ach-card').forEach(function(card){
+          if (!active) { card.classList.remove('is-hidden'); return; }
+          var cid = String(card.getAttribute('data-post-id') || '');
+          card.classList.toggle('is-hidden', saved.indexOf(cid) === -1);
+        });
+      });
+    }
+
     if (postSlug) {
       try {
         fetch('/api/achadinhos/telemetry', {
@@ -249,11 +500,19 @@ function renderClientScript(postSlug = '') {
 
       var sentDepths = {};
       var floating = document.getElementById('ach-floating-cta');
+      var floatClosed = false;
+      var closeFloat = document.getElementById('ach-float-close');
+      if (closeFloat && floating) {
+        closeFloat.addEventListener('click', function() {
+          floatClosed = true;
+          floating.classList.remove('is-visible');
+        });
+      }
       window.addEventListener('scroll', function() {
         var docH = document.documentElement.scrollHeight - window.innerHeight;
         if (docH <= 0) return;
         var pct = (window.scrollY / docH) * 100;
-        if (floating) {
+        if (floating && !floatClosed) {
           if (pct >= 60) floating.classList.add('is-visible');
           else floating.classList.remove('is-visible');
         }
@@ -317,7 +576,7 @@ function renderClientScript(postSlug = '') {
   </script>`;
 }
 
-function renderShell({ title, description, canonicalUrl, ogImage, jsonLdList = [], bodyHtml, postSlug = '' }) {
+function renderShell({ title, description, canonicalUrl, ogImage, ogAlt = '', articleMeta = null, jsonLdList = [], bodyHtml, postSlug = '' }) {
   const baseUrl = getBaseUrl();
   const safeOgImage = ogImage || `${baseUrl}/assets/logo.png`;
   return `<!DOCTYPE html>
@@ -336,8 +595,16 @@ function renderShell({ title, description, canonicalUrl, ogImage, jsonLdList = [
   <meta property="og:description" content="${escapeHtml(description)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(safeOgImage)}" />
+  ${ogAlt ? `<meta property="og:image:alt" content="${escapeHtml(ogAlt)}" />` : ''}
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  ${
+    articleMeta
+      ? `<meta property="article:published_time" content="${escapeHtml(articleMeta.publishedAt)}" />
+  <meta property="article:modified_time" content="${escapeHtml(articleMeta.updatedAt)}" />
+  <meta property="article:section" content="${escapeHtml(articleMeta.category)}" />`
+      : ''
+  }
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(title)}" />
   <meta name="twitter:description" content="${escapeHtml(description)}" />
@@ -353,13 +620,13 @@ function renderShell({ title, description, canonicalUrl, ogImage, jsonLdList = [
     <div class="ach-header-inner">
       <a href="/achadinhos" class="ach-brand">
         <span>Achadinhos da Pyxie</span>
-        <span class="ach-brand-pill">Shopee Verificado</span>
+        <span class="ach-brand-pill">Shopee</span>
       </a>
       <nav class="ach-nav" aria-label="Navegação Achadinhos">
         <a href="/achadinhos">Vitrine</a>
-        <a href="/achadinhos?tier=under20">Abaixo de R$ 20</a>
-        <a href="/achadinhos?promo=1">Em Promoção</a>
-        <a href="/achadinhos?sort=clicks">Mais Clicados</a>
+        <a href="/achadinhos?sort=hot">Mais Quentes</a>
+        <a href="/achadinhos?tier=under20">Até R$ 20</a>
+        <a href="/achadinhos?promo=1">Promoções</a>
         <a href="/">Pyxie</a>
       </nav>
     </div>
@@ -367,7 +634,7 @@ function renderShell({ title, description, canonicalUrl, ogImage, jsonLdList = [
   <main class="ach-wrap">
     ${bodyHtml}
     <aside class="ach-disclosure">
-      <strong>Transparência Editorial &amp; Afiliados:</strong> Este portal utiliza curadoria automatizada com verificação periódica de links e participa do Programa de Afiliados da Shopee. Ao clicar nos links desta página, podemos receber uma comissão sem custo adicional no preço final do produto.
+      <strong>Transparência Editorial &amp; Afiliados:</strong> Curadoria editorial independente focada em custo-benefício real, prós, limitações e comparação de alternativas. Participamos do Programa de Afiliados da Shopee e podemos receber uma comissão pelas compras feitas através dos links deste portal, sem qualquer custo adicional no valor pago por você.
     </aside>
   </main>
   ${renderFooter({ lang: 'pt' })}
@@ -377,24 +644,45 @@ function renderShell({ title, description, canonicalUrl, ogImage, jsonLdList = [
 }
 
 function renderProductCard(post) {
+  const baseUrl = getBaseUrl();
   const imgSrc = post.thumbPath || post.coverPath || '/assets/logo.png';
   const showOld = post.originalPrice > post.currentPrice;
+  const reviewUrl = `${baseUrl}/achadinhos/${post.slug}`;
+  const singleBadge = post.priceDropBadge
+    ? '<span class="ach-badge is-drop">QUEDA DE PREÇO</span>'
+    : post.discountPercent >= 15
+      ? `<span class="ach-badge">-${Math.round(post.discountPercent)}% OFF</span>`
+      : post.tier === 'micro_impulse'
+        ? '<span class="ach-badge is-purple">Até R$ 20</span>'
+        : '';
+
   return `
-  <article class="ach-card">
+  <article class="ach-card" data-post-id="${post.id}">
     <a href="/achadinhos/${escapeHtml(post.slug)}" class="ach-card-img-wrap">
       <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(post.name)}" class="ach-card-img" loading="lazy" width="480" height="270" />
-      <div class="ach-badge-stack">
-        ${post.priceDropBadge ? '<span class="ach-badge is-drop">QUEDA DE PREÇO</span>' : ''}
-        ${post.discountPercent >= 15 ? `<span class="ach-badge">-${Math.round(post.discountPercent)}% OFF</span>` : ''}
-        ${post.tier === 'micro_impulse' ? '<span class="ach-badge is-purple">Até R$ 20</span>' : ''}
-      </div>
+      ${singleBadge ? `<div class="ach-badge-stack">${singleBadge}</div>` : ''}
     </a>
     <div class="ach-card-body">
-      <a href="/achadinhos/categoria/${escapeHtml(post.categorySlug)}" class="ach-card-cat">${escapeHtml(post.category)}</a>
+      <div class="ach-card-top-meta">
+        <a href="/achadinhos/categoria/${escapeHtml(post.categorySlug)}" class="ach-card-cat">${escapeHtml(post.category)}</a>
+        ${post.tier === 'micro_impulse' && post.discountPercent >= 15 ? '<span style="font-size:0.7rem;color:#C4B5FD;font-weight:700;">Até R$ 20</span>' : ''}
+      </div>
       <a href="/achadinhos/${escapeHtml(post.slug)}" class="ach-card-title">${escapeHtml(post.editorialTitleH1)}</a>
       <div class="ach-card-price-row">
         <span class="ach-price-now">${escapeHtml(formatPriceBr(post.currentPrice))}</span>
         ${showOld ? `<span class="ach-price-old">${escapeHtml(formatPriceBr(post.originalPrice))}</span>` : ''}
+      </div>
+      <div class="ach-social-bar">
+        <div class="ach-thermo" aria-label="Termômetro da promoção">
+          <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="hot" title="Boa oferta">+1</button>
+          <span class="ach-temp-val" data-temp-post="${post.id}">${Number(post.temperature || 0)}°</span>
+          <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="cold" title="Caro ou fraco">-1</button>
+        </div>
+        <div class="ach-mini-actions">
+          <button type="button" class="ach-icon-btn" data-copy-url="${escapeHtml(reviewUrl)}" data-post-id="${post.id}" title="Copiar link">Copiar</button>
+          <button type="button" class="ach-icon-btn" data-share-url="${escapeHtml(reviewUrl)}" data-share-title="${escapeHtml(post.editorialTitleH1)}" data-post-id="${post.id}" title="Compartilhar">Compartilhar</button>
+          <button type="button" class="ach-icon-btn" data-save-post="${post.id}" title="Salvar nos favoritos">Salvar</button>
+        </div>
       </div>
       <div class="ach-card-actions">
         <a href="/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary">Ver oferta na Shopee</a>
@@ -406,6 +694,8 @@ function renderProductCard(post) {
 
 function renderVitrinePage({
   posts = [],
+  seasonalHighlights = [],
+  portalMetrics = {},
   categories = [],
   archiveMonths = [],
   filters = {},
@@ -414,8 +704,8 @@ function renderVitrinePage({
 }) {
   const baseUrl = getBaseUrl();
   const canonicalUrl = `${baseUrl}/achadinhos`;
-  const title = 'Achadinhos da Pyxie | Curadoria Shopee com Prós, Contras e Links Verificados';
-  const description = 'Achadinhos da Shopee com análise prática, comparativos reais, histórico de preço e ofertas abaixo de R$ 20 verificadas automaticamente.';
+  const title = 'Achadinhos da Pyxie | Curadoria Shopee com Prós, Contras e Ofertas Verificadas';
+  const description = 'Análises práticas de achadinhos da Shopee com pontos positivos e negativos, comparativos reais, termômetro da comunidade e ofertas abaixo de R$ 20.';
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -439,24 +729,69 @@ function renderVitrinePage({
     })),
   };
 
-  const evBanner = seasonalEvent?.name ? escapeHtml(seasonalEvent.name) : 'Ofertas do Dia & Micro-Impulso';
+  const evName = seasonalEvent?.name || 'Ofertas do Dia & Micro-Impulso';
+  const daysRem = Number(seasonalEvent?.daysRemaining || 0);
+  const seasonalLabel = daysRem > 0 ? `${evName} • Faltam ${daysRem} dias` : evName;
+
+  const activeCount = Number(portalMetrics.activeCount ?? totalCount);
+  const microCount = Number(portalMetrics.microImpulseCount ?? 0);
+  const avgDiscount = Number(portalMetrics.avgDiscount ?? 0);
+
+  const carouselItems = seasonalHighlights.length > 0 ? seasonalHighlights : posts.slice(0, 6);
 
   const bodyHtml = `
     <section class="ach-hero">
-      <span class="ach-eyebrow">Radar Sazonal: ${evBanner}</span>
+      <span class="ach-eyebrow">${escapeHtml(seasonalLabel)}</span>
       <h1 class="ach-h1">Achadinhos da Pyxie: Reviews Práticos &amp; Ofertas Verificadas na Shopee</h1>
-      <p class="ach-sub">Análises diretas com prós, limitações reais, comparativos e achados abaixo de R$ 20. Links checados contra páginas quebradas para você não perder tempo.</p>
+      <p class="ach-sub">Cada produto passa por análise de especificações, leitura de avaliações de compradores reais, prós e ressalvas antes de entrar na vitrine. Vote nas promoções e salve seus favoritos.</p>
+      <div class="ach-trust-strip" aria-label="Resumo do acervo">
+        <div class="ach-trust-stat">
+          <div class="ach-trust-val">${activeCount}</div>
+          <div class="ach-trust-lbl">Análises ativas</div>
+        </div>
+        <div class="ach-trust-stat">
+          <div class="ach-trust-val">${microCount}</div>
+          <div class="ach-trust-lbl">Achados até R$ 20</div>
+        </div>
+        <div class="ach-trust-stat">
+          <div class="ach-trust-val">${avgDiscount > 0 ? `-${avgDiscount}%` : 'Reais'}</div>
+          <div class="ach-trust-lbl">Desconto médio verificado</div>
+        </div>
+        <div class="ach-trust-stat">
+          <div class="ach-trust-val">${escapeHtml(daysRem > 0 ? `${daysRem} dias` : 'Ativo')}</div>
+          <div class="ach-trust-lbl">${escapeHtml(evName)}</div>
+        </div>
+      </div>
       <div class="ach-actions-row">
         ${renderPushAndRssControls(baseUrl)}
       </div>
     </section>
 
+    ${
+      carouselItems.length > 0
+        ? `<section class="ach-seasonal-sec" aria-label="Destaques Sazonais">
+            <div class="ach-sec-head">
+              <h2 class="ach-sec-title">Destaques de ${escapeHtml(evName)} <span class="ach-eyebrow" style="font-size:0.68rem;">${escapeHtml(daysRem > 0 ? `Faltam ${daysRem}d` : 'Em alta')}</span></h2>
+              <div class="ach-carousel-nav">
+                <button type="button" class="ach-carousel-btn" data-carousel-dir="-1" aria-label="Anterior">&lsaquo;</button>
+                <button type="button" class="ach-carousel-btn" data-carousel-dir="1" aria-label="Próximo">&rsaquo;</button>
+              </div>
+            </div>
+            <div class="ach-carousel" id="ach-seasonal-carousel">
+              ${carouselItems.map(renderProductCard).join('')}
+            </div>
+          </section>`
+        : ''
+    }
+
     <section class="ach-filters" aria-label="Filtros da vitrine">
       <div class="ach-chip-list">
         <a href="/achadinhos" class="ach-chip ${!filters.promo && !filters.tier && !filters.sort ? 'is-active' : ''}">Mais Recentes (${totalCount})</a>
+        <a href="/achadinhos?sort=hot" class="ach-chip ${filters.sort === 'hot' ? 'is-active' : ''}">Mais Quentes</a>
         <a href="/achadinhos?promo=1" class="ach-chip ${filters.promo ? 'is-active' : ''}">Em Promoção</a>
         <a href="/achadinhos?tier=under20" class="ach-chip ${filters.tier === 'under20' ? 'is-active' : ''}">Abaixo de R$ 20</a>
         <a href="/achadinhos?sort=clicks" class="ach-chip ${filters.sort === 'clicks' ? 'is-active' : ''}">Mais Clicados</a>
+        <button type="button" class="ach-chip" id="ach-filter-saved">Salvos</button>
         ${categories
           .slice(0, 8)
           .map(
@@ -471,11 +806,11 @@ function renderVitrinePage({
       </form>
     </section>
 
-    <section class="ach-grid" aria-label="Lista de achadinhos">
+    <section class="ach-grid" id="ach-main-grid" aria-label="Lista de achadinhos">
       ${
         posts.length > 0
           ? posts.map(renderProductCard).join('')
-          : '<div class="ach-prose"><p>Nenhum achadinho publicado ainda para este filtro. Novos produtos verificados entram automaticamente aqui.</p></div>'
+          : '<div class="ach-prose"><p>Nenhum achadinho encontrado para este filtro no momento.</p></div>'
       }
     </section>
 
@@ -498,6 +833,7 @@ function renderVitrinePage({
     description,
     canonicalUrl,
     ogImage: posts[0]?.ogPath ? `${baseUrl}${posts[0].ogPath}` : `${baseUrl}/assets/logo.png`,
+    ogAlt: 'Achadinhos da Pyxie — Reviews e Ofertas Verificadas na Shopee',
     jsonLdList: [breadcrumbLd, itemListLd],
     bodyHtml,
   });
@@ -507,7 +843,7 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
   const baseUrl = getBaseUrl();
   const canonicalUrl = `${baseUrl}/achadinhos/categoria/${category.slug}`;
   const title = `${category.name}: Melhores Achadinhos Verificados | Achadinhos da Pyxie`;
-  const description = `Seleção curada de ${category.name} na Shopee com análise de custo-benefício, prós, contras e links ativos verificados.`;
+  const description = `Seleção curada de ${category.name} na Shopee com análise de custo-benefício, prós, contras e links verificados.`;
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -524,9 +860,9 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
       <a href="/">Pyxie</a> / <a href="/achadinhos">Achadinhos</a> / <span>${escapeHtml(category.name)}</span>
     </nav>
     <section class="ach-hero">
-      <span class="ach-eyebrow">${escapeHtml(seasonalEvent?.name || 'Pilar de Categoria')}</span>
+      <span class="ach-eyebrow">${escapeHtml(seasonalEvent?.name || 'Categoria')}</span>
       <h1 class="ach-h1">Melhores Achadinhos de ${escapeHtml(category.name)} na Shopee</h1>
-      <p class="ach-sub">Comparativos e reviews práticos da categoria ${escapeHtml(category.name)} com foco em durabilidade, entrega e preço real.</p>
+      <p class="ach-sub">Comparativos e reviews práticos da categoria ${escapeHtml(category.name)} com foco em durabilidade, entrega e custo-benefício real.</p>
       <div class="ach-actions-row">${renderPushAndRssControls(baseUrl)}</div>
     </section>
     <div class="ach-chip-list" style="margin-bottom:1.25rem;">
@@ -548,6 +884,7 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
     description,
     canonicalUrl,
     ogImage: posts[0]?.ogPath ? `${baseUrl}${posts[0].ogPath}` : `${baseUrl}/assets/logo.png`,
+    ogAlt: `${category.name} — Achadinhos da Pyxie`,
     jsonLdList: [breadcrumbLd],
     bodyHtml,
   });
@@ -560,6 +897,10 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
   const goUrl = `/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}`;
   const ogImg = post.ogPath ? `${baseUrl}${post.ogPath}` : `${baseUrl}${post.coverPath || '/assets/logo.png'}`;
   const coverSrc = post.coverPath || '/assets/logo.png';
+  const galleryAll = [coverSrc, ...(Array.isArray(post.galleryPaths) ? post.galleryPaths : [])].filter(Boolean);
+  const priceValidUntil = new Date(Date.now() + 14 * 86400 * 1000).toISOString().slice(0, 10);
+  const sharePitch = `Olha esse achado que eu vi por ${formatPriceBr(post.currentPrice)}: ${post.editorialTitleH1} — ${canonicalUrl}`;
+  const waHref = `https://wa.me/?text=${encodeURIComponent(sharePitch)}`;
 
   const productLd = {
     '@context': 'https://schema.org',
@@ -573,7 +914,31 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       url: `${baseUrl}${goUrl}`,
       priceCurrency: 'BRL',
       price: Number(post.currentPrice).toFixed(2),
+      priceValidUntil,
       availability: 'https://schema.org/InStock',
+    },
+    review: {
+      '@type': 'Review',
+      name: post.editorialTitleH1,
+      author: { '@type': 'Person', name: 'Redação Achadinhos da Pyxie', url: `${baseUrl}/achadinhos` },
+      datePublished: post.publishedAt,
+      reviewBody: post.verdict || post.hookIntro,
+      positiveNotes: {
+        '@type': 'ItemList',
+        itemListElement: (post.pros || []).map((note, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: note,
+        })),
+      },
+      negativeNotes: {
+        '@type': 'ItemList',
+        itemListElement: (post.cons || []).map((note, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: note,
+        })),
+      },
     },
   };
 
@@ -585,7 +950,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     image: [post.coverPath ? `${baseUrl}${post.coverPath}` : ogImg],
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,
-    author: { '@type': 'Organization', name: 'Curadoria Achadinhos da Pyxie' },
+    author: { '@type': 'Person', name: 'Redação Achadinhos da Pyxie', url: `${baseUrl}/achadinhos` },
     publisher: { '@type': 'Organization', name: 'Pyxie', url: baseUrl },
   };
 
@@ -640,20 +1005,20 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
             </thead>
             <tbody>
               <tr>
-                <td><strong>${escapeHtml(post.name)}</strong> (Principal)</td>
-                <td>${escapeHtml(formatPriceBr(post.currentPrice))}</td>
-                <td>${escapeHtml(post.pros?.[0] || 'Melhor equilíbrio geral')}</td>
-                <td>${escapeHtml(post.cons?.[0] || 'Conferir variação na loja')}</td>
+                <td data-label="Produto"><strong>${escapeHtml(post.name)}</strong> (Principal)</td>
+                <td data-label="Preço">${escapeHtml(formatPriceBr(post.currentPrice))}</td>
+                <td data-label="Ponto forte">${escapeHtml(post.pros?.[0] || 'Melhor equilíbrio geral')}</td>
+                <td data-label="Atenção">${escapeHtml(post.cons?.[0] || 'Conferir variação na loja')}</td>
                 <td><a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver oferta</a></td>
               </tr>
               ${comparisons
                 .map(
                   (c) => `
               <tr>
-                <td>${escapeHtml(c.name)}</td>
-                <td>${escapeHtml(formatPriceBr(c.price))}</td>
-                <td>${escapeHtml(c.highlight)}</td>
-                <td>${escapeHtml(c.drawback)}</td>
+                <td data-label="Produto">${escapeHtml(c.name)}</td>
+                <td data-label="Preço">${escapeHtml(formatPriceBr(c.price))}</td>
+                <td data-label="Ponto forte">${escapeHtml(c.highlight)}</td>
+                <td data-label="Atenção">${escapeHtml(c.drawback)}</td>
                 <td><a href="/go/achado/cmp-${c.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver opção</a></td>
               </tr>`
                 )
@@ -674,27 +1039,69 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
           <a href="/achadinhos/categoria/${escapeHtml(post.categorySlug)}" class="ach-eyebrow">${escapeHtml(post.category)}</a>
           ${post.priceDropBadge ? '<span class="ach-badge is-drop">QUEDA DE PREÇO</span>' : ''}
           ${post.discountPercent >= 15 ? `<span class="ach-badge">-${Math.round(post.discountPercent)}% OFF</span>` : ''}
-          ${post.tier === 'micro_impulse' ? '<span class="ach-badge is-purple">Micro-Impulso ≤ R$ 20</span>' : ''}
+          ${post.tier === 'micro_impulse' ? '<span class="ach-badge is-purple">Até R$ 20</span>' : ''}
         </div>
         <h1 class="ach-h1">${escapeHtml(post.editorialTitleH1)}</h1>
         <p class="ach-sub">${escapeHtml(post.hookIntro)}</p>
-        <p style="font-size:0.82rem; color:var(--ach-muted);">Atualizado em ${escapeHtml(formatDateBr(post.updatedAt))} • ${post.seasonalEvent ? `Foco: ${escapeHtml(post.seasonalEvent)}` : 'Curadoria Verificada Shopee'}</p>
+        <div class="ach-byline">
+          <span>Por <strong>Redação Achadinhos da Pyxie</strong></span>
+          <span>•</span>
+          <span>Atualizado em ${escapeHtml(formatDateBr(post.updatedAt))}</span>
+          <span>•</span>
+          <span>Critério: ficha técnica, histórico de preço e avaliações reais</span>
+        </div>
       </header>
 
+      <div class="ach-share-toolbar" aria-label="Ações da comunidade e compartilhamento">
+        <div class="ach-thermo" aria-label="Votar na promoção">
+          <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="hot">Esquentar +1</button>
+          <span class="ach-temp-val" data-temp-post="${post.id}">${Number(post.temperature || 0)}°</span>
+          <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="cold">Esfriar -1</button>
+        </div>
+        <button type="button" class="ach-btn-secondary" data-share-url="${escapeHtml(canonicalUrl)}" data-share-title="${escapeHtml(post.editorialTitleH1)}" data-post-id="${post.id}">Compartilhar</button>
+        <button type="button" class="ach-btn-secondary" data-copy-url="${escapeHtml(canonicalUrl)}" data-post-id="${post.id}">Copiar link</button>
+        <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="ach-btn-secondary">WhatsApp</a>
+        <button type="button" class="ach-btn-secondary" data-save-post="${post.id}">Salvar</button>
+      </div>
+
       <figure class="ach-cover-figure">
-        <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(post.editorialTitleH1)}" width="1200" height="675" />
+        <img id="ach-main-cover" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(post.editorialTitleH1)}" width="1200" height="675" fetchpriority="high" />
       </figure>
+      ${
+        galleryAll.length > 1
+          ? `<div class="ach-gallery-thumbs" aria-label="Galeria de fotos do produto">
+              ${galleryAll
+                .map(
+                  (src, i) =>
+                    `<button type="button" class="ach-gallery-thumb ${i === 0 ? 'is-active' : ''}" data-gallery-src="${escapeHtml(src)}" aria-label="Foto ${i + 1}">
+                      <img src="${escapeHtml(src)}" alt="${escapeHtml(post.name)} foto ${i + 1}" loading="lazy" />
+                    </button>`
+                )
+                .join('')}
+            </div>`
+          : ''
+      }
 
       <section class="ach-offer-box" aria-label="Oferta verificada">
         <div>
-          <div style="font-size:0.8rem; color:#DDD6FE; font-weight:700;">${escapeHtml(post.name)}</div>
+          <div style="font-size:0.82rem; color:#DDD6FE; font-weight:700;">${escapeHtml(post.name)}</div>
           <div class="ach-card-price-row">
             <span class="ach-price-now" style="font-size:1.65rem;">${escapeHtml(formatPriceBr(post.currentPrice))}</span>
             ${post.originalPrice > post.currentPrice ? `<span class="ach-price-old">${escapeHtml(formatPriceBr(post.originalPrice))}</span>` : ''}
           </div>
+          <button type="button" class="ach-icon-btn" style="margin-top:0.4rem;" data-vote-post="${post.id}" data-vote-type="report_broken">Avisar mudança de preço ou link</button>
         </div>
         <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary">Conferir preço atual na Shopee</a>
       </section>
+
+      ${
+        post.verdict
+          ? `<section class="ach-verdict-box" aria-label="Veredito rápido">
+              <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito rápido</strong>
+              <p style="color:#E2E8F0;font-size:0.94rem;">${escapeHtml(post.verdict)}</p>
+            </section>`
+          : ''
+      }
 
       <section class="ach-pros-cons">
         <div class="ach-box-pro">
@@ -717,6 +1124,16 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       ${comparisonBlock}
       ${videoBlock}
 
+      <section class="ach-share-hook" aria-label="Compartilhar achado">
+        <strong style="color:#FFF;font-size:1rem;">Conhece alguém procurando por ${escapeHtml(post.name)}?</strong>
+        <p class="ach-sub" style="font-size:0.88rem;">Mande esta análise completa no grupo ou copie o resumo pronto com o preço atualizado.</p>
+        <div class="ach-actions-row">
+          <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="ach-btn-primary">Mandar no WhatsApp</a>
+          <button type="button" class="ach-btn-secondary" data-copy-pitch="${escapeHtml(sharePitch)}" data-post-id="${post.id}">Copiar resumo pronto</button>
+          <button type="button" class="ach-btn-secondary" data-copy-url="${escapeHtml(canonicalUrl)}" data-post-id="${post.id}">Copiar link da página</button>
+        </div>
+      </section>
+
       <section style="margin:1.5rem 0;">
         <h2 class="article-h2">Perguntas Frequentes (FAQ)</h2>
         ${(post.faq || [])
@@ -731,7 +1148,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       </section>
 
       <section class="ach-hero" style="margin:1.5rem 0;">
-        <h2 style="font-size:1.2rem; color:#FFF;">Quer receber alertas quando surgir promoção nova?</h2>
+        <h2 style="font-size:1.18rem; color:#FFF;">Quer receber alertas quando surgir promoção nova?</h2>
         ${renderPushAndRssControls(baseUrl)}
       </section>
 
@@ -755,8 +1172,9 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     </div>
 
     <div class="ach-floating-cta" id="ach-floating-cta">
-      <div style="font-size:0.86rem; font-weight:800; color:#FFF;">${escapeHtml(post.name.slice(0, 38))} • <span style="color:#F472B6;">${escapeHtml(formatPriceBr(post.currentPrice))}</span></div>
-      <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary" style="padding:0.5rem 0.95rem; font-size:0.84rem;">Ver na Shopee</a>
+      <div class="ach-float-title">${escapeHtml(post.name)} • <span style="color:#F472B6;">${escapeHtml(formatPriceBr(post.currentPrice))}</span></div>
+      <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary" style="padding:0.45rem 0.9rem; font-size:0.82rem;">Ver na Shopee</a>
+      <button type="button" class="ach-float-close" id="ach-float-close" aria-label="Fechar barra">&times;</button>
     </div>
   `;
 
@@ -765,6 +1183,12 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     description: post.metaDescription,
     canonicalUrl,
     ogImage: ogImg,
+    ogAlt: post.editorialTitleH1,
+    articleMeta: {
+      publishedAt: post.publishedAt,
+      updatedAt: post.updatedAt,
+      category: post.category,
+    },
     jsonLdList: [productLd, reviewLd, faqLd, breadcrumbLd],
     bodyHtml,
     postSlug: post.slug,

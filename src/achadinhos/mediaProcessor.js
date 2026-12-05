@@ -8,6 +8,15 @@ const crypto = require('node:crypto');
 const sharp = require('sharp');
 const { fetchImageSafely } = require('../utils/safeImageFetch');
 
+async function defaultExtractShopeeMeta(affiliateUrl) {
+  try {
+    const { extractShopeeMetadata } = require('../services/shopeeManager');
+    return await extractShopeeMetadata(affiliateUrl);
+  } catch (_) {
+    return null;
+  }
+}
+
 function getMediaDir() {
   if (process.env.ACHADINHOS_MEDIA_DIR) {
     return path.resolve(process.env.ACHADINHOS_MEDIA_DIR);
@@ -83,30 +92,121 @@ async function createFallbackSourceBuffer(title = 'Achado da Pyxie', category = 
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
-async function fetchImageBuffer(imageUrl, { fetchBufferImpl = null, title = '', category = '' } = {}) {
+function expandImageCandidates(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!/^https?:\/\//i.test(url)) return [];
+  const list = [url];
+  const cfMatch = url.match(/^https?:\/\/cf\.shopee\.com\.br\/file\/(.+)$/i);
+  if (cfMatch && cfMatch[1]) {
+    list.push(`https://down-br.img.susercontent.com/file/${cfMatch[1]}`);
+  }
+  return list;
+}
+
+async function tryFetchRasterBuffer(url, { fetchBufferImpl = null } = {}) {
+  if (!url) return null;
   if (typeof fetchBufferImpl === 'function') {
     try {
-      const buf = await fetchBufferImpl(imageUrl);
-      if (Buffer.isBuffer(buf) && buf.length > 0) return buf;
+      const buf = await fetchBufferImpl(url);
+      if (Buffer.isBuffer(buf) && buf.length > 0) {
+        const meta = await sharp(buf).metadata();
+        if (meta && meta.width && meta.height) return buf;
+      }
     } catch (_) {}
-  } else if (imageUrl && /^https?:\/\//i.test(String(imageUrl).trim())) {
+    return null;
+  }
+  if (/^https?:\/\//i.test(String(url).trim())) {
     try {
-      const res = await fetchImageSafely(imageUrl, {
+      const res = await fetchImageSafely(url, {
         timeoutMs: 8000,
         maxBytes: 8 * 1024 * 1024,
       });
       if (res && Buffer.isBuffer(res.buffer) && res.buffer.length > 0) {
-        return res.buffer;
+        const meta = await sharp(res.buffer).metadata();
+        if (meta && meta.width && meta.height) return res.buffer;
       }
     } catch (_) {}
+  }
+  return null;
+}
+
+async function resolveRealProductImages({
+  imageUrl = '',
+  affiliateUrl = '',
+  galleryUrls = [],
+  fetchBufferImpl = null,
+  extractShopeeMetaImpl = null,
+} = {}) {
+  const tried = new Set();
+  let primaryBuffer = null;
+  let resolvedImageUrl = '';
+
+  const primaryCandidates = expandImageCandidates(imageUrl);
+  for (const cand of primaryCandidates) {
+    if (tried.has(cand)) continue;
+    tried.add(cand);
+    const buf = await tryFetchRasterBuffer(cand, { fetchBufferImpl });
+    if (buf) {
+      primaryBuffer = buf;
+      resolvedImageUrl = cand;
+      break;
+    }
+  }
+
+  if (!primaryBuffer && affiliateUrl) {
+    const extractor = typeof extractShopeeMetaImpl === 'function' ? extractShopeeMetaImpl : defaultExtractShopeeMeta;
+    try {
+      const meta = await extractor(affiliateUrl);
+      if (meta && meta.image) {
+        for (const cand of expandImageCandidates(meta.image)) {
+          if (tried.has(cand)) continue;
+          tried.add(cand);
+          const buf = await tryFetchRasterBuffer(cand, { fetchBufferImpl });
+          if (buf) {
+            primaryBuffer = buf;
+            resolvedImageUrl = cand;
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const extraBuffers = [];
+  for (const rawGal of Array.isArray(galleryUrls) ? galleryUrls.slice(0, 6) : []) {
+    if (extraBuffers.length >= 4) break;
+    for (const cand of expandImageCandidates(rawGal)) {
+      if (tried.has(cand)) continue;
+      tried.add(cand);
+      const buf = await tryFetchRasterBuffer(cand, { fetchBufferImpl });
+      if (buf) {
+        if (!primaryBuffer) {
+          primaryBuffer = buf;
+          resolvedImageUrl = cand;
+        } else {
+          extraBuffers.push(buf);
+        }
+        break;
+      }
+    }
+  }
+
+  return { primaryBuffer, resolvedImageUrl, extraBuffers };
+}
+
+async function fetchImageBuffer(imageUrl, { fetchBufferImpl = null, title = '', category = '' } = {}) {
+  for (const cand of expandImageCandidates(imageUrl)) {
+    const buf = await tryFetchRasterBuffer(cand, { fetchBufferImpl });
+    if (buf) return buf;
   }
   return createFallbackSourceBuffer(title, category);
 }
 
 /**
- * Compõe capa 1200x675 (Google Discover >= 1200px) sem esticar imagem pequena ou vertical.
+ * Compõe capa 1200x675 limpa (Google Discover >= 1200px) sem textos/selos promocionais
+ * queimados na imagem e sem esticar fotos quadradas/pequenas.
  */
-async function buildDiscoverCoverBuffer(sourceBuffer, { discountPercent = 0, currentPrice = 0 } = {}) {
+async function buildDiscoverCoverBuffer(sourceBuffer) {
   const meta = await sharp(sourceBuffer).metadata();
   const srcW = meta.width || 0;
   const srcH = meta.height || 0;
@@ -119,12 +219,12 @@ async function buildDiscoverCoverBuffer(sourceBuffer, { discountPercent = 0, cur
   } else {
     const blurredBg = await sharp(sourceBuffer)
       .resize(1200, 675, { fit: 'cover', position: 'center' })
-      .blur(28)
-      .modulate({ brightness: 0.42, saturation: 1.15 })
+      .blur(32)
+      .modulate({ brightness: 0.48, saturation: 1.12 })
       .toBuffer();
 
     const foreground = await sharp(sourceBuffer)
-      .resize(740, 560, {
+      .resize(780, 585, {
         fit: 'contain',
         background: { r: 20, g: 20, b: 22, alpha: 0 },
       })
@@ -135,26 +235,18 @@ async function buildDiscoverCoverBuffer(sourceBuffer, { discountPercent = 0, cur
     <svg width="1200" height="675" viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="g1" cx="0.2" cy="0.2" r="0.6">
-          <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.32"/>
+          <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.22"/>
           <stop offset="100%" stop-color="#141416" stop-opacity="0"/>
         </radialGradient>
         <radialGradient id="g2" cx="0.85" cy="0.85" r="0.6">
-          <stop offset="0%" stop-color="#E60067" stop-opacity="0.30"/>
+          <stop offset="0%" stop-color="#E60067" stop-opacity="0.20"/>
           <stop offset="100%" stop-color="#141416" stop-opacity="0"/>
         </radialGradient>
       </defs>
-      <rect width="1200" height="675" fill="#141416" fill-opacity="0.48"/>
+      <rect width="1200" height="675" fill="#141416" fill-opacity="0.38"/>
       <rect width="1200" height="675" fill="url(#g1)"/>
       <rect width="1200" height="675" fill="url(#g2)"/>
-      <rect x="210" y="45" width="780" height="585" rx="34" fill="#141416" fill-opacity="0.82" stroke="#8B5CF6" stroke-opacity="0.48" stroke-width="3"/>
-      ${discountPercent >= 15 ? `
-      <rect x="44" y="42" width="166" height="48" rx="24" fill="#E60067"/>
-      <text x="127" y="73" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="22">-${Math.round(discountPercent)}% OFF</text>
-      ` : ''}
-      ${currentPrice > 0 ? `
-      <rect x="970" y="585" width="186" height="52" rx="26" fill="#141416" stroke="#E60067" stroke-width="2.5"/>
-      <text x="1063" y="619" text-anchor="middle" fill="#F8FAFC" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="22">${escapeXml(formatPriceBr(currentPrice))}</text>
-      ` : ''}
+      <rect x="200" y="36" width="800" height="603" rx="28" fill="#141416" fill-opacity="0.65" stroke="#8B5CF6" stroke-opacity="0.35" stroke-width="2"/>
     </svg>`;
 
     baseBuffer = await sharp(blurredBg)
@@ -165,7 +257,7 @@ async function buildDiscoverCoverBuffer(sourceBuffer, { discountPercent = 0, cur
       .toBuffer();
   }
 
-  return sharp(baseBuffer).webp({ quality: 86 }).toBuffer();
+  return sharp(baseBuffer).webp({ quality: 88 }).toBuffer();
 }
 
 async function buildOgCardBuffer(coverBuffer, meta = {}) {
@@ -217,19 +309,32 @@ async function processProductImages(slug, imageUrl, meta = {}, opts = {}) {
   const mediaDir = opts.mediaDir ? path.resolve(opts.mediaDir) : ensureMediaDir();
   fs.mkdirSync(mediaDir, { recursive: true });
 
-  const sourceBuffer = await fetchImageBuffer(imageUrl, {
+  const { primaryBuffer, resolvedImageUrl, extraBuffers } = await resolveRealProductImages({
+    imageUrl,
+    affiliateUrl: opts.affiliateUrl || meta.affiliateUrl || '',
+    galleryUrls: opts.galleryUrls || meta.galleryUrls || [],
     fetchBufferImpl: opts.fetchBufferImpl,
-    title: meta.name || meta.seoTitle || slug,
-    category: meta.category || 'Achadinhos',
+    extractShopeeMetaImpl: opts.extractShopeeMetaImpl,
   });
 
-  const coverBuf = await buildDiscoverCoverBuffer(sourceBuffer, {
-    discountPercent: meta.discountPercent || 0,
-    currentPrice: meta.currentPrice || 0,
-  });
+  if (!primaryBuffer) {
+    if (opts.allowFallback) {
+      const fb = await createFallbackSourceBuffer(meta.name || meta.seoTitle || slug, meta.category || 'Achadinhos');
+      return persistBuffers(slug, fb, [], resolvedImageUrl || imageUrl, meta, mediaDir);
+    }
+    const err = new Error('Não foi possível obter imagem real do produto (imagem original indisponível ou bloqueada).');
+    err.code = 'IMAGE_UNAVAILABLE';
+    throw err;
+  }
+
+  return persistBuffers(slug, primaryBuffer, extraBuffers, resolvedImageUrl || imageUrl, meta, mediaDir);
+}
+
+async function persistBuffers(slug, sourceBuffer, extraBuffers, resolvedImageUrl, meta, mediaDir) {
+  const coverBuf = await buildDiscoverCoverBuffer(sourceBuffer);
   const thumbBuf = await sharp(coverBuf)
     .resize(480, 270, { fit: 'cover', position: 'center' })
-    .webp({ quality: 82 })
+    .webp({ quality: 84 })
     .toBuffer();
   const ogBuf = await buildOgCardBuffer(coverBuf, meta);
 
@@ -241,10 +346,23 @@ async function processProductImages(slug, imageUrl, meta = {}, opts = {}) {
   writeBufferAtomic(path.join(mediaDir, thumbName), thumbBuf);
   writeBufferAtomic(path.join(mediaDir, ogName), ogBuf);
 
+  const galleryPaths = [];
+  for (let i = 0; i < extraBuffers.length; i += 1) {
+    const galBuf = await sharp(extraBuffers[i])
+      .resize(1000, 750, { fit: 'contain', background: { r: 20, g: 20, b: 22, alpha: 1 } })
+      .webp({ quality: 84 })
+      .toBuffer();
+    const galName = `${slug}-gal-${i + 1}.webp`;
+    writeBufferAtomic(path.join(mediaDir, galName), galBuf);
+    galleryPaths.push(`/media/achadinhos/${galName}`);
+  }
+
   return {
     coverPath: `/media/achadinhos/${coverName}`,
     thumbPath: `/media/achadinhos/${thumbName}`,
     ogPath: `/media/achadinhos/${ogName}`,
+    galleryPaths,
+    resolvedImageUrl,
   };
 }
 
@@ -414,4 +532,5 @@ module.exports = {
   generatePinterestPinImage,
   ensurePortalPinImage,
   buildShortPinHeadline,
+  resolveRealProductImages,
 };

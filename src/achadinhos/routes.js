@@ -92,7 +92,7 @@ async function notifyDiscordLogSilently(post, mode, publicUrl) {
   } catch (_) {}
 }
 
-function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFetch = null, pushSender = null } = {}) {
+function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFetch = null, extractShopeeMeta = null, pushSender = null } = {}) {
   const router = express.Router();
   const telemetryLimiter = createTelemetryLimiter();
   db.initDatabase();
@@ -151,8 +151,10 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
           seoTitle: sanitized.seo.seoTitle,
           currentPrice: sanitized.product.currentPrice,
           discountPercent: sanitized.product.discountPercent,
+          affiliateUrl: sanitized.product.affiliateUrl,
+          galleryUrls: sanitized.product.galleryUrls,
         },
-        { fetchBufferImpl: imageFetch }
+        { fetchBufferImpl: imageFetch, extractShopeeMetaImpl: extractShopeeMeta }
       );
 
       const result = db.upsertPost({
@@ -195,12 +197,36 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
         microImpulseCount: result.microImpulseCount,
       });
     } catch (err) {
+      if (err && err.code === 'IMAGE_UNAVAILABLE') {
+        return res.status(422).json({
+          success: false,
+          error: 'validation_failed',
+          errors: [err.message || 'Não foi possível obter imagem real válida do produto.'],
+        });
+      }
       console.error('[Achadinhos:Webhook]', err);
       return res.status(500).json({ success: false, error: 'internal_error' });
     }
   });
 
   // 2. APIs Públicas para Frontend React & Widget
+  function buildSeasonalHighlights(seasonalEvent) {
+    const seasonal = seasonalEvent?.name
+      ? db.listPosts({ seasonalEvent: seasonalEvent.name, sort: 'hot', limit: 8 }).posts
+      : [];
+    if (seasonal.length >= 6) return seasonal;
+    const seen = new Set(seasonal.map((p) => p.id));
+    const extras = db.listPosts({ promo: true, sort: 'hot', limit: 8 }).posts;
+    for (const p of extras) {
+      if (!seen.has(p.id)) {
+        seasonal.push(p);
+        seen.add(p.id);
+      }
+      if (seasonal.length >= 8) break;
+    }
+    return seasonal;
+  }
+
   router.get('/api/achadinhos/posts', (req, res) => {
     const promo = req.query.promo === '1' || req.query.promo === 'true';
     const tier = String(req.query.tier || 'all');
@@ -211,16 +237,45 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
     const limit = Number(req.query.limit || 24);
     const offset = Number(req.query.offset || 0);
 
+    const seasonalEvent = seasonalCalendar.getCurrentSeasonalEvent();
     const data = db.listPosts({ promo, tier, categorySlug, sort, q, month, limit, offset });
-    res.setHeader('Cache-Control', 'public, max-age=120');
+    res.setHeader('Cache-Control', 'public, max-age=60');
     return res.json({
       success: true,
       total: data.total,
       posts: data.posts,
+      seasonalHighlights: buildSeasonalHighlights(seasonalEvent),
+      portalMetrics: db.getPortalMetrics(),
       categories: db.getCategories(),
       archiveMonths: db.getArchiveMonths(),
-      seasonalEvent: seasonalCalendar.getCurrentSeasonalEvent(),
+      seasonalEvent,
     });
+  });
+
+  // 2b. Interação da comunidade (estilo Pelando) + contagem de compartilhamento
+  router.post('/api/achadinhos/vote', telemetryLimiter, express.json({ limit: '8kb' }), (req, res) => {
+    const postId = Number(req.body?.postId);
+    const vote = String(req.body?.vote || '').trim();
+    if (!Number.isInteger(postId) || postId <= 0 || !['hot', 'cold', 'report_broken'].includes(vote)) {
+      return res.status(400).json({ success: false, error: 'invalid_vote' });
+    }
+    const ip = req.ip || req.socket?.remoteAddress || '127.0.0.1';
+    const ua = String(req.get('user-agent') || '').slice(0, 60);
+    const voterHash = crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex').slice(0, 24);
+    const result = db.recordVote({ postId, voterHash, vote });
+    if (!result) return res.status(404).json({ success: false, error: 'post_not_found' });
+    return res.json({ success: true, ...result });
+  });
+
+  router.post('/api/achadinhos/share', telemetryLimiter, express.json({ limit: '8kb' }), (req, res) => {
+    const postId = Number(req.body?.postId);
+    const channel = String(req.body?.channel || 'copy').trim();
+    if (!Number.isInteger(postId) || postId <= 0) {
+      return res.status(400).json({ success: false, error: 'invalid_post' });
+    }
+    const result = db.recordShare(postId, channel);
+    if (!result) return res.status(404).json({ success: false, error: 'post_not_found' });
+    return res.json({ success: true, ...result });
   });
 
   router.get('/api/achadinhos/posts/:slug', (req, res) => {
@@ -342,6 +397,29 @@ self.addEventListener('notificationclick', function(event) {
   var ORIGIN = ${JSON.stringify(baseUrl)};
   var targets = document.querySelectorAll('[data-pyxie-achadinhos]');
   if (!targets.length) return;
+  if (!document.getElementById('pxa-embed-style')) {
+    var st = document.createElement('style');
+    st.id = 'pxa-embed-style';
+    st.textContent = [
+      '.pxa-embed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-family:system-ui,-apple-system,sans-serif;box-sizing:border-box;}',
+      '.pxa-embed-grid *{box-sizing:border-box;min-width:0;}',
+      '.pxa-embed-card{background:#18181C;border:1px solid rgba(139,92,246,0.32);border-radius:16px;overflow:hidden;color:#F8FAFC;display:flex;flex-direction:column;transition:transform .22s ease,border-color .22s ease;}',
+      '.pxa-embed-card:hover{transform:translateY(-3px);border-color:#E60067;}',
+      '.pxa-embed-media{position:relative;display:block;width:100%;aspect-ratio:16/9;overflow:hidden;background:#0D0D10;flex-shrink:0;}',
+      '.pxa-embed-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .38s ease;}',
+      '.pxa-embed-card:hover .pxa-embed-media img{transform:scale(1.06);}',
+      '.pxa-embed-badge{position:absolute;top:8px;left:8px;background:#E60067;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;line-height:1.2;z-index:2;pointer-events:none;}',
+      '.pxa-embed-body{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1 1 auto;}',
+      '.pxa-embed-title{color:#F8FAFC;font-weight:700;font-size:13.5px;line-height:1.35;text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;word-break:break-word;}',
+      '.pxa-embed-title:hover{color:#F472B6;}',
+      '.pxa-embed-price-row{display:flex;align-items:baseline;gap:8px;margin-top:auto;padding-top:4px;flex-wrap:wrap;}',
+      '.pxa-embed-price{color:#F472B6;font-weight:800;font-size:17px;line-height:1.2;}',
+      '.pxa-embed-old{color:#94A3B8;font-size:12px;text-decoration:line-through;line-height:1.2;}',
+      '.pxa-embed-cta{display:block;text-align:center;background:#E60067;color:#fff !important;font-weight:800;font-size:12.5px;line-height:1.2;padding:9px 12px;border-radius:10px;text-decoration:none;flex-shrink:0;}',
+      '.pxa-embed-cta:hover{filter:brightness(1.08);}'
+    ].join('');
+    document.head.appendChild(st);
+  }
   function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});}
   function brl(v){return 'R$ ' + Number(v||0).toFixed(2).replace('.', ',');}
   targets.forEach(function(el){
@@ -352,16 +430,18 @@ self.addEventListener('notificationclick', function(event) {
       .then(function(data){
         var items = (data && data.items) || [];
         if (!items.length) return;
-        var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;font-family:system-ui,sans-serif;">' +
+        var html = '<div class="pxa-embed-grid">' +
           items.map(function(item){
-            return '<article style="background:#141416;border:1px solid rgba(139,92,246,0.35);border-radius:14px;overflow:hidden;color:#F8FAFC;display:flex;flex-direction:column;">' +
-              '<a href="'+esc(item.reviewUrl)+'" style="display:block;aspect-ratio:16/9;overflow:hidden;background:#0D0D10;">' +
-                '<img src="'+esc(item.thumbUrl)+'" alt="'+esc(item.name)+'" style="width:100%;height:100%;object-fit:cover;display:block;" loading="lazy"/>' +
+            var badge = item.discountPercent >= 15 ? '<span class="pxa-embed-badge">-' + Math.round(item.discountPercent) + '% OFF</span>' : '';
+            var oldP = item.originalPrice > item.currentPrice ? '<span class="pxa-embed-old">' + esc(brl(item.originalPrice)) + '</span>' : '';
+            return '<article class="pxa-embed-card">' +
+              '<a href="'+esc(item.reviewUrl)+'" class="pxa-embed-media">' +
+                '<img src="'+esc(item.thumbUrl)+'" alt="'+esc(item.name)+'" loading="lazy"/>' + badge +
               '</a>' +
-              '<div style="padding:10px;display:flex;flex-direction:column;gap:6px;flex:1;">' +
-                '<a href="'+esc(item.reviewUrl)+'" style="color:#F8FAFC;font-weight:700;font-size:13px;line-height:1.3;text-decoration:none;">'+esc(item.title)+'</a>' +
-                '<div style="color:#F472B6;font-weight:800;font-size:16px;margin-top:auto;">'+esc(brl(item.currentPrice))+'</div>' +
-                '<a href="'+esc(item.goUrl)+'" target="_blank" rel="sponsored noopener noreferrer" style="display:block;text-align:center;background:#E60067;color:#fff;font-weight:700;font-size:12px;padding:7px 10px;border-radius:9px;text-decoration:none;">Ver oferta na Shopee</a>' +
+              '<div class="pxa-embed-body">' +
+                '<a href="'+esc(item.reviewUrl)+'" class="pxa-embed-title">'+esc(item.title)+'</a>' +
+                '<div class="pxa-embed-price-row"><span class="pxa-embed-price">'+esc(brl(item.currentPrice))+'</span>'+oldP+'</div>' +
+                '<a href="'+esc(item.goUrl)+'" target="_blank" rel="sponsored noopener noreferrer" class="pxa-embed-cta">Ver oferta na Shopee</a>' +
               '</div></article>';
           }).join('') + '</div>';
         el.innerHTML = html;
@@ -563,17 +643,20 @@ self.addEventListener('notificationclick', function(event) {
     const q = String(req.query.q || '');
     const month = String(req.query.month || '');
 
+    const seasonalEvent = seasonalCalendar.getCurrentSeasonalEvent();
     const { total, posts } = db.listPosts({ promo, tier, sort, q, month, limit: 36 });
     const html = ssrRenderer.renderVitrinePage({
       posts,
+      seasonalHighlights: buildSeasonalHighlights(seasonalEvent),
+      portalMetrics: db.getPortalMetrics(),
       categories: db.getCategories(),
       archiveMonths: db.getArchiveMonths(),
       filters: { promo, tier, sort, q, month },
-      seasonalEvent: seasonalCalendar.getCurrentSeasonalEvent(),
+      seasonalEvent,
       totalCount: total,
     });
     res.setHeader('Content-Type', 'text/html; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=180');
+    res.setHeader('Cache-Control', 'public, max-age=120');
     return res.send(html);
   });
 

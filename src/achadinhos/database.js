@@ -139,7 +139,33 @@ function initSchema(db) {
       to_slug TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS deal_votes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL,
+      voter_hash TEXT NOT NULL,
+      vote_type TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(post_id, voter_hash, vote_type),
+      FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_achadinhos_votes_post ON deal_votes(post_id);
   `);
+
+  const existingCols = new Set(db.prepare('PRAGMA table_info(posts)').all().map((c) => c.name));
+  const migrations = [
+    ['gallery_json', "TEXT NOT NULL DEFAULT '[]'"],
+    ['temperature', 'INTEGER NOT NULL DEFAULT 0'],
+    ['votes_hot', 'INTEGER NOT NULL DEFAULT 0'],
+    ['votes_cold', 'INTEGER NOT NULL DEFAULT 0'],
+    ['shares_count', 'INTEGER NOT NULL DEFAULT 0'],
+    ['broken_reports', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, def] of migrations) {
+    if (!existingCols.has(col)) {
+      db.exec(`ALTER TABLE posts ADD COLUMN ${col} ${def};`);
+    }
+  }
 }
 
 function initDatabase() {
@@ -192,6 +218,7 @@ function hydratePost(row) {
     coverPath: row.cover_path,
     thumbPath: row.thumb_path,
     ogPath: row.og_path,
+    galleryPaths: parseJsonSafe(row.gallery_json, []),
     seasonalEvent: row.seasonal_event,
     editorialTitleH1: row.editorial_title_h1,
     seoTitle: row.seo_title,
@@ -209,6 +236,11 @@ function hydratePost(row) {
     video: parseJsonSafe(row.video_json, null),
     viewsCount: Number(row.views_count || 0),
     clicksCount: Number(row.clicks_count || 0),
+    temperature: Number(row.temperature || 0),
+    votesHot: Number(row.votes_hot || 0),
+    votesCold: Number(row.votes_cold || 0),
+    sharesCount: Number(row.shares_count || 0),
+    brokenReports: Number(row.broken_reports || 0),
     brokenStrikes: Number(row.broken_strikes || 0),
     linkStatus: row.link_status,
     lastCheckedAt: row.last_checked_at,
@@ -256,6 +288,7 @@ function upsertPost(data) {
           cover_path = COALESCE(NULLIF(?, ''), cover_path),
           thumb_path = COALESCE(NULLIF(?, ''), thumb_path),
           og_path = COALESCE(NULLIF(?, ''), og_path),
+          gallery_json = CASE WHEN ? != '[]' THEN ? ELSE gallery_json END,
           seasonal_event = ?,
           editorial_title_h1 = ?,
           seo_title = ?,
@@ -290,10 +323,12 @@ function upsertPost(data) {
         data.product.isPromo ? 1 : 0,
         priceDropBadge,
         data.product.affiliateUrl,
-        data.product.imageUrl || '',
+        data.media?.resolvedImageUrl || data.product.imageUrl || '',
         data.media?.coverPath || '',
         data.media?.thumbPath || '',
         data.media?.ogPath || '',
+        JSON.stringify(data.media?.galleryPaths || []),
+        JSON.stringify(data.media?.galleryPaths || []),
         data.product.seasonalEvent || '',
         data.seo.editorialTitleH1,
         data.seo.seoTitle,
@@ -318,14 +353,14 @@ function upsertPost(data) {
         INSERT INTO posts (
           slug, status, tier, name, brand, category, category_slug, tags_json,
           current_price, original_price, previous_price, discount_percent, is_promo, price_drop_badge,
-          affiliate_url, source_image_url, cover_path, thumb_path, og_path, seasonal_event,
+          affiliate_url, source_image_url, cover_path, thumb_path, og_path, gallery_json, seasonal_event,
           editorial_title_h1, seo_title, meta_description, primary_keyword, lsi_keywords_json,
           hook_intro, technical_analysis_markdown, pros_json, cons_json, who_should_buy, who_should_skip,
           faq_json, verdict, video_json, published_at, updated_at
         ) VALUES (
           ?, 'active', ?, ?, ?, ?, ?, ?,
           ?, ?, NULL, ?, ?, 0,
-          ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?
@@ -343,10 +378,11 @@ function upsertPost(data) {
         Number(data.product.discountPercent || 0),
         data.product.isPromo ? 1 : 0,
         data.product.affiliateUrl,
-        data.product.imageUrl || '',
+        data.media?.resolvedImageUrl || data.product.imageUrl || '',
         data.media?.coverPath || '',
         data.media?.thumbPath || '',
         data.media?.ogPath || '',
+        JSON.stringify(data.media?.galleryPaths || []),
         data.product.seasonalEvent || '',
         data.seo.editorialTitleH1,
         data.seo.seoTitle,
@@ -471,6 +507,7 @@ function listPosts({
   promo = false,
   tier = 'all',
   categorySlug = '',
+  seasonalEvent = '',
   sort = 'recent',
   q = '',
   month = '',
@@ -497,6 +534,10 @@ function listPosts({
     where.push('category_slug = ?');
     params.push(categorySlug);
   }
+  if (seasonalEvent) {
+    where.push('LOWER(seasonal_event) LIKE ?');
+    params.push(`%${String(seasonalEvent).trim().toLowerCase()}%`);
+  }
   if (month && /^\d{4}-\d{2}$/.test(month)) {
     where.push("strftime('%Y-%m', published_at) = ?");
     params.push(month);
@@ -509,11 +550,13 @@ function listPosts({
 
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const orderSql =
-    sort === 'clicks'
-      ? 'ORDER BY clicks_count DESC, published_at DESC'
-      : sort === 'discount'
-        ? 'ORDER BY discount_percent DESC, published_at DESC'
-        : 'ORDER BY published_at DESC, id DESC';
+    sort === 'hot'
+      ? 'ORDER BY temperature DESC, votes_hot DESC, clicks_count DESC, published_at DESC'
+      : sort === 'clicks'
+        ? 'ORDER BY clicks_count DESC, published_at DESC'
+        : sort === 'discount'
+          ? 'ORDER BY discount_percent DESC, published_at DESC'
+          : 'ORDER BY published_at DESC, id DESC';
 
   const safeLimit = Math.max(1, Math.min(100, Number(limit) || 24));
   const safeOffset = Math.max(0, Number(offset) || 0);
@@ -887,10 +930,13 @@ function listStaleMediaPosts(olderThanDays = 30) {
   const db = getDb();
   const cutoffIso = new Date(Date.now() - olderThanDays * 86400 * 1000).toISOString();
   const activeFiles = new Set();
-  for (const r of db.prepare("SELECT cover_path, thumb_path, og_path FROM posts WHERE status = 'active'").all()) {
+  for (const r of db.prepare("SELECT cover_path, thumb_path, og_path, gallery_json FROM posts WHERE status = 'active'").all()) {
     if (r.cover_path) activeFiles.add(path.basename(r.cover_path));
     if (r.thumb_path) activeFiles.add(path.basename(r.thumb_path));
     if (r.og_path) activeFiles.add(path.basename(r.og_path));
+    for (const g of parseJsonSafe(r.gallery_json, [])) {
+      if (g) activeFiles.add(path.basename(g));
+    }
   }
   for (const r of db.prepare('SELECT image_path FROM pinterest_pins ORDER BY created_at DESC LIMIT 80').all()) {
     if (r.image_path) activeFiles.add(path.basename(r.image_path));
@@ -904,6 +950,140 @@ function listStaleMediaPosts(olderThanDays = 30) {
     `)
     .all(cutoffIso);
   return { activeFiles, stalePosts };
+}
+
+function recordVote({ postId, voterHash, vote }) {
+  const db = getDb();
+  const id = Number(postId);
+  if (!Number.isInteger(id) || id <= 0 || !voterHash) return null;
+  const nowIso = new Date().toISOString();
+
+  const tx = db.transaction(() => {
+    const post = db.prepare("SELECT id FROM posts WHERE id = ? AND status = 'active'").get(id);
+    if (!post) return null;
+
+    if (vote === 'report_broken') {
+      const info = db
+        .prepare('INSERT OR IGNORE INTO deal_votes (post_id, voter_hash, vote_type, created_at) VALUES (?, ?, ?, ?)')
+        .run(id, voterHash, 'report_broken', nowIso);
+      if (info.changes > 0) {
+        db.prepare('UPDATE posts SET broken_reports = broken_reports + 1 WHERE id = ?').run(id);
+      }
+      const cur = db.prepare('SELECT temperature, votes_hot, votes_cold, broken_reports FROM posts WHERE id = ?').get(id);
+      return {
+        temperature: Number(cur.temperature || 0),
+        votesHot: Number(cur.votes_hot || 0),
+        votesCold: Number(cur.votes_cold || 0),
+        brokenReports: Number(cur.broken_reports || 0),
+        userVote: 'report_broken',
+      };
+    }
+
+    const cleanVote = vote === 'cold' ? 'cold' : 'hot';
+    const opposite = cleanVote === 'hot' ? 'cold' : 'hot';
+    const hadSame = db
+      .prepare('SELECT id FROM deal_votes WHERE post_id = ? AND voter_hash = ? AND vote_type = ?')
+      .get(id, voterHash, cleanVote);
+
+    if (hadSame) {
+      db.prepare('DELETE FROM deal_votes WHERE id = ?').run(hadSame.id);
+    } else {
+      db.prepare('DELETE FROM deal_votes WHERE post_id = ? AND voter_hash = ? AND vote_type = ?').run(id, voterHash, opposite);
+      db.prepare('INSERT INTO deal_votes (post_id, voter_hash, vote_type, created_at) VALUES (?, ?, ?, ?)').run(id, voterHash, cleanVote, nowIso);
+    }
+
+    const counts = db
+      .prepare(`
+        SELECT
+          SUM(CASE WHEN vote_type = 'hot' THEN 1 ELSE 0 END) AS hotCount,
+          SUM(CASE WHEN vote_type = 'cold' THEN 1 ELSE 0 END) AS coldCount
+        FROM deal_votes
+        WHERE post_id = ? AND vote_type IN ('hot', 'cold')
+      `)
+      .get(id);
+
+    const votesHot = Number(counts?.hotCount || 0);
+    const votesCold = Number(counts?.coldCount || 0);
+    const temperature = votesHot * 10 - votesCold * 5;
+    db.prepare('UPDATE posts SET votes_hot = ?, votes_cold = ?, temperature = ? WHERE id = ?').run(votesHot, votesCold, temperature, id);
+    const repRow = db.prepare('SELECT broken_reports FROM posts WHERE id = ?').get(id);
+
+    return {
+      temperature,
+      votesHot,
+      votesCold,
+      brokenReports: Number(repRow?.broken_reports || 0),
+      userVote: hadSame ? null : cleanVote,
+    };
+  });
+
+  return tx();
+}
+
+function recordShare(postId, channel = 'copy') {
+  const db = getDb();
+  const id = Number(postId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const nowIso = new Date().toISOString();
+  const tx = db.transaction(() => {
+    const p = db.prepare('SELECT slug FROM posts WHERE id = ?').get(id);
+    if (!p) return null;
+    db.prepare('UPDATE posts SET shares_count = shares_count + 1 WHERE id = ?').run(id);
+    db.prepare(`
+      INSERT INTO telemetry_events (post_id, post_slug, event_type, referrer, created_at)
+      VALUES (?, ?, ?, '', ?)
+    `).run(id, p.slug, `share_${String(channel || 'copy').replace(/[^a-z0-9_]/gi, '').slice(0, 20)}`, nowIso);
+    const row = db.prepare('SELECT shares_count FROM posts WHERE id = ?').get(id);
+    return { sharesCount: Number(row?.shares_count || 0) };
+  });
+  return tx();
+}
+
+function getPortalMetrics() {
+  const db = getDb();
+  const row = db
+    .prepare(`
+      SELECT
+        COUNT(*) AS activeCount,
+        SUM(CASE WHEN tier = 'micro_impulse' OR current_price <= 20 THEN 1 ELSE 0 END) AS microImpulseCount,
+        ROUND(AVG(CASE WHEN discount_percent > 0 THEN discount_percent END), 0) AS avgDiscount,
+        COALESCE(SUM(votes_hot + votes_cold), 0) AS totalVotes,
+        COALESCE(SUM(clicks_count), 0) AS totalClicks
+      FROM posts
+      WHERE status = 'active'
+    `)
+    .get();
+  return {
+    activeCount: Number(row?.activeCount || 0),
+    microImpulseCount: Number(row?.microImpulseCount || 0),
+    avgDiscount: Number(row?.avgDiscount || 0),
+    totalVotes: Number(row?.totalVotes || 0),
+    totalClicks: Number(row?.totalClicks || 0),
+  };
+}
+
+function updatePostMedia(postId, { sourceImageUrl = '', coverPath = '', thumbPath = '', ogPath = '', galleryPaths = [] } = {}) {
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  db.prepare(`
+    UPDATE posts SET
+      source_image_url = COALESCE(NULLIF(?, ''), source_image_url),
+      cover_path = COALESCE(NULLIF(?, ''), cover_path),
+      thumb_path = COALESCE(NULLIF(?, ''), thumb_path),
+      og_path = COALESCE(NULLIF(?, ''), og_path),
+      gallery_json = ?,
+      updated_at = ?
+    WHERE id = ?
+  `).run(
+    sourceImageUrl,
+    coverPath,
+    thumbPath,
+    ogPath,
+    JSON.stringify(Array.isArray(galleryPaths) ? galleryPaths : []),
+    nowIso,
+    Number(postId)
+  );
+  return getPostById(postId);
 }
 
 function cleanupOldData({ telemetryRetentionDays = 90 } = {}) {
@@ -946,4 +1126,8 @@ module.exports = {
   markPushNotified,
   listStaleMediaPosts,
   cleanupOldData,
+  recordVote,
+  recordShare,
+  getPortalMetrics,
+  updatePostMedia,
 };

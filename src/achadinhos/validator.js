@@ -202,6 +202,13 @@ function validateWebhookPayload(payload) {
         ? Math.round(((resolvedOriginal - currentPrice) / resolvedOriginal) * 100)
         : 0;
 
+  const galleryUrls = Array.isArray(product.galleryUrls)
+    ? product.galleryUrls
+        .map((u) => String(u || '').trim())
+        .filter((u) => /^https:\/\//i.test(u))
+        .slice(0, 6)
+    : [];
+
   return {
     valid: true,
     errors: [],
@@ -220,6 +227,7 @@ function validateWebhookPayload(payload) {
         isPromo: Boolean(product.isPromo || computedDiscount >= 20),
         affiliateUrl: mainUrlCheck.url,
         imageUrl: String(product.imageUrl || '').trim(),
+        galleryUrls,
         seasonalEvent: String(product.seasonalEvent || '').trim(),
       },
       comparison: cleanComparisons,
