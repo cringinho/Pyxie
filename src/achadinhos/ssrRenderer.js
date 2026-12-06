@@ -43,6 +43,14 @@ function formatDateBr(iso) {
   }
 }
 
+function withMediaVersion(relOrUrl, updatedAt) {
+  const s = String(relOrUrl || '').trim();
+  if (!s) return '/assets/logo.png';
+  if (!s.includes('/media/achadinhos/') || s.includes('?v=')) return s;
+  const ts = updatedAt ? Math.floor(Date.parse(updatedAt) / 1000) : 0;
+  return ts > 0 ? `${s}?v=${ts}` : s;
+}
+
 function getSharedStyles() {
   return `
     :root {
@@ -334,29 +342,56 @@ function getSharedStyles() {
       background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
       font-size: 0.82rem; color: var(--ach-muted);
     }
-    .ach-push-box {
-      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
-      background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.35);
-      padding: 0.48rem 0.72rem; border-radius: 14px;
+    .ach-alert-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem;
+      background: rgba(18, 18, 24, 0.88); border: 1px solid rgba(139, 92, 246, 0.34);
+      padding: 0.5rem 0.65rem; border-radius: 16px; width: fit-content; max-width: 100%;
     }
-    .ach-push-select {
-      background: #141416; color: #F8FAFC; border: 1px solid rgba(139,92,246,0.45);
-      border-radius: 8px; padding: 0.34rem 0.52rem; font-size: 0.82rem;
+    .ach-segmented {
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      background: #111115; border: 1px solid rgba(255,255,255,0.08);
+      padding: 0.22rem; border-radius: 999px;
     }
-    .ach-push-status { font-size: 0.8rem; color: #C4B5FD; }
+    .ach-seg-opt {
+      appearance: none; -webkit-appearance: none; background: transparent; border: none;
+      color: #CBD5E1; font-size: 0.78rem; font-weight: 700; padding: 0.34rem 0.72rem;
+      border-radius: 999px; cursor: pointer; white-space: nowrap; transition: all 0.18s ease;
+    }
+    .ach-seg-opt:hover { color: #FFF; }
+    .ach-seg-opt.is-selected {
+      background: linear-gradient(135deg, var(--ach-purple), var(--ach-pink));
+      color: #FFF; box-shadow: 0 3px 12px rgba(230, 0, 103, 0.28);
+    }
+    .ach-alert-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.45);
+      color: #F3E8FF; font-size: 0.8rem; font-weight: 800; padding: 0.46rem 0.85rem;
+      border-radius: 999px; cursor: pointer; white-space: nowrap; transition: all 0.18s ease;
+    }
+    .ach-alert-btn:hover { background: rgba(139, 92, 246, 0.32); border-color: var(--ach-pink); color: #FFF; }
+    .ach-rss-pill {
+      display: inline-flex; align-items: center; gap: 0.38rem;
+      background: rgba(230, 0, 103, 0.14); border: 1px solid rgba(230, 0, 103, 0.4);
+      color: #FBCFE8 !important; font-size: 0.8rem; font-weight: 800; padding: 0.46rem 0.85rem;
+      border-radius: 999px; white-space: nowrap; transition: all 0.18s ease;
+    }
+    .ach-rss-pill:hover { background: rgba(230, 0, 103, 0.26); color: #FFF !important; }
+    .ach-push-status { font-size: 0.78rem; color: #C4B5FD; padding: 0 0.25rem; }
     .is-hidden { display: none !important; }
   `;
 }
 
 function renderPushAndRssControls(baseUrl) {
+  const bellSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+  const rssSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>';
   return `
-    <div class="ach-push-box" id="ach-push-widget">
-      <select class="ach-push-select" id="ach-push-pref" aria-label="Preferência de alertas">
-        <option value="all">Todas as promoções</option>
-        <option value="under20">Só abaixo de R$ 20</option>
-      </select>
-      <button type="button" class="ach-btn-secondary" id="ach-push-btn">Receber alertas de promoções</button>
-      <a class="ach-btn-secondary" href="${escapeHtml(baseUrl)}/achadinhos/rss.xml" rel="alternate" type="application/rss+xml">Seguir via RSS</a>
+    <div class="ach-alert-bar" id="ach-push-widget">
+      <div class="ach-segmented" role="radiogroup" aria-label="Filtro de alertas">
+        <button type="button" class="ach-seg-opt is-selected" data-push-pref="all" role="radio" aria-checked="true">Todas as promos</button>
+        <button type="button" class="ach-seg-opt" data-push-pref="under20" role="radio" aria-checked="false">Até R$ 20</button>
+      </div>
+      <button type="button" class="ach-alert-btn" id="ach-push-btn">${bellSvg}<span>Ativar alertas</span></button>
+      <a class="ach-rss-pill" href="${escapeHtml(baseUrl)}/achadinhos/rss.xml" rel="alternate" type="application/rss+xml">${rssSvg}<span>Feed RSS</span></a>
       <span class="ach-push-status" id="ach-push-status" aria-live="polite"></span>
     </div>
   `;
@@ -532,7 +567,17 @@ function renderClientScript(postSlug = '') {
 
     var pushBtn = document.getElementById('ach-push-btn');
     var pushStatus = document.getElementById('ach-push-status');
-    var pushPref = document.getElementById('ach-push-pref');
+    var selectedPushPref = 'all';
+    document.querySelectorAll('[data-push-pref]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        selectedPushPref = btn.getAttribute('data-push-pref') || 'all';
+        document.querySelectorAll('[data-push-pref]').forEach(function(b) {
+          var active = b === btn;
+          b.classList.toggle('is-selected', active);
+          b.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+      });
+    });
     function urlBase64ToUint8Array(base64String) {
       var padding = '='.repeat((4 - base64String.length % 4) % 4);
       var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -547,7 +592,7 @@ function renderClientScript(postSlug = '') {
           pushStatus.textContent = 'Ativando alertas...';
           var perm = await Notification.requestPermission();
           if (perm !== 'granted') {
-            pushStatus.textContent = 'Permissão negada no navegador (use RSS).';
+            pushStatus.textContent = 'Permissão negada no navegador (use Feed RSS).';
             return;
           }
           var reg = await navigator.serviceWorker.register('/achadinhos-sw.js', { scope: '/' });
@@ -558,11 +603,10 @@ function renderClientScript(postSlug = '') {
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
           });
-          var pref = pushPref ? pushPref.value : 'all';
           await fetch('/api/achadinhos/push-subscribe', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ subscription: sub, preference: pref })
+            body: JSON.stringify({ subscription: sub, preference: selectedPushPref })
           });
           pushStatus.textContent = 'Alertas ativados!';
         } catch (err) {
@@ -643,9 +687,10 @@ function renderShell({ title, description, canonicalUrl, ogImage, ogAlt = '', ar
 </html>`;
 }
 
-function renderProductCard(post) {
+function renderProductCard(post, idx = 4) {
   const baseUrl = getBaseUrl();
-  const imgSrc = post.thumbPath || post.coverPath || '/assets/logo.png';
+  const imgSrc = withMediaVersion(post.thumbPath || post.coverPath || '/assets/logo.png', post.updatedAt);
+  const loadingAttr = idx < 4 ? 'eager' : 'lazy';
   const showOld = post.originalPrice > post.currentPrice;
   const reviewUrl = `${baseUrl}/achadinhos/${post.slug}`;
   const singleBadge = post.priceDropBadge
@@ -659,7 +704,7 @@ function renderProductCard(post) {
   return `
   <article class="ach-card" data-post-id="${post.id}">
     <a href="/achadinhos/${escapeHtml(post.slug)}" class="ach-card-img-wrap">
-      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(post.name)}" class="ach-card-img" loading="lazy" width="480" height="270" />
+      <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(post.name)}" class="ach-card-img" loading="${loadingAttr}" decoding="async" width="480" height="270" />
       ${singleBadge ? `<div class="ach-badge-stack">${singleBadge}</div>` : ''}
     </a>
     <div class="ach-card-body">
@@ -778,7 +823,7 @@ function renderVitrinePage({
               </div>
             </div>
             <div class="ach-carousel" id="ach-seasonal-carousel">
-              ${carouselItems.map(renderProductCard).join('')}
+              ${carouselItems.map((p, i) => renderProductCard(p, i)).join('')}
             </div>
           </section>`
         : ''
@@ -809,7 +854,7 @@ function renderVitrinePage({
     <section class="ach-grid" id="ach-main-grid" aria-label="Lista de achadinhos">
       ${
         posts.length > 0
-          ? posts.map(renderProductCard).join('')
+          ? posts.map((p, i) => renderProductCard(p, i)).join('')
           : '<div class="ach-prose"><p>Nenhum achadinho encontrado para este filtro no momento.</p></div>'
       }
     </section>
@@ -875,7 +920,7 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
         .join('')}
     </div>
     <section class="ach-grid">
-      ${posts.map(renderProductCard).join('')}
+      ${posts.map((p, i) => renderProductCard(p, i)).join('')}
     </section>
   `;
 
@@ -883,7 +928,7 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
     title,
     description,
     canonicalUrl,
-    ogImage: posts[0]?.ogPath ? `${baseUrl}${posts[0].ogPath}` : `${baseUrl}/assets/logo.png`,
+    ogImage: posts[0]?.ogPath ? `${baseUrl}${withMediaVersion(posts[0].ogPath, posts[0].updatedAt)}` : `${baseUrl}/assets/logo.png`,
     ogAlt: `${category.name} — Achadinhos da Pyxie`,
     jsonLdList: [breadcrumbLd],
     bodyHtml,
@@ -895,9 +940,14 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
   const canonicalUrl = `${baseUrl}/achadinhos/${post.slug}`;
   const title = `${post.seoTitle} | Achadinhos da Pyxie`;
   const goUrl = `/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}`;
-  const ogImg = post.ogPath ? `${baseUrl}${post.ogPath}` : `${baseUrl}${post.coverPath || '/assets/logo.png'}`;
-  const coverSrc = post.coverPath || '/assets/logo.png';
-  const galleryAll = [coverSrc, ...(Array.isArray(post.galleryPaths) ? post.galleryPaths : [])].filter(Boolean);
+  const ogImg = post.ogPath
+    ? `${baseUrl}${withMediaVersion(post.ogPath, post.updatedAt)}`
+    : `${baseUrl}${withMediaVersion(post.coverPath || '/assets/logo.png', post.updatedAt)}`;
+  const coverSrc = withMediaVersion(post.coverPath || '/assets/logo.png', post.updatedAt);
+  const galleryAll = [
+    coverSrc,
+    ...(Array.isArray(post.galleryPaths) ? post.galleryPaths.map((g) => withMediaVersion(g, post.updatedAt)) : []),
+  ].filter(Boolean);
   const priceValidUntil = new Date(Date.now() + 14 * 86400 * 1000).toISOString().slice(0, 10);
   const sharePitch = `Olha esse achado que eu vi por ${formatPriceBr(post.currentPrice)}: ${post.editorialTitleH1} — ${canonicalUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(sharePitch)}`;

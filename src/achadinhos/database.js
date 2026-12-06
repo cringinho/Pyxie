@@ -730,6 +730,80 @@ function recordClick({ postId = null, comparisonId = null, postSlug = '', referr
   tx();
 }
 
+const DUP_STOPWORDS = new Set([
+  'para', 'com', 'sem', 'por', 'uma', 'uns', 'umas', 'dos', 'das', 'nos', 'nas',
+  'que', 'como', 'mais', 'menos', 'shopee', 'vale', 'pena', 'analise', 'review',
+  'oferta', 'preco', 'barato', 'melhor', 'funcao', 'funcoes', 'bivolt', '110v',
+  '220v', 'fio', 'transparente', 'cordao', 'modelo', 'tipo', 'original', 'novo',
+  'de', 'do', 'da', 'em', 'na', 'no', 'ou',
+]);
+
+function normalizeProductTokens(text = '') {
+  const words = String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .map((w) => (w.length > 3 && w.endsWith('s') && !/\d/.test(w) ? w.slice(0, -1) : w))
+    .filter((w) => w.length >= 2 && !DUP_STOPWORDS.has(w));
+  return new Set(words);
+}
+
+function findDuplicateActivePost({ slug = '', affiliateUrl = '', productName = '' } = {}) {
+  const db = getDb();
+  const actives = db
+    .prepare("SELECT id, slug, name, affiliate_url AS affiliateUrl, current_price AS currentPrice FROM posts WHERE status = 'active'")
+    .all();
+
+  const cleanSlug = String(slug || '').trim();
+  const cleanAff = String(affiliateUrl || '').trim();
+  const incomingTokens = normalizeProductTokens(productName);
+
+  for (const row of actives) {
+    if (row.slug === cleanSlug) continue;
+    if (cleanAff && row.affiliateUrl === cleanAff) {
+      return { reason: 'same_affiliate_url', match: row };
+    }
+    if (incomingTokens.size >= 3) {
+      const existingTokens = normalizeProductTokens(row.name);
+      if (existingTokens.size >= 3) {
+        let shared = 0;
+        for (const tk of incomingTokens) {
+          if (existingTokens.has(tk)) shared += 1;
+        }
+        const unionSize = new Set([...incomingTokens, ...existingTokens]).size;
+        const minSize = Math.min(incomingTokens.size, existingTokens.size);
+        const jaccard = unionSize > 0 ? shared / unionSize : 0;
+        const overlapMin = minSize > 0 ? shared / minSize : 0;
+        if (jaccard >= 0.5 || (shared >= 4 && overlapMin >= 0.7)) {
+          return { reason: 'similar_product_name', match: row };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function archiveDuplicatePost(duplicateSlug, canonicalSlug) {
+  const db = getDb();
+  const nowIso = new Date().toISOString();
+  const tx = db.transaction(() => {
+    const dup = db.prepare('SELECT id FROM posts WHERE slug = ?').get(duplicateSlug);
+    const canon = db.prepare("SELECT id FROM posts WHERE slug = ? AND status = 'active'").get(canonicalSlug);
+    if (!dup || !canon || duplicateSlug === canonicalSlug) return false;
+    db.prepare("UPDATE posts SET status = 'archived', updated_at = ? WHERE slug = ?").run(nowIso, duplicateSlug);
+    db.prepare('DELETE FROM pinterest_pins WHERE post_slug = ?').run(duplicateSlug);
+    db.prepare(`
+      INSERT INTO redirects (from_slug, to_slug, created_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(from_slug) DO UPDATE SET to_slug = excluded.to_slug, created_at = excluded.created_at
+    `).run(duplicateSlug, canonicalSlug, nowIso);
+    return true;
+  });
+  return tx();
+}
+
 function getStatusSummary({ now = new Date() } = {}) {
   const db = getDb();
   const counts = db.prepare(`
@@ -744,6 +818,10 @@ function getStatusSummary({ now = new Date() } = {}) {
     .prepare("SELECT slug FROM posts WHERE status != 'archived' ORDER BY published_at DESC LIMIT 200")
     .all()
     .map((r) => r.slug);
+
+  const existingProducts = db
+    .prepare("SELECT slug, name, category, current_price AS currentPrice FROM posts WHERE status = 'active' ORDER BY published_at DESC LIMIT 100")
+    .all();
 
   const brokenProducts = db
     .prepare("SELECT id, slug, name, affiliate_url AS affiliateUrl FROM posts WHERE status = 'broken' ORDER BY broken_at DESC LIMIT 50")
@@ -773,6 +851,7 @@ function getStatusSummary({ now = new Date() } = {}) {
     activeCount: Number(counts.activeCount || 0),
     microImpulseCount: Number(counts.microImpulseCount || 0),
     existingSlugs,
+    existingProducts,
     brokenProducts,
     lowCtrArticles,
   };
@@ -865,7 +944,14 @@ function insertPin({ postId, postSlug, pinUuid, imagePath, title, description })
 function listPins(limit = 50) {
   const db = getDb();
   return db
-    .prepare('SELECT * FROM pinterest_pins ORDER BY created_at DESC, id DESC LIMIT ?')
+    .prepare(`
+      SELECT pp.*
+      FROM pinterest_pins pp
+      INNER JOIN posts p ON p.id = pp.post_id
+      WHERE p.status = 'active'
+      ORDER BY pp.created_at DESC, pp.id DESC
+      LIMIT ?
+    `)
     .all(limit)
     .map((r) => ({
       id: r.id,
@@ -1130,4 +1216,7 @@ module.exports = {
   recordShare,
   getPortalMetrics,
   updatePostMedia,
+  normalizeProductTokens,
+  findDuplicateActivePost,
+  archiveDuplicatePost,
 };

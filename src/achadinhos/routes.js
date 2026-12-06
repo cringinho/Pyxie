@@ -92,18 +92,26 @@ async function notifyDiscordLogSilently(post, mode, publicUrl) {
   } catch (_) {}
 }
 
+function versionedMediaUrl(baseUrl, relPath, updatedAt) {
+  if (!relPath) return `${baseUrl}/assets/logo.png`;
+  const raw = String(relPath);
+  if (!raw.startsWith('/media/achadinhos/')) return `${baseUrl}${raw}`;
+  const ts = updatedAt ? Math.floor(Date.parse(updatedAt) / 1000) : 0;
+  return ts > 0 ? `${baseUrl}${raw}?v=${ts}` : `${baseUrl}${raw}`;
+}
+
 function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFetch = null, extractShopeeMeta = null, pushSender = null } = {}) {
   const router = express.Router();
   const telemetryLimiter = createTelemetryLimiter();
   db.initDatabase();
 
-  // Servir mídias locais de achadinhos mesmo quando publicDir diferir ou env override estiver ativo
+  // Servir mídias locais de achadinhos com cache seguro + revalidação (sem travar cache antigo por 30 dias)
   router.use('/media/achadinhos', (req, res, next) => {
     const cleanRel = String(req.path || '').replace(/^\/+/, '');
     if (!cleanRel || cleanRel.includes('..') || cleanRel.includes('\\')) return next();
     const file = path.join(mediaProcessor.getMediaDir(), cleanRel);
     if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-      res.setHeader('Cache-Control', 'public, max-age=2592000');
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
       return res.sendFile(file);
     }
     return next();
@@ -136,6 +144,27 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
 
     const { sanitized } = validation;
     const baseUrl = getBaseUrl();
+
+    if (sanitized.action !== 'optimize' && !sanitized.replacesBrokenSlug) {
+      const dup = db.findDuplicateActivePost({
+        slug: sanitized.seo.slug,
+        affiliateUrl: sanitized.product.affiliateUrl,
+        productName: sanitized.product.name,
+      });
+      if (dup) {
+        return res.status(409).json({
+          success: false,
+          error: 'duplicate_product',
+          reason: dup.reason,
+          message: `Produto equivalente já publicado (${dup.match.slug}). Use action="optimize" no mesmo slug ou escolha outro produto.`,
+          duplicateOf: {
+            slug: dup.match.slug,
+            name: dup.match.name,
+            currentPrice: Number(dup.match.currentPrice || 0),
+          },
+        });
+      }
+    }
 
     try {
       const videoCheck = await validator.validateRelatedVideo(sanitized.relatedVideo, sanitized.product, {
@@ -227,6 +256,24 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
     return seasonal;
   }
 
+  function serializePost(p) {
+    if (!p) return p;
+    const ver = (rel) => {
+      if (!rel) return rel;
+      const s = String(rel);
+      if (!s.startsWith('/media/achadinhos/') || s.includes('?v=')) return s;
+      const ts = p.updatedAt ? Math.floor(Date.parse(p.updatedAt) / 1000) : 0;
+      return ts > 0 ? `${s}?v=${ts}` : s;
+    };
+    return {
+      ...p,
+      coverPath: ver(p.coverPath),
+      thumbPath: ver(p.thumbPath),
+      ogPath: ver(p.ogPath),
+      galleryPaths: Array.isArray(p.galleryPaths) ? p.galleryPaths.map(ver) : [],
+    };
+  }
+
   router.get('/api/achadinhos/posts', (req, res) => {
     const promo = req.query.promo === '1' || req.query.promo === 'true';
     const tier = String(req.query.tier || 'all');
@@ -243,8 +290,8 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
     return res.json({
       success: true,
       total: data.total,
-      posts: data.posts,
-      seasonalHighlights: buildSeasonalHighlights(seasonalEvent),
+      posts: data.posts.map(serializePost),
+      seasonalHighlights: buildSeasonalHighlights(seasonalEvent).map(serializePost),
       portalMetrics: db.getPortalMetrics(),
       categories: db.getCategories(),
       archiveMonths: db.getArchiveMonths(),
@@ -290,10 +337,10 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
     }
     return res.json({
       success: true,
-      post,
+      post: serializePost(post),
       comparisons: post.comparisons || [],
-      relatedPosts: db.getRelatedPosts(post, 3),
-      microImpulsePosts: db.getMicroImpulsePosts(post.id, 4),
+      relatedPosts: db.getRelatedPosts(post, 3).map(serializePost),
+      microImpulsePosts: db.getMicroImpulsePosts(post.id, 4).map(serializePost),
     });
   });
 
@@ -381,7 +428,7 @@ self.addEventListener('notificationclick', function(event) {
         originalPrice: p.originalPrice,
         discountPercent: p.discountPercent,
         tier: p.tier,
-        thumbUrl: p.thumbPath ? `${baseUrl}${p.thumbPath}` : `${baseUrl}/assets/logo.png`,
+        thumbUrl: versionedMediaUrl(baseUrl, p.thumbPath, p.updatedAt),
         reviewUrl: `${baseUrl}/achadinhos/${p.slug}`,
         goUrl: `${baseUrl}/go/achado/${p.id}?post=${encodeURIComponent(p.slug)}`,
       })),
@@ -520,7 +567,7 @@ self.addEventListener('notificationclick', function(event) {
     return res.send(xml);
   });
 
-  router.get('/rss/achadinhos-pins.xml', async (req, res) => {
+  router.get(['/rss/achadinhos-pins.xml', '/achadinhos/rss-pinterest.xml'], async (req, res) => {
     const baseUrl = getBaseUrl();
     const pins = db.listPins(50);
 
@@ -536,12 +583,11 @@ self.addEventListener('notificationclick', function(event) {
     };
 
     let feedEntries = pins;
-    let lastBuild = pins[0]?.createdAt ? new Date(pins[0].createdAt).toUTCString() : new Date().toUTCString();
+    const lastBuild = new Date().toUTCString();
 
     if (feedEntries.length === 0) {
       const portalPinPath = await mediaProcessor.ensurePortalPinImage();
       const nowIso = new Date().toISOString();
-      lastBuild = new Date(nowIso).toUTCString();
       feedEntries = [
         {
           pinUuid: 'achadinhos-portal-pin-v1',
@@ -568,27 +614,46 @@ self.addEventListener('notificationclick', function(event) {
       <link>${escapeXml(reviewLink)}</link>
       <guid isPermaLink="false">${escapeXml(pin.pinUuid)}</guid>
       <pubDate>${pubDate}</pubDate>
+      <dc:creator>Achadinhos da Pyxie</dc:creator>
+      <category>Achadinhos</category>
+      <category>Shopee</category>
+      <category>Ofertas</category>
       <description><![CDATA[${desc}]]></description>
+      <content:encoded><![CDATA[<p><img src="${escapeXml(mediaUrl)}" alt="${escapeXml(pin.title)}" width="1000" height="1500" /></p><p>${escapeXml(desc)}</p><p><a href="${escapeXml(reviewLink)}">Ver análise prática na Pyxie</a></p>]]></content:encoded>
       <enclosure url="${escapeXml(mediaUrl)}" type="${mimeType}" length="${byteLen}" />
-      <media:content url="${escapeXml(mediaUrl)}" medium="image" type="${mimeType}" width="1000" height="1500" />
+      <media:content url="${escapeXml(mediaUrl)}" medium="image" type="${mimeType}" width="1000" height="1500">
+        <media:title>${escapeXml(pin.title)}</media:title>
+        <media:description>${escapeXml(desc)}</media:description>
+        <media:keywords>Achadinhos, Shopee, Ofertas, Pyxie</media:keywords>
+      </media:content>
     </item>`;
       })
       .join('');
 
+    const selfFeedUrl = `${baseUrl}${req.path === '/achadinhos/rss-pinterest.xml' ? '/achadinhos/rss-pinterest.xml' : '/rss/achadinhos-pins.xml'}`;
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:atom="http://www.w3.org/2005/Atom"
+     xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
     <title>Achadinhos da Pyxie • Pins</title>
     <link>${escapeXml(baseUrl)}/achadinhos</link>
     <description>Pins verticais de ofertas curadas da Shopee. #afiliado</description>
     <language>pt-BR</language>
     <lastBuildDate>${lastBuild}</lastBuildDate>
-    <atom:link href="${escapeXml(baseUrl)}/rss/achadinhos-pins.xml" rel="self" type="application/rss+xml" />${itemsXml}
+    <atom:link href="${escapeXml(selfFeedUrl)}" rel="self" type="application/rss+xml" />
+    <image>
+      <url>${escapeXml(baseUrl)}/assets/pyxie/pyxie_mascot.png</url>
+      <title>Achadinhos da Pyxie • Pins</title>
+      <link>${escapeXml(baseUrl)}/achadinhos</link>
+    </image>${itemsXml}
   </channel>
 </rss>`;
 
     res.setHeader('Content-Type', 'application/rss+xml; charset=UTF-8');
-    res.setHeader('Cache-Control', 'public, max-age=900');
+    res.setHeader('Cache-Control', 'public, max-age=300');
     return res.send(xml);
   });
 

@@ -308,6 +308,9 @@ let server = null;
     const vitrineHtml = await vitrineRes.text();
     assert.ok(!/curadoria automatizada/i.test(vitrineHtml), 'Vitrine sem menção a automação/IA');
     assert.ok(vitrineHtml.includes('ach-seasonal-carousel') && vitrineHtml.includes('ach-trust-strip'), 'Vitrine com carrossel sazonal e faixa de confiança');
+    assert.ok(!vitrineHtml.includes('<select'), 'Zero <select> nativo feio no bloco de alertas/RSS');
+    assert.ok(vitrineHtml.includes('role="radiogroup"') && vitrineHtml.includes('ach-rss-pill'), 'Segmented pill toggle + Feed RSS estilizados');
+    assert.ok(vitrineHtml.includes('-thumb.webp?v=') && vitrineHtml.includes('loading="eager"'), 'Imagens versionadas (?v=) e primeiras capas com loading eager');
 
     const html2Res = await fetch(`${baseUrl}/achadinhos/organizador-cabos-magnetico-kawaii`);
     const html2 = await html2Res.text();
@@ -336,11 +339,20 @@ let server = null;
     assert.equal(pinsRes.status, 200);
     const pinsXml = await pinsRes.text();
     assert.ok(pinsXml.includes('xmlns:media="http://search.yahoo.com/mrss/"'));
+    assert.ok(pinsXml.includes('xmlns:content="http://purl.org/rss/1.0/modules/content/"'));
     assert.ok(pinsXml.includes('<media:content') && pinsXml.includes('type="image/jpeg"'));
+    assert.ok(pinsXml.includes('<media:title>') && pinsXml.includes('<dc:creator>'));
+    assert.ok(pinsXml.includes('<content:encoded>') && pinsXml.includes('<img src='));
+    assert.ok(pinsXml.includes('<image>'));
     assert.ok(!pinsXml.includes('length="0"'), 'Length real em bytes no enclosure');
     assert.ok(pinsXml.includes('<link>https://pyxie.com.br/achadinhos/'), 'Link do pin aponta para o review do site');
     assert.ok(!pinsXml.includes('<link>https://s.shopee.com.br'), 'Link do pin nunca aponta cru para Shopee');
     assert.ok(pinsXml.includes('#afiliado'), 'Descrição inclui #afiliado');
+
+    const pinsAliasRes = await fetch(`${baseUrl}/achadinhos/rss-pinterest.xml`);
+    assert.equal(pinsAliasRes.status, 200);
+    const pinsAliasXml = await pinsAliasRes.text();
+    assert.ok(pinsAliasXml.includes('<item>') && pinsAliasXml.includes('/achadinhos/rss-pinterest.xml'));
 
     const smRes = await fetch(`${baseUrl}/sitemap-achadinhos.xml`);
     assert.equal(smRes.status, 200);
@@ -476,6 +488,24 @@ let server = null;
       ),
     });
     assert.equal(recImgRes.status, 200, 'Fallback automático de extractShopeeMetadata recupera foto real');
+
+    const dupRes = await fetch(`${baseUrl}/api/achadinhos/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-achadinhos-secret': process.env.ACHADINHOS_WEBHOOK_SECRET },
+      body: JSON.stringify(
+        makeValidPayload({
+          product: {
+            name: 'Mini Umidificador Ultrassônico 300ml Portátil Kawaii USB',
+            affiliateUrl: 'https://s.shopee.com.br/OutroLinkClone',
+          },
+          seo: { slug: 'mini-umidificador-clone-duplicado' },
+        })
+      ),
+    });
+    assert.equal(dupRes.status, 409, 'Produto equivalente duplicado deve retornar HTTP 409');
+    const dupJson = await dupRes.json();
+    assert.equal(dupJson.error, 'duplicate_product');
+    assert.equal(dupJson.duplicateOf.slug, 'produto-com-foto-recuperada-shopee');
 
     assert.ok(validator.slugify('Fone Bluetooth Sem Fio!').includes('fone-bluetooth'));
     console.log('  ✅ 6. /go/achado, Pelando votes, embed blindado, bloqueio 422 sem foto e recuperação Shopee validados.');
