@@ -311,6 +311,13 @@ let server = null;
     assert.ok(!vitrineHtml.includes('<select'), 'Zero <select> nativo feio no bloco de alertas/RSS');
     assert.ok(vitrineHtml.includes('role="radiogroup"') && vitrineHtml.includes('ach-rss-pill'), 'Segmented pill toggle + Feed RSS estilizados');
     assert.ok(vitrineHtml.includes('-thumb.webp?v=') && vitrineHtml.includes('loading="eager"'), 'Imagens versionadas (?v=) e primeiras capas com loading eager');
+    assert.ok(
+      vitrineHtml.includes('is-icon-only') &&
+        vitrineHtml.includes('ach-btn-lbl') &&
+        vitrineHtml.includes('.ach-social-bar') &&
+        vitrineHtml.includes('flex-wrap: wrap'),
+      'Botões compactos nos cards sem estourar o limite interno'
+    );
 
     const html2Res = await fetch(`${baseUrl}/achadinhos/organizador-cabos-magnetico-kawaii`);
     const html2 = await html2Res.text();

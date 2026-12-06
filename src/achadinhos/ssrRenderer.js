@@ -207,7 +207,7 @@ function getSharedStyles() {
     .ach-badge.is-purple { background: var(--ach-purple); }
     .ach-badge.is-drop { background: #10B981; color: #052E16; }
 
-    .ach-card-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.55rem; flex: 1; }
+    .ach-card-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.55rem; flex: 1; min-width: 0; }
     .ach-card-top-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
     .ach-card-cat { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #C4B5FD; font-weight: 800; }
     .ach-card-title {
@@ -220,11 +220,11 @@ function getSharedStyles() {
 
     /* Barra Pelando + Compartilhar */
     .ach-social-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 0.45rem;
-      padding-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem;
+      padding-top: 0.45rem; border-top: 1px solid rgba(255,255,255,0.06); min-width: 0;
     }
     .ach-thermo {
-      display: inline-flex; align-items: center; gap: 0.25rem;
+      display: inline-flex; align-items: center; gap: 0.25rem; flex-shrink: 0; white-space: nowrap;
       background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
       border-radius: 999px; padding: 0.16rem 0.4rem; font-size: 0.78rem; font-weight: 800;
     }
@@ -234,13 +234,22 @@ function getSharedStyles() {
     }
     .ach-vote-btn:hover, .ach-vote-btn.is-voted { color: #FFF; background: rgba(230,0,103,0.28); }
     .ach-temp-val { color: #FDBA74; padding: 0 0.2rem; }
-    .ach-mini-actions { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .ach-mini-actions { display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0; margin-left: auto; max-width: 100%; }
     .ach-icon-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.28rem;
       background: rgba(139,92,246,0.14); border: 1px solid rgba(139,92,246,0.3); color: #E2E8F0;
-      border-radius: 9px; padding: 0.24rem 0.5rem; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+      border-radius: 9px; padding: 0.3rem 0.52rem; font-size: 0.72rem; font-weight: 700;
+      line-height: 1.1; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     }
+    .ach-icon-btn svg { width: 13px; height: 13px; flex-shrink: 0; display: block; }
+    .ach-icon-btn.is-icon-only { padding: 0.34rem 0.46rem; }
+    .ach-icon-btn.is-copied { background: rgba(16,185,129,0.22); border-color: #10B981; color: #A7F3D0; }
+    .ach-icon-btn.is-saved { background: rgba(230,0,103,0.24); border-color: var(--ach-pink); color: #F9A8D4; }
+    .ach-icon-btn.is-saved svg { fill: currentColor; }
     .ach-icon-btn:hover { background: rgba(230,0,103,0.22); border-color: var(--ach-pink); color: #FFF; }
-    .ach-card-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; margin-top: 0.2rem; }
+    .ach-card-actions { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; margin-top: 0.2rem; min-width: 0; }
+    .ach-card-actions > * { min-width: 0; }
 
     /* Página de Review */
     .ach-article-wrap { max-width: 880px; margin: 0 auto; }
@@ -407,12 +416,35 @@ function renderClientScript(postSlug = '') {
     function setSavedIds(arr) {
       try { localStorage.setItem('achadinhos_saved', JSON.stringify(arr)); } catch(_) {}
     }
+    function syncSavedButtons() {
+      var saved = getSavedIds();
+      document.querySelectorAll('[data-save-post]').forEach(function(btn) {
+        var id = String(btn.getAttribute('data-save-post'));
+        var isSaved = saved.indexOf(id) >= 0;
+        if (btn.classList.contains('is-icon-only')) {
+          btn.classList.toggle('is-saved', isSaved);
+          btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+          btn.setAttribute('title', isSaved ? 'Salvo nos favoritos' : 'Salvar nos favoritos');
+        } else {
+          btn.textContent = isSaved ? 'Salvo!' : 'Salvar';
+        }
+      });
+    }
+    syncSavedButtons();
     function copyText(text, btn, labelDone) {
-      var orig = btn ? btn.textContent : '';
+      var lbl = btn ? btn.querySelector('.ach-btn-lbl') : null;
+      var orig = lbl ? lbl.textContent : (btn ? btn.textContent : '');
       var ok = function() {
-        if (btn) {
+        if (!btn) return;
+        btn.classList.add('is-copied');
+        if (lbl) {
+          lbl.textContent = labelDone === 'Link copiado!' ? 'Copiado!' : (labelDone || 'Copiado!');
+          setTimeout(function(){ lbl.textContent = orig; btn.classList.remove('is-copied'); }, 1800);
+        } else if (!btn.classList.contains('is-icon-only')) {
           btn.textContent = labelDone || 'Copiado!';
-          setTimeout(function(){ btn.textContent = orig; }, 1800);
+          setTimeout(function(){ btn.textContent = orig; btn.classList.remove('is-copied'); }, 1800);
+        } else {
+          setTimeout(function(){ btn.classList.remove('is-copied'); }, 1800);
         }
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -482,12 +514,11 @@ function renderClientScript(postSlug = '') {
         var idx = cur.indexOf(spid);
         if (idx >= 0) {
           cur.splice(idx, 1);
-          saveBtn.textContent = 'Salvar';
         } else {
           cur.push(spid);
-          saveBtn.textContent = 'Salvo!';
         }
         setSavedIds(cur);
+        syncSavedButtons();
         return;
       }
 
@@ -701,6 +732,10 @@ function renderProductCard(post, idx = 4) {
         ? '<span class="ach-badge is-purple">Até R$ 20</span>'
         : '';
 
+  const copySvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const shareSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
+  const bookmarkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>';
+
   return `
   <article class="ach-card" data-post-id="${post.id}">
     <a href="/achadinhos/${escapeHtml(post.slug)}" class="ach-card-img-wrap">
@@ -724,9 +759,9 @@ function renderProductCard(post, idx = 4) {
           <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="cold" title="Caro ou fraco">-1</button>
         </div>
         <div class="ach-mini-actions">
-          <button type="button" class="ach-icon-btn" data-copy-url="${escapeHtml(reviewUrl)}" data-post-id="${post.id}" title="Copiar link">Copiar</button>
-          <button type="button" class="ach-icon-btn" data-share-url="${escapeHtml(reviewUrl)}" data-share-title="${escapeHtml(post.editorialTitleH1)}" data-post-id="${post.id}" title="Compartilhar">Compartilhar</button>
-          <button type="button" class="ach-icon-btn" data-save-post="${post.id}" title="Salvar nos favoritos">Salvar</button>
+          <button type="button" class="ach-icon-btn" data-copy-url="${escapeHtml(reviewUrl)}" data-post-id="${post.id}" title="Copiar link" aria-label="Copiar link">${copySvg}<span class="ach-btn-lbl">Copiar</span></button>
+          <button type="button" class="ach-icon-btn is-icon-only" data-share-url="${escapeHtml(reviewUrl)}" data-share-title="${escapeHtml(post.editorialTitleH1)}" data-post-id="${post.id}" title="Compartilhar" aria-label="Compartilhar">${shareSvg}</button>
+          <button type="button" class="ach-icon-btn is-icon-only" data-save-post="${post.id}" title="Salvar nos favoritos" aria-label="Salvar nos favoritos" aria-pressed="false">${bookmarkSvg}</button>
         </div>
       </div>
       <div class="ach-card-actions">

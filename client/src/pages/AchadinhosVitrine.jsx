@@ -152,7 +152,7 @@ export default function AchadinhosVitrine() {
           </div>
         )}
       </a>
-      <div className="p-4 flex flex-col gap-2.5 flex-1">
+      <div className="p-4 flex flex-col gap-2.5 flex-1 min-w-0">
         <span className="text-[11px] font-extrabold uppercase tracking-wider text-purple-300">{post.category}</span>
         <a href={`/achadinhos/${post.slug}`} className="font-extrabold text-white text-base leading-snug line-clamp-2 hover:text-pink-300">
           {post.editorialTitleH1}
@@ -163,7 +163,7 @@ export default function AchadinhosVitrine() {
             <span className="text-xs text-slate-500 line-through">{formatBrl(post.originalPrice)}</span>
           )}
         </div>
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 min-w-0">
           <div className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-xs font-extrabold">
             <button type="button" onClick={() => handleVote(post.id, 'hot')} className="hover:text-orange-300 px-1">
               +1
