@@ -703,7 +703,7 @@ function GuildView({ shell, guildId, section, item }) {
         {current === 'studio' && (
           <div className="space-y-4">
             <BotPermissions t={t} guildId={guildId} needs={SECTION_NEEDS.studio} />
-            <Studio t={t} guildId={guildId} guildName={name} isOwner={me.user.isOwner} zone={zone} openId={item} />
+            <Studio t={t} guildId={guildId} guildName={name} isOwner={me.user.isOwner} hasStore={ids.includes('maryStore')} openId={item} />
           </div>
         )}
         {current === 'features' && (

@@ -130,8 +130,8 @@ function getGuildsDirectory() {
     }
   } catch (_) {}
 
-  // Lê Mary Studio para detectar guilda vinculada
-  let maryGuildId = require('../config/scopes').MARY_GUILD_ID;
+  // Lê o arquivo legado da lojinha para detectar a guilda vinculada (a da Mary foi excluída)
+  let maryGuildId = null;
   try {
     if (fs.existsSync(MARY_CONFIG_FILE)) {
       const mCfg = JSON.parse(fs.readFileSync(MARY_CONFIG_FILE, 'utf8')) || {};
@@ -166,7 +166,7 @@ function getGuildsDirectory() {
     if (seasonalScope.includes(g.id)) {
       activeMods.add('seasonal');
     }
-    if (g.id === maryGuildId) {
+    if (maryGuildId && g.id === maryGuildId) {
       activeMods.add('mary-studio');
     }
 

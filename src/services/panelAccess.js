@@ -2,12 +2,11 @@
 //
 // - Dono da Pyxie: todos os servidores onde a Pyxie está, mais a área global.
 // - Cringelândia: só o dono (nem os admins de lá veem as funções exclusivas).
-// - Servidor da Mary: só a Mary (se for admin lá) e o dono.
 // - Outros servidores: dono da guild ou quem tem Administrator, conferido ao vivo pelo bot
 //   a cada ação; se o dono da guild ligar a whitelist, também precisa estar nela.
 const fs = require('node:fs');
 const path = require('node:path');
-const { OWNER_SNOWFLAKE, CRINGELANDIA_GUILD_ID, MARY_GUILD_ID, MARY_USER_ID } = require('../config/scopes');
+const { OWNER_SNOWFLAKE, CRINGELANDIA_GUILD_ID } = require('../config/scopes');
 
 const ADMINISTRATOR = 0x8n;
 
@@ -17,7 +16,6 @@ function getGuildDir(guildId) {
 
 function getZone(guildId) {
   if (String(guildId) === CRINGELANDIA_GUILD_ID) return 'cringelandia';
-  if (String(guildId) === MARY_GUILD_ID) return 'mary';
   return 'global';
 }
 
@@ -33,15 +31,14 @@ function hasAdminBit(permissions) {
   }
 }
 
-// Zonas do projeto onde o dono da Pyxie entra direto (Cringelândia e o estúdio da Mary).
-const OWNER_ZONES = new Set(['cringelandia', 'mary']);
+// Zona do projeto onde o dono da Pyxie entra direto (a da Mary acabou com o servidor dela).
+const OWNER_ZONES = new Set(['cringelandia']);
 
 // Regra de zona, que vale antes de qualquer conferência de cargo.
 function zoneAllows(userId, guildId) {
   if (isOwner(userId)) return true;
   const zone = getZone(guildId);
   if (zone === 'cringelandia') return false;
-  if (zone === 'mary') return String(userId) === MARY_USER_ID;
   return true;
 }
 
@@ -83,7 +80,7 @@ function listAccessibleGuilds(session, botGuilds) {
   }
   for (const g of session.guilds || []) {
     if (out.has(g.id) || !botMap.has(g.id) || !(g.owner || hasAdminBit(g.permissions)) || !zoneAllows(session.userId, g.id)) continue;
-    out.set(g.id, { ...botMap.get(g.id), zone: getZone(g.id), role: getZone(g.id) === 'mary' ? 'mary' : 'admin' });
+    out.set(g.id, { ...botMap.get(g.id), zone: getZone(g.id), role: 'admin' });
   }
   return [...out.values()];
 }
@@ -116,7 +113,7 @@ async function checkGuildAccess(bridge, userId, guildId) {
 
   return {
     ok: true,
-    role: zone === 'mary' ? 'mary' : 'admin',
+    role: 'admin',
     zone,
     isGuildOwner: Boolean(member.isGuildOwner),
     canManageAccess: Boolean(member.isGuildOwner),

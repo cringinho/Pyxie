@@ -17,7 +17,7 @@ description: "Proíbe dados fictícios (mocks e placeholders) em painéis, APIs 
 
 ## Isolamento de identidade multi-tenant
 
-A Pyxie é um produto global. A Cringelândia (`1453890868980482090`) é o servidor oficial do criador e o Estúdio da Mary (`MARY_DEFAULT_GUILD_ID`) é um tenant SaaS isolado.
+A Pyxie é um produto global. A Cringelândia (`1453890868980482090`) é o servidor oficial do criador. O Estúdio de Loja (`src/modules/mary-studio/`) vale só onde há o extra `lojinha`; a zona da Mary acabou com o servidor dela.
 
 - **Núcleo global** (`src/commands/`, `src/services/`, `src/utils/`, `index.js`, módulos globais em `src/modules/`): títulos, embeds e descrições usam `guild?.name ?? 'Pyxie'`. Nunca fixe "Cringelândia", "Lojinha da Mary" ou "Estúdio da Mary" em texto exibido a servidores de terceiros.
 - **Referências de infraestrutura são permitidas**: constantes de escopo (`CRINGELANDIA_GUILD_ID`), `commandScopeManager.js`, `commandIntrospector.js`, `guildDirectory.js` e checagens `guild.id === CRINGELANDIA_GUILD_ID` são o mecanismo legítimo de roteamento.

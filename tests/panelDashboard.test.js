@@ -16,24 +16,29 @@ const { createBotBridge, BRIDGE_PREFIX } = require('../src/services/botBridge');
 const sessions = require('../src/services/panelSessions');
 const panelAccess = require('../src/services/panelAccess');
 const { createDashboardRouter } = require('../src/routes/dashboardRoutes');
-const { OWNER_SNOWFLAKE, CRINGELANDIA_GUILD_ID, MARY_GUILD_ID, MARY_USER_ID } = require('../src/config/scopes');
+const { OWNER_SNOWFLAKE, CRINGELANDIA_GUILD_ID } = require('../src/config/scopes');
 
 const GUILD_A = '111111111111111111';
 const GUILD_B = '222222222222222222';
 const ADMIN_A = '333333333333333333';
 const MEMBER_A = '444444444444444444';
 const OWNER_A = '555555555555555555';
+// Servidor comum com o extra `lojinha` (a zona da Mary acabou com o servidor dela).
+const STORE_G = '600000000000000006';
+const STORE_ADMIN = '600000000000000007';
+require('../src/services/guildAddons').grant(STORE_G, 'lojinha', { months: 1, source: 'test' });
+// Trocar o status da loja é vantagem do Premium (a zona da Mary passava direto).
+require('../src/services/guildPlans').grantPlan(STORE_G, 'premium', { months: 1, source: 'test' });
 
 // Estado "ao vivo" que o bot devolveria.
 const live = {
-  guilds: [GUILD_A, GUILD_B, CRINGELANDIA_GUILD_ID, MARY_GUILD_ID],
+  guilds: [GUILD_A, GUILD_B, CRINGELANDIA_GUILD_ID, STORE_G],
   members: {
     [`${GUILD_A}:${ADMIN_A}`]: { isAdmin: true, isGuildOwner: false, roleIds: ['900000000000000001'] },
     [`${GUILD_A}:${MEMBER_A}`]: { isAdmin: false, isGuildOwner: false, roleIds: [] },
     [`${GUILD_A}:${OWNER_A}`]: { isAdmin: true, isGuildOwner: true, roleIds: [] },
     [`${CRINGELANDIA_GUILD_ID}:${ADMIN_A}`]: { isAdmin: true, isGuildOwner: false, roleIds: [] },
-    [`${MARY_GUILD_ID}:${MARY_USER_ID}`]: { isAdmin: true, isGuildOwner: true, roleIds: [] },
-    [`${MARY_GUILD_ID}:${ADMIN_A}`]: { isAdmin: true, isGuildOwner: false, roleIds: [] },
+    [`${STORE_G}:${STORE_ADMIN}`]: { isAdmin: true, isGuildOwner: true, roleIds: [] },
   },
 };
 
@@ -86,7 +91,6 @@ const fakeDiscord = {
     { id: GUILD_A, name: 'A', owner: false, permissions: '8' },
     { id: GUILD_B, name: 'B', owner: false, permissions: '0' },
     { id: CRINGELANDIA_GUILD_ID, name: 'Cringe', owner: false, permissions: '8' },
-    { id: MARY_GUILD_ID, name: 'Mary', owner: false, permissions: '8' },
   ],
   revoked: 0,
 };
@@ -166,77 +170,76 @@ function cookieFor(userId, guilds = []) {
     assert.equal(res.status, 401, 'Cookie forjado é recusado');
     console.log('  ✅ 3. Seletor de servidores filtrado por papel.');
 
-    // 4. Backend recusa: outro servidor, Cringelândia, Mary.
+    // 4. Backend recusa: outro servidor e Cringelândia.
     assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}`, { cookie: adminCookie })).status, 200);
     assert.equal((await call(`/api/dashboard/guilds/${GUILD_B}`, { cookie: adminCookie })).status, 403, 'Admin de um servidor não lê outro');
     assert.equal((await call(`/api/dashboard/guilds/${CRINGELANDIA_GUILD_ID}`, { cookie: adminCookie })).status, 403, 'Não-dono não vê a Cringelândia');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}`, { cookie: adminCookie })).status, 403, 'Admin comum não vê o servidor da Mary');
+    assert.equal((await call('/api/dashboard/guilds/1557399041443111025', { cookie: adminCookie })).status, 403, 'Antigo servidor da Mary (excluído) não abre');
     assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}/channels`, { cookie: cookieFor(MEMBER_A) })).status, 403, 'Membro sem Administrator é recusado');
-    const maryCookie = cookieFor(MARY_USER_ID);
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}`, { cookie: maryCookie })).status, 200, 'Mary vê o servidor dela');
+    const maryCookie = cookieFor(STORE_ADMIN);
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}`, { cookie: maryCookie })).status, 200, 'Admin da loja vê o servidor dele');
     assert.equal((await call(`/api/dashboard/guilds/${CRINGELANDIA_GUILD_ID}`, { cookie: maryCookie })).status, 403);
     const ownerCookie = cookieFor(OWNER_SNOWFLAKE);
-    for (const g of [CRINGELANDIA_GUILD_ID, MARY_GUILD_ID]) {
+    for (const g of [CRINGELANDIA_GUILD_ID]) {
       assert.equal((await call(`/api/dashboard/guilds/${g}`, { cookie: ownerCookie })).status, 200, `Dono vê ${g}`);
     }
-    for (const g of [GUILD_A, GUILD_B]) {
+    for (const g of [GUILD_A, GUILD_B, STORE_G]) {
       assert.equal((await call(`/api/dashboard/guilds/${g}`, { cookie: ownerCookie })).status, 403, `Dono da Pyxie não abre servidor alheio ${g}`);
     }
     const ownerMe = await (await call('/api/dashboard/me', { cookie: ownerCookie })).json();
-    assert.deepEqual(ownerMe.guilds.map((g) => g.id).sort(), [CRINGELANDIA_GUILD_ID, MARY_GUILD_ID].sort(), 'Dono só vê as zonas do projeto e onde é admin');
+    assert.deepEqual(ownerMe.guilds.map((g) => g.id).sort(), [CRINGELANDIA_GUILD_ID], 'Dono só vê a zona do projeto e onde é admin');
     const dir = await (await call('/api/dashboard/global/servers', { cookie: ownerCookie })).json();
     assert.deepEqual(Object.keys(dir.servers[0]).sort(), ['createdAt', 'description', 'icon', 'id', 'joinedAt', 'memberCount', 'name', 'ownerId', 'ownerName'], 'Lista só com dados públicos');
     assert.equal((await call('/api/dashboard/global/servers', { cookie: cookieFor(ADMIN_A) })).status, 403, 'Lista de servidores é só do dono');
     const flags = await (await call('/api/dashboard/global/red-flags', { cookie: ownerCookie })).json();
     assert.equal(flags.redFlags[0].severity, 'HIGH', 'Alertas vêm do processo do bot pela ponte');
     assert.equal((await call('/api/dashboard/global/red-flags', { cookie: cookieFor(ADMIN_A) })).status, 403);
-    console.log('  ✅ 4. Backend recusa servidores de outra pessoa, Cringelândia e Mary.');
+    console.log('  ✅ 4. Backend recusa servidores de outra pessoa e a Cringelândia.');
 
-    // 4b. Estúdio da Mary no painel: só na zona mary, IDs conferidos, ação da lojinha só no servidor dela.
-    const maryInfo = await (await call(`/api/dashboard/guilds/${MARY_GUILD_ID}`, { cookie: maryCookie })).json();
-    for (const id of ['maryStore', 'maryTools', 'maryProfile']) assert.ok(maryInfo.sections.includes(id), `Mary tem a seção ${id}`);
+    // 4b. Estúdio de Loja no painel: só com o extra `lojinha`, IDs conferidos, ação da lojinha só onde há o extra.
+    const maryInfo = await (await call(`/api/dashboard/guilds/${STORE_G}`, { cookie: maryCookie })).json();
+    for (const id of ['maryStore', 'maryTools', 'maryProfile']) assert.ok(maryInfo.sections.includes(id), `Servidor com o extra tem a seção ${id}`);
     const adminInfo = await (await call(`/api/dashboard/guilds/${GUILD_A}`, { cookie: adminCookie })).json();
-    assert.ok(!adminInfo.sections.some((s) => s.startsWith('mary')), 'Outros servidores não veem as telas da Mary');
+    assert.ok(!adminInfo.sections.some((s) => s.startsWith('mary')), 'Servidor sem o extra não vê as telas da loja');
     // Q103: servidor comum não ganha cadeado que a compra do plano não resolve (telas de zona).
     for (const id of ['embeds', 'community', 'seasonal', 'hyperfokus']) {
       assert.ok(!adminInfo.sections.includes(id), `Servidor comum não vê ${id} (depende de zona, plano não libera)`);
     }
     assert.ok(adminInfo.lockedSections.every((s) => adminInfo.sections.includes(s.id)), 'Todo cadeado é de uma seção do próprio servidor');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: maryCookie })).status, 200);
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: ownerCookie })).status, 200, 'O dono também abre a lojinha');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: adminCookie })).status, 403, 'Admin comum não abre a lojinha');
-    assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}/mary/store`, { cookie: adminCookie })).status, 403, 'Rotas da Mary recusam outra zona');
-    let maryRes = await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { statusLoja: 'fila', estoqueRobux: 5000, preco1k: 35.5 } });
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: maryCookie })).status, 200);
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: adminCookie })).status, 403, 'Admin de outro servidor não abre a lojinha');
+    assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}/mary/store`, { cookie: adminCookie })).status, 403, 'Rotas da loja recusam servidor sem o extra');
+    let maryRes = await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { statusLoja: 'fila', estoqueRobux: 5000, preco1k: 35.5, acceptTerms: true } });
     const savedStore = (await maryRes.json()).store;
     assert.equal(savedStore.statusLoja, 'fila');
     assert.equal(savedStore.variables.preco_1k, 'R$ 35,50', 'Variáveis das mensagens seguem a lojinha');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { channelReviews: '888888888888888888' } })).status, 400, 'Canal de fora é recusado');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { channelReviews: '777777777777777777' } })).status, 200);
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { statusLoja: 'aberta' } })).status, 400);
-    const calc = await (await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/calc`, { cookie: maryCookie, method: 'POST', body: { robux: 1000 } })).json();
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { channelReviews: '888888888888888888' } })).status, 400, 'Canal de fora é recusado');
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { channelReviews: '777777777777777777' } })).status, 200);
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/mary/store`, { cookie: maryCookie, method: 'PUT', body: { statusLoja: 'aberta' } })).status, 400);
+    const calc = await (await call(`/api/dashboard/guilds/${STORE_G}/mary/calc`, { cookie: maryCookie, method: 'POST', body: { robux: 1000 } })).json();
     assert.equal(calc.result.gamepass, 1429, 'Calculadora dos 30%');
-    maryRes = await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/mary/templates/vitrine_principal`, { cookie: maryCookie, method: 'POST', body: {} });
+    maryRes = await call(`/api/dashboard/guilds/${STORE_G}/mary/templates/vitrine_principal`, { cookie: maryCookie, method: 'POST', body: {} });
     const tplId = (await maryRes.json()).id;
-    const tplDoc = (await (await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/studio/${tplId}`, { cookie: maryCookie })).json()).message;
+    const tplDoc = (await (await call(`/api/dashboard/guilds/${STORE_G}/studio/${tplId}`, { cookie: maryCookie })).json()).message;
     assert.ok(tplDoc.buttons.some((b) => b.action.type === 'mary' && b.action.kind === 'ticket'), 'Modelo traz botão de ticket da lojinha');
     assert.ok(tplDoc.buttons.some((b) => b.action.type === 'tab') && tplDoc.tabs.length > 0, 'Card explicativo vira aba privada');
     const maryButton = { id: 'b1', label: 'Calcular', style: 'success', action: { type: 'mary', kind: 'calculator' } };
-    assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}/studio/loja`, { cookie: adminCookie, method: 'PUT', body: { name: 'Loja', buttons: [maryButton] } })).status, 403, 'Ação da lojinha só no servidor da Mary');
-    assert.equal((await call(`/api/dashboard/guilds/${MARY_GUILD_ID}/studio/loja`, { cookie: maryCookie, method: 'PUT', body: { name: 'Loja', envelope: { content: 'Estoque: {estoque}' }, buttons: [maryButton] } })).status, 200);
-    const maryPayload = require('../src/services/messageStudio').buildPayload(require('../src/services/messageStudioStore').getMessage(MARY_GUILD_ID, 'loja'), { vars: require('../src/services/messageStudio').guildVars(MARY_GUILD_ID) });
+    assert.equal((await call(`/api/dashboard/guilds/${GUILD_A}/studio/loja`, { cookie: adminCookie, method: 'PUT', body: { name: 'Loja', buttons: [maryButton] } })).status, 403, 'Ação da lojinha só onde há o extra');
+    assert.equal((await call(`/api/dashboard/guilds/${STORE_G}/studio/loja`, { cookie: maryCookie, method: 'PUT', body: { name: 'Loja', envelope: { content: 'Estoque: {estoque}' }, buttons: [maryButton] } })).status, 200);
+    const maryPayload = require('../src/services/messageStudio').buildPayload(require('../src/services/messageStudioStore').getMessage(STORE_G, 'loja'), { vars: require('../src/services/messageStudio').guildVars(STORE_G) });
     assert.equal(maryPayload.components[0].components[0].custom_id, 'mary_btn:calculator:b1', 'Botão vai para o handler da lojinha');
     assert.equal(maryPayload.content, 'Estoque: 5.000 R$', 'Variável da lojinha resolvida no envio');
-    const upload = (body, type) => fetch(`${base}/api/dashboard/guilds/${MARY_GUILD_ID}/mary/upload`, { method: 'POST', headers: { Cookie: maryCookie, 'X-Pyxie-Panel': '1', 'Content-Type': type }, body });
+    const upload = (body, type) => fetch(`${base}/api/dashboard/guilds/${STORE_G}/mary/upload`, { method: 'POST', headers: { Cookie: maryCookie, 'X-Pyxie-Panel': '1', 'Content-Type': type }, body });
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a5c2b5e10000000049454e44ae426082', 'hex');
     maryRes = await upload(png, 'image/png');
     assert.equal(maryRes.status, 200, 'PNG de verdade é aceito');
-    assert.match((await maryRes.json()).url, /\/api\/mary\/media\/mary_\w+\.png$/);
+    assert.match((await maryRes.json()).url, /\/api\/store\/media\/600000000000000006\/store_\w+\.png$/, 'Imagem na pasta do próprio servidor');
     assert.equal((await upload(Buffer.from('<script>alert(1)</script>'), 'image/png')).status, 400, 'Arquivo que não é imagem é recusado');
     // Q133: acima de 8 MB vira "file_too_large" (antes caía no 500 "Erro interno").
     const big = await upload(Buffer.alloc(8 * 1024 * 1024 + 10), 'image/png');
     assert.equal(big.status, 413);
     assert.equal((await big.json()).error, 'file_too_large');
-    console.log('  ✅ 4b. Telas da Mary: zona, canais conferidos, modelos, botões da lojinha e upload seguro.');
+    console.log('  ✅ 4b. Estúdio de Loja: extra, canais conferidos, modelos, botões da lojinha e upload seguro.');
 
     // 5. Permissão conferida ao vivo: perdeu o cargo, perdeu o acesso.
     live.members[`${GUILD_A}:${ADMIN_A}`].isAdmin = false;

@@ -167,7 +167,6 @@ const COMMAND_ICONS = {
   sixseven: 'https://cdn.discordapp.com/emojis/1551356116481482754.gif',
   admin: 'https://cdn.discordapp.com/emojis/1551356439736352878.png',
   gamepass: 'https://cdn.discordapp.com/emojis/1548444225635483672.png',
-  'py-gamepass': 'https://cdn.discordapp.com/emojis/1548444225635483672.png',
   giveaway: 'https://cdn.discordapp.com/emojis/1548444204202459136.gif',
   sorteio: 'https://cdn.discordapp.com/emojis/1548444204202459136.gif',
   'py-giveaway': 'https://cdn.discordapp.com/emojis/1548444204202459136.gif',
@@ -578,17 +577,6 @@ const COMMAND_CATEGORY_MAP = {
   'py-termos': 'utilidades',
   regras: 'utilidades',
   'py-regras': 'utilidades',
-  mary: 'utilidades',
-  'py-mary': 'utilidades',
-  'estudio-mary': 'utilidades',
-  'py-estudio-mary': 'utilidades',
-  'mary-studio': 'utilidades',
-  'py-mary-studio': 'utilidades',
-  'py-mary-edit-context': 'utilidades',
-  gamepass: 'utilidades',
-  'py-gamepass': 'utilidades',
-  'checar-gamepass': 'utilidades',
-  'check-gamepass': 'utilidades',
   sorteio: 'utilidades',
   'py-sorteio': 'utilidades',
   giveaway: 'utilidades',
@@ -739,10 +727,9 @@ function getHelpModules(customCommands = null, source = null) {
         'Comando da Pyxie';
     }
 
-    // Zonas (plano 5.1): comandos da Mary nunca aparecem; os da Cringelândia aparecem marcados (é vitrine do servidor).
-    const { CRINGELANDIA_GUILD_ID, MARY_GUILD_ID } = require('../config/scopes');
+    // Zonas (plano 5.1): os comandos da Cringelândia aparecem marcados (é vitrine do servidor).
+    const { CRINGELANDIA_GUILD_ID } = require('../config/scopes');
     const scope = Array.isArray(cmd.guildScope) ? cmd.guildScope.map(String) : [];
-    if (scope.includes(MARY_GUILD_ID)) continue;
     const cringelandiaOnly = scope.length === 1 && scope[0] === CRINGELANDIA_GUILD_ID;
     if (cringelandiaOnly) desc = `${desc} · ${t('help.cringelandiaTag', source)}`;
 

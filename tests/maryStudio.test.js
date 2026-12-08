@@ -20,7 +20,8 @@ const maryStudioModule = require('../src/modules/mary-studio/index');
 const maryDashboard = require('../src/modules/mary-studio/maryDashboard');
 const studioConvert = require('../src/modules/mary-studio/studioConvert');
 const studioStore = require('../src/services/messageStudioStore');
-const { MARY_GUILD_ID } = require('../src/config/scopes');
+// Servidor qualquer com a lojinha (a zona da Mary acabou: o servidor dela foi excluído).
+const MARY_GUILD_ID = '600000000000000006';
 const buttonActionHandler = require('../src/modules/mary-studio/handlers/buttonActionHandler');
 const reviewHandler = require('../src/modules/mary-studio/handlers/reviewHandler');
 const { COMMAND_CATEGORY_MAP } = require('../src/commands/commandHelpers');
@@ -29,11 +30,19 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
 (async () => {
   try {
     // =========================================================================
-    // 1. QUEM PODE USAR AS AÇÕES DA MARY NO DISCORD (securityGuard.js)
+    // 1. QUEM OPERA A LOJINHA NO DISCORD (securityGuard.js)
     // =========================================================================
-    console.log('  🔒 1. Testando quem pode usar as ações da Mary...');
+    console.log('  🔒 1. Testando quem opera a lojinha...');
 
-    assert.equal(securityGuard.isAuthorizedUser(securityGuard.MARY_DISCORD_ID), true, 'Mary deve ser autorizada');
+    assert.equal(securityGuard.MARY_DISCORD_ID, undefined, 'A Mary não tem mais passe próprio');
+    assert.equal(securityGuard.isAuthorizedUser('1463644930080637140'), false, 'Conta da Mary sem passe especial');
+    const perms = (...ok) => ({ permissions: { has: (p) => ok.includes(p) } });
+    const { PermissionFlagsBits: PF } = require('discord.js');
+    assert.equal(securityGuard.isStoreStaff('999999999999999999', perms(PF.ManageMessages)), true, 'Quem gerencia mensagens é equipe');
+    assert.equal(securityGuard.isStoreStaff('999999999999999999', perms(PF.ManageGuild)), true, 'Quem gerencia o servidor é equipe');
+    assert.equal(securityGuard.isStoreStaff('999999999999999999', perms()), false, 'Membro comum não é equipe');
+    assert.equal(securityGuard.isStoreStaff('999999999999999999', null), false, 'Sem membro, não é equipe');
+    assert.equal(securityGuard.isStoreStaff(securityGuard.OWNER_SNOWFLAKE, null), true, 'Dono da Pyxie é equipe');
     assert.equal(securityGuard.isAuthorizedUser(securityGuard.OWNER_SNOWFLAKE), true, 'Owner deve ser autorizado');
     assert.equal(securityGuard.isAuthorizedUser('999999999999999999'), false, 'Usuário estranho deve ser bloqueado');
     assert.equal(securityGuard.isAuthorizedUser(''), false, 'ID vazio deve ser bloqueado');
@@ -47,9 +56,9 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     const legacyRoute = routes.find((r) => Array.isArray(r.p) && r.p.includes('/mary'));
     let redirectedTo = null;
     legacyRoute.h({}, { setHeader: () => {}, redirect: (code, url) => { redirectedTo = url; } });
-    assert.ok(/^\/dashboard#\/guild\/\d+\/maryStore$/.test(redirectedTo), '/mary redireciona para a Lojinha do painel');
+    assert.equal(redirectedTo, '/dashboard', '/mary redireciona para o painel');
 
-    console.log('  ✅ 1. Acesso da Mary e do dono, sem link mágico, e endereços antigos redirecionados.');
+    console.log('  ✅ 1. Equipe da loja por permissão do servidor, sem link mágico, e endereços antigos redirecionados.');
 
     // =========================================================================
     // 2. CICLO DE VIDA E ZERO MEMORY LEAK NO MODULEMANAGER
@@ -80,15 +89,15 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     console.log('  ✅ 2. Ciclo de vida modular e ausência de memory leaks validados com sucesso.');
 
     // =========================================================================
-    // 3. DESCOBERTA DINÂMICA DO SERVIDOR DA MARY (Guild ID Dinâmico)
+    // 3. SERVIDOR DO ARQUIVO LEGADO (sem caçar o servidor da Mary)
     // =========================================================================
-    console.log('  🔍 3. Testando descoberta automática do servidor da Mary...');
+    console.log('  🔍 3. Testando o servidor do arquivo legado...');
 
     const mockGuilds = new Map();
     const guildOther = { id: 'guild_random_111', ownerId: '999999999', members: { cache: new Map() } };
     const guildMary = {
       id: 'guild_mary_roblox_777',
-      ownerId: securityGuard.MARY_DISCORD_ID,
+      ownerId: '1463644930080637140',
       members: { cache: new Map() },
     };
 
@@ -101,14 +110,15 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     };
 
     maryStudioManager.init(mockDiscordClient, mockCtx);
-    const discovered = maryStudioManager.discoverGuild();
-    assert.ok(discovered, 'Deve descobrir o servidor da Mary');
-    assert.equal(discovered.id, 'guild_mary_roblox_777', 'Deve vincular ao servidor onde Mary é proprietária');
+    assert.equal(maryStudioManager.discoverGuild(), null, 'Não adota servidor só porque a conta da Mary é dona dele');
+    assert.equal(maryStudioManager.loadConfig().guildId ?? null, null, 'Nada é gravado no arquivo legado');
 
-    const loadedCfg = maryStudioManager.loadConfig();
-    assert.equal(loadedCfg.guildId, 'guild_mary_roblox_777', 'Deve persistir guildId no arquivo de configuração');
+    const legacyCfg = maryStudioManager.loadConfig();
+    maryStudioManager.saveConfig({ ...legacyCfg, guildId: guildOther.id });
+    assert.equal(maryStudioManager.discoverGuild()?.id, guildOther.id, 'Usa o servidor já gravado, se a Pyxie estiver nele');
+    maryStudioManager.saveConfig({ ...legacyCfg, guildId: null });
 
-    console.log('  ✅ 3. Descoberta dinâmica de Guild ID validada com 100% de sucesso.');
+    console.log('  ✅ 3. Arquivo legado sem descoberta automática pela conta da Mary.');
 
     // =========================================================================
     // 4. CALCULADORA ROBLOX 30% E GERADOR PIX EMV (robloxHelper.js)
@@ -272,6 +282,8 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
       },
     };
 
+    // O arquivo legado precisa apontar um servidor (antes caía no da Mary, que foi excluído).
+    maryStudioManager.saveConfig({ ...maryStudioManager.loadConfig(), guildId: guildMary.id });
     const patchResult = await maryStudioManager.updateLocalProfile(null, {
       nick: 'Pyxie [🟢 Loja ON]',
       bio: 'Lojinha da Mary • Robux com entrega rápida!',
@@ -298,13 +310,8 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     assert.equal(restPatchCalled.data.body.avatar, null, 'Reset deve enviar null para avatar no Discord');
     assert.equal(restPatchCalled.data.body.banner, null, 'Reset deve enviar null para banner no Discord');
 
-    // Central rápida (/py-mary): link para a Lojinha no painel, sem link mágico
-    const { buildQuickHubView } = require('../src/modules/mary-studio/commands/pyMaryStudio');
-    const quickHubView = buildQuickHubView(securityGuard.MARY_DISCORD_ID, { user: { id: securityGuard.MARY_DISCORD_ID } });
-    const hubLink = quickHubView.components[0].components[0].toJSON().url;
-    assert.match(hubLink, /\/dashboard#\/guild\/\d+\/maryStore$/, 'O botão abre a Lojinha no painel (login com Discord)');
-    assert.ok(!quickHubView.components.some((row) => row.components.some((c) => c.toJSON().custom_id === 'mary_quick:logout_all')), 'Sem botão de sessões do app antigo');
-    assert.equal(buildQuickHubView('999999999999999999', {}).ephemeral, true, 'Estranho recebe só o aviso de acesso negado');
+    // A central /py-mary existia só no servidor da Mary (excluído).
+    assert.deepEqual(maryStudioModule.commands, [], 'Lojinha sem comandos de barra');
 
     console.log('  ✅ 7. Isolamento de Feature Flags e atualização do Perfil Local (@me) com Foto, Banner e Bio validados.');
 
@@ -325,19 +332,14 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     // =========================================================================
     console.log('  🌐 9. Testando Paridade Bilíngue e Mapeamento de Comandos...');
 
-    assert.ok(TRANSLATIONS.pt.mary, 'TRANSLATIONS.pt deve conter chave mary');
-    assert.ok(TRANSLATIONS.en.mary, 'TRANSLATIONS.en deve conter chave mary');
-    assert.deepEqual(Object.keys(TRANSLATIONS.pt.mary).sort(), Object.keys(TRANSLATIONS.en.mary).sort(), 'Mesmas chaves mary em pt e en');
-    for (const key of Object.keys(TRANSLATIONS.pt.mary)) {
-      const vars = (txt) => (txt.match(/\{\w+\}/g) || []).sort().join(',');
-      assert.equal(vars(TRANSLATIONS.pt.mary[key]), vars(TRANSLATIONS.en.mary[key]), `Placeholders iguais em mary.${key}`);
+    // Textos e mapa dos comandos do servidor da Mary saíram junto com ele.
+    assert.equal(TRANSLATIONS.pt.mary, undefined, 'Sem textos da central /py-mary (pt)');
+    assert.equal(TRANSLATIONS.en.mary, undefined, 'Sem textos da central /py-mary (en)');
+    for (const name of ['mary', 'py-mary', 'py-mary-edit-context', 'gamepass', 'py-gamepass']) {
+      assert.ok(!(name in COMMAND_CATEGORY_MAP), `${name} fora do mapa de categorias`);
     }
 
-    assert.ok('mary' in COMMAND_CATEGORY_MAP, 'mary deve estar mapeado em COMMAND_CATEGORY_MAP');
-    assert.ok('py-mary' in COMMAND_CATEGORY_MAP, 'py-mary deve estar mapeado em COMMAND_CATEGORY_MAP');
-    assert.ok('py-mary-edit-context' in COMMAND_CATEGORY_MAP, 'py-mary-edit-context deve estar mapeado em COMMAND_CATEGORY_MAP');
-
-    console.log('  ✅ 9. Paridade bilíngue e mapeamento de comandos validados.');
+    console.log('  ✅ 9. Textos e mapa dos comandos removidos junto com o servidor da Mary.');
 
     // =========================================================================
     // 10. FERRAMENTAS ROBUX: INSPETOR DE GAMEPASS, CÁLCULO INVERSO E VOUCH
@@ -351,15 +353,10 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     assert.equal(robloxHelper.extractGamepassId('https://www.roblox.com/game-pass/12345678/vip'), '12345678', 'Deve extrair ID de URL Roblox');
     assert.equal(robloxHelper.extractGamepassId('987654321'), '987654321', 'Deve aceitar ID numérico puro');
 
-    // 10.2 Mock de Gamepass Inspection
-    const pyGamepassCmd = require('../src/modules/mary-studio/commands/pyGamepass');
-    assert.ok(pyGamepassCmd.data, 'Comando py-gamepass deve possuir dados SlashCommandBuilder');
-    assert.equal(pyGamepassCmd.name, 'py-gamepass');
-    assert.ok(pyGamepassCmd.aliases.includes('gamepass'), 'Deve conter alias gamepass');
-    assert.ok('gamepass' in COMMAND_CATEGORY_MAP, 'gamepass deve estar mapeado em COMMAND_CATEGORY_MAP');
-    assert.ok('py-gamepass' in COMMAND_CATEGORY_MAP, 'py-gamepass deve estar mapeado em COMMAND_CATEGORY_MAP');
+    // 10.2 O /py-gamepass existia só no servidor da Mary (excluído); o inspetor segue no painel.
+    assert.ok(!fs.existsSync(path.join(__dirname, '..', 'src', 'modules', 'mary-studio', 'commands', 'pyGamepass.js')), '/py-gamepass removido');
 
-    console.log('  ✅ 10. Inspetor de Gamepass, Cálculo Inverso e Mapeamento validados com sucesso.');
+    console.log('  ✅ 10. Cálculo inverso e extração de Gamepass validados.');
 
     // =========================================================================
     // 11. PERSISTÊNCIA ATÔMICA, REAPLICAÇÃO DE AÇÕES E CICLO DE AVALIAÇÃO
@@ -367,7 +364,7 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     console.log('  💾 11. Testando Persistência Atômica, Reaplicação de Ações e Ciclo de Avaliação...');
 
     // 11.1 Persistência de Nickname e Status
-    await maryStudioManager.updateLocalProfile('1557399041443111025', {
+    await maryStudioManager.updateLocalProfile(null, {
       nick: '🎀 Pyxie Oficial',
       bio: 'Atendimento Robux 24/7',
       statusLoja: 'online',
@@ -397,6 +394,7 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
         cache: new Map([['1557399041443111025', testGuildMe]]),
       },
     };
+    maryStudioManager.saveConfig({ ...maryStudioManager.loadConfig(), guildId: '1557399041443111025' });
     maryStudioManager.discoverGuild();
     assert.equal(nickSetOnGuild, '🎀 Pyxie Oficial', 'discoverGuild deve reaplicar automaticamente o nick persistido no servidor');
 

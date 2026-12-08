@@ -10,9 +10,8 @@ Nada está pronto se existir só no código do bot. Toda entrega precisa aparece
 
 - Login com Discord (escopos `identify guilds`), sessão em `data/panelSessions.json`, cookie assinado com `PANEL_SECRET`. Sem segredo, o painel recusa tudo.
 - Papéis em `src/services/panelAccess.js`, conferidos ao vivo pelo bot (`src/services/botBridge.js`) a cada pedido:
-  - dono da Pyxie: Cringelândia, servidor da Mary e área global (saúde, lista pública de servidores, erros, módulos). Nos outros servidores, só se for admin lá, como qualquer pessoa. A lista de servidores mostra só dados públicos (nome, ID, dono, membros, descrição) e não dá acesso a nada;
+  - dono da Pyxie: Cringelândia e área global (saúde, lista pública de servidores, erros, módulos). Nos outros servidores, só se for admin lá, como qualquer pessoa. A lista de servidores mostra só dados públicos (nome, ID, dono, membros, descrição) e não dá acesso a nada;
   - Cringelândia: só o dono;
-  - servidor da Mary: só a Mary e o dono;
   - outros servidores: dono da guild ou `Administrator`, com whitelist opcional (`data/guilds/<id>/panelAccess.json`).
 - O backend recusa o que a tela esconde. Pedidos que mudam algo exigem o cabeçalho `X-Pyxie-Panel: 1`.
 - Uma seção nova só entra em `getSections()` quando a tela e a API dela existem (política zero-mock).
@@ -20,7 +19,7 @@ Nada está pronto se existir só no código do bot. Toda entrega precisa aparece
 ## Ao criar ou mudar algo
 
 - **Módulo (`src/modules/<id>/`):** ciclo de vida com `ctx.registerListener`, `ctx.registerCron`, `ctx.registerInterval`; agendadores só no processo do bot (`ctx.isBotProcess`); `README.md` obrigatório; aparece em Módulos (global) do painel.
-- **Comando:** registrar em `COMMAND_CATEGORY_MAP`, escopo certo (`guildScope` com IDs de `src/config/scopes.js`), textos PT/EN. Comandos da Mary nunca aparecem na ajuda/site; os da Cringelândia aparecem marcados.
+- **Comando:** registrar em `COMMAND_CATEGORY_MAP`, escopo certo (`guildScope` com IDs de `src/config/scopes.js`), textos PT/EN. Os da Cringelândia aparecem marcados na ajuda/site.
 - **Configuração por servidor:** tela no painel, guardada em `data/guilds/<guildId>/` com escrita atômica.
 - **Rotas web:** `robots.txt` com `Disallow` para `/admin`, `/dashboard`, `/api/dashboard/`, `/auth/`, `/mary`.
 

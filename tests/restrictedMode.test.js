@@ -56,7 +56,7 @@ for (const dir of fs.readdirSync(modulesDir)) {
 rm.registerSkippedModule({ id: 'hyperfokus', commands: [{ name: 'py-add' }, { data: { name: 'py-concluir' } }] });
 assert.equal(rm.shouldBlockCommand('py-concluir', undefined, ON), true, 'comando de módulo pausado bloqueado');
 assert.equal(rm.shouldBlockCommand('add', undefined, ON), true, 'vale sem o py- também');
-assert.equal(rm.shouldBlockCommand('py-mary', undefined, ON), false, 'loja da Mary segue funcionando');
+assert.equal(rm.shouldBlockCommand('py-termos', undefined, ON), false, 'utilidades seguem funcionando');
 console.log('  ✅ 4. Módulos de progresso pausados; os demais sobem.');
 
 // 5. Aviso bilíngue, sem menções.

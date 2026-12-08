@@ -36,7 +36,7 @@ class TicketHandler {
     const config = this.manager.loadConfig(interaction.guildId);
     if (!config.featureFlags?.ticketModule) {
       return interaction.reply({
-        content: '💬 O sistema de tickets está temporariamente desativado no painel. Chame a Mary diretamente!',
+        content: '💬 O sistema de tickets está temporariamente desativado no painel. Chame a equipe da loja diretamente!',
         ephemeral: true,
       });
     }
@@ -70,15 +70,6 @@ class TicketHandler {
           PermissionFlagsBits.SendMessages,
           PermissionFlagsBits.AttachFiles,
           PermissionFlagsBits.ReadMessageHistory,
-        ],
-      },
-      {
-        id: securityGuard.MARY_DISCORD_ID,
-        allow: [
-          PermissionFlagsBits.ViewChannel,
-          PermissionFlagsBits.SendMessages,
-          PermissionFlagsBits.AttachFiles,
-          PermissionFlagsBits.ManageMessages,
         ],
       },
     ];
@@ -131,7 +122,7 @@ class TicketHandler {
           '2. O link da sua **Gamepass** ou seu **@nick do Roblox**;',
           '3. O comprovante do PIX assim que efetuar o pagamento.',
           '',
-          'A Mary ou alguém da equipe já foi notificada e atenderá você em breve!',
+          'A equipe da loja já foi avisada e atenderá você em breve!',
         ].join('\n'))
         .setFooter({ text: '🎀 Mary Store • Pedido Seguro' })
         .setTimestamp();
@@ -154,7 +145,7 @@ class TicketHandler {
         }
       }
 
-      // Linhas de Ações do Ticket (Macros para a Mary e ações para o cliente)
+      // Linhas de Ações do Ticket (macros para a equipe e ações para o cliente)
       const maryMacroRow1 = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId(`mary_ticket:macro:saudacao:${ticketId}`)
@@ -190,7 +181,7 @@ class TicketHandler {
       );
 
       await ticketChannel.send({
-        content: `<@${interaction.user.id}> <@${securityGuard.MARY_DISCORD_ID}>`,
+        content: `<@${interaction.user.id}>`,
         embeds: [initialEmbed],
         components: [maryMacroRow1, maryMacroRow2],
       });
@@ -201,7 +192,7 @@ class TicketHandler {
     } catch (err) {
       console.error('[TicketHandler] Erro ao criar ticket:', err);
       return interaction.editReply({
-        content: '❌ Ocorreu um erro ao criar a sala de atendimento. Avise a Mary no canal geral!',
+        content: '❌ Ocorreu um erro ao criar a sala de atendimento. Avise a equipe no canal geral!',
       });
     }
   }
@@ -212,13 +203,13 @@ class TicketHandler {
     const subAction = parts[2];
     const ticketId = parts[3] || parts[2];
 
-    const isStaff = securityGuard.isAuthorizedUser(interaction.user.id);
+    const isStaff = securityGuard.isStoreStaff(interaction.user.id, interaction.member);
 
-    // 1. Macros exclusivas da Mary
+    // 1. Macros exclusivas da equipe
     if (action === 'macro') {
       if (!isStaff) {
         return interaction.reply({
-          content: '🔒 Apenas a Mary e a equipe de atendimento podem utilizar as respostas rápidas.',
+          content: '🔒 Só a equipe de atendimento pode usar as respostas rápidas.',
           ephemeral: true,
         });
       }
@@ -256,7 +247,7 @@ class TicketHandler {
     // 3. Robux Entregues
     if (action === 'deliver') {
       if (!isStaff) {
-        return interaction.reply({ content: '🔒 Apenas a Mary pode confirmar a entrega.', ephemeral: true });
+        return interaction.reply({ content: '🔒 Só a equipe da loja pode confirmar a entrega.', ephemeral: true });
       }
 
       const config = this.manager.loadConfig(interaction.guildId);

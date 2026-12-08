@@ -11,10 +11,11 @@ process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-storef
 const store = require('../src/services/storeProducts');
 const storefront = require('../src/modules/mary-studio/storefront');
 const alerts = require('../src/modules/mary-studio/storeAlerts');
-const { MARY_GUILD_ID } = require('../src/config/scopes');
+const addons = require('../src/services/guildAddons');
 
-// A zona da Mary sempre pode usar a lojinha (o extra `lojinha` é o outro caminho).
-const G = String(MARY_GUILD_ID);
+// Só o extra `lojinha` libera a loja (a zona da Mary acabou com o servidor dela).
+const G = '445566778899001122';
+addons.grant(G, 'lojinha', { months: 1, source: 'test' });
 const BUYER = '987654321098765432';
 const OTHER = '112233445566778899';
 

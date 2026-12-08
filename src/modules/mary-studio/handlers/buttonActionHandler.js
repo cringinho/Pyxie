@@ -9,7 +9,6 @@ const {
 } = require('discord.js');
 
 const robloxHelper = require('../utils/robloxHelper');
-const { MARY_GUILD_ID } = require('../../../config/scopes');
 const { canUseStore } = require('../storeAccess');
 
 class ButtonActionHandler {
@@ -27,7 +26,7 @@ class ButtonActionHandler {
     }
   }
 
-  // Os botões da lojinha valem na zona Mary ou em servidores com o extra `lojinha`.
+  // Os botões da lojinha valem nos servidores com o extra `lojinha`.
   isMaryGuild(guildId) {
     return canUseStore(guildId);
   }
@@ -109,7 +108,7 @@ class ButtonActionHandler {
         return this.manager.ticketHandler.openTicket(interaction);
       }
       return interaction.reply({
-        content: '🎫 Para realizar seu pedido, entre em contato direto com a Mary ou a equipe de atendimento.',
+        content: '🎫 Para realizar seu pedido, fale com a equipe de atendimento.',
         ephemeral: true,
       });
     }
@@ -178,7 +177,7 @@ class ButtonActionHandler {
 
     // Fallback genérico se não achou configuração detalhada
     return interaction.reply({
-      content: '✨ Você tocou em uma ação da lojinha da Mary!',
+      content: '✨ Você tocou em uma ação da lojinha!',
       ephemeral: true,
     });
   }

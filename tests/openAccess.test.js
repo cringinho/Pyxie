@@ -97,9 +97,9 @@ const { SEO_CONFIG, getLocalizedHtml } = require('../src/utils/seoRenderer');
   console.log('  ✅ 5. Links importantes (Discord, Roblox, Shopee, blog, site e contato) em PT/EN.');
 
   // 6. Pyxie privada: sem autorização nem plano free; casa e vitalícios ficam
-  const { CRINGELANDIA_GUILD_ID, MARY_GUILD_ID } = require('../src/config/scopes');
+  const { CRINGELANDIA_GUILD_ID } = require('../src/config/scopes');
   assert.equal(privateAccess.isAuthorized(CRINGELANDIA_GUILD_ID), true);
-  assert.equal(privateAccess.isAuthorized(MARY_GUILD_ID), true);
+  assert.equal(privateAccess.isAuthorized('1557399041443111025'), false, 'servidor da Mary (excluído) não é mais da casa');
   assert.equal(privateAccess.isAuthorized(A), true, 'vitalício autorizado');
   assert.equal(privateAccess.isAuthorized('700000000000000099'), false, 'sem plano = sem acesso');
   const left = [];

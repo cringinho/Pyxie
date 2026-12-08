@@ -392,7 +392,7 @@ function V2Editor({ v2, buttons, onChange, t }) {
 // Botões da lojinha da Mary (calculadora, conferir nick, ticket, avaliação) só aparecem no servidor dela.
 const MARY_KINDS = ['calculator', 'roblox_check', 'ticket', 'review'];
 
-function ButtonEditor({ b, onChange, onRemove, t, roles, channels, tabs, zone }) {
+function ButtonEditor({ b, onChange, onRemove, t, roles, channels, tabs, hasStore }) {
   const set = (patch) => onChange({ ...b, ...patch });
   const setAction = (patch) => onChange({ ...b, action: { ...b.action, ...patch } });
   return (
@@ -405,7 +405,7 @@ function ButtonEditor({ b, onChange, onRemove, t, roles, channels, tabs, zone })
         label={t('studio.action')}
         value={b.action.type}
         onChange={(type) => onChange({ ...b, style: type === 'link' ? 'link' : b.style === 'link' ? 'primary' : b.style, action: type === 'mary' ? { type, kind: 'calculator' } : { type } })}
-        options={['link', 'role', 'modal', 'tab', 'silent', ...(zone === 'mary' || b.action.type === 'mary' ? ['mary'] : [])].map((v) => ({ value: v, label: t(`studio.actionType.${v}`) }))}
+        options={['link', 'role', 'modal', 'tab', 'silent', ...(hasStore || b.action.type === 'mary' ? ['mary'] : [])].map((v) => ({ value: v, label: t(`studio.actionType.${v}`) }))}
       />
       {b.action.type === 'mary' && (
         <Select
@@ -718,7 +718,7 @@ function RolePanelPresetCard({ t, guildId, onCreated }) {
 
 // ---------- Tela ----------
 
-export default function Studio({ t, guildId, guildName, isOwner, zone, openId }) {
+export default function Studio({ t, guildId, guildName, isOwner, hasStore, openId }) {
   const [list, setList] = useState(null);
   const [limits, setLimits] = useState(null);
   // Teto de mensagens cíclicas do plano (vem do servidor: planFeatures.periodicMessages).
@@ -759,7 +759,7 @@ export default function Studio({ t, guildId, guildName, isOwner, zone, openId })
         guildId={guildId}
         guildName={guildName}
         isOwner={isOwner}
-        zone={zone}
+        hasStore={hasStore}
         limits={limits}
         cycles={cycles}
         initial={editing}
@@ -804,7 +804,7 @@ export default function Studio({ t, guildId, guildName, isOwner, zone, openId })
   );
 }
 
-function Editor({ t, guildId, guildName, isOwner, zone, limits, cycles, initial, onClose }) {
+function Editor({ t, guildId, guildName, isOwner, hasStore, limits, cycles, initial, onClose }) {
   const [doc, setDoc] = useState(() => ({ ...emptyMessage(), ...initial, v2: initial.v2 || emptyMessage().v2 }));
   const [isNew] = useState(!initial.id);
   const [roles, setRoles] = useState([]);
@@ -970,7 +970,7 @@ function Editor({ t, guildId, guildName, isOwner, zone, limits, cycles, initial,
               roles={roles}
               channels={channels}
               tabs={doc.tabs}
-              zone={zone}
+              hasStore={hasStore}
               onChange={(nb) => set({ buttons: doc.buttons.map((x, j) => (j === i ? nb : x)) })}
               onRemove={() => set({ buttons: doc.buttons.filter((_, j) => j !== i) })}
             />

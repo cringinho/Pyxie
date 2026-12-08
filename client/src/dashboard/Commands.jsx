@@ -4,14 +4,13 @@ import { Badge, Button, Card, Notice, Spinner } from './ui';
 import { errorText } from './i18n';
 
 const CRINGELANDIA = '1453890868980482090';
-const MARY = '1557399041443111025';
 const CATEGORY_ORDER = ['economia', 'tarot', 'social', 'utilidades'];
 const STATUS_TONE = { on: 'green', module_off: 'muted', disabled: 'muted', classic: 'muted', route: 'violet', channel: 'violet' };
 const field = 'dash-field min-h-[40px] rounded-xl px-3 text-sm';
 
 function scopeLabel(t, scope) {
   if (!scope.length) return t('cmds.scope.all');
-  return scope.map((id) => (id === CRINGELANDIA ? t('zone.cringelandia') : id === MARY ? t('zone.mary') : id)).join(', ');
+  return scope.map((id) => (id === CRINGELANDIA ? t('zone.cringelandia') : id)).join(', ');
 }
 
 function CommandDiagnosticBox({ t, guildId, commands, channelList }) {

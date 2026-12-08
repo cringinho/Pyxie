@@ -1,4 +1,4 @@
-// E1b: os handlers do Estúdio de Loja só agem no servidor da Mary ou em quem tem o extra.
+// E1b: os handlers do Estúdio de Loja só agem em quem tem o extra (a zona da Mary acabou).
 // Sem isso, o listener de mensagens lia a config da Mary em QUALQUER servidor (o anti-link
 // chegava a apagar convites fora da Mary).
 const assert = require('node:assert/strict');
@@ -9,7 +9,6 @@ const path = require('node:path');
 console.log('🛡️ Testes do gate do Estúdio de Loja (handlers)...');
 process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-storegate-'));
 
-const { MARY_GUILD_ID } = require('../src/config/scopes');
 const addons = require('../src/services/guildAddons');
 const { canUseStore } = require('../src/modules/mary-studio/storeAccess');
 const buttonHandler = require('../src/modules/mary-studio/handlers/buttonActionHandler');
@@ -17,10 +16,10 @@ const stickyHandler = require('../src/modules/mary-studio/handlers/stickyAndFaqH
 
 const CLIENT = '123456789012345678';
 
-// 1. Mary sempre pode
-assert.equal(canUseStore(MARY_GUILD_ID), true);
-assert.equal(buttonHandler.isMaryGuild(MARY_GUILD_ID), true);
-console.log('  ✅ 1. Servidor da Mary continua liberado.');
+// 1. O antigo servidor da Mary (excluído) não tem passe livre
+assert.equal(canUseStore('1557399041443111025'), false);
+assert.equal(buttonHandler.isMaryGuild('1557399041443111025'), false);
+console.log('  ✅ 1. Antigo servidor da Mary sem passe livre.');
 
 // 2. Servidor sem extra não pode
 assert.equal(canUseStore(CLIENT), false);

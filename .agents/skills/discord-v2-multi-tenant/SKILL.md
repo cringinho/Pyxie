@@ -11,7 +11,7 @@ Ao criar ou modificar qualquer comando ou evento, classifique o escopo antes de 
 
 - **Global (produto público da Pyxie)**: comando em `src/commands/` ou em um módulo global de `src/modules/<id>/`. Registro global via `src/registerSlashCommands.js`. Cabeçalhos usam `interaction.guild?.name ?? 'Pyxie'`.
 - **Cringelândia**: lógica em `src/services/cringelandiaService.js` ou atrás de `guild.id === CRINGELANDIA_GUILD_ID`. Escopo configurado em `commandScopeManager.js` (`serverScope: 'cringelandia'`).
-- **Estúdio da Mary**: tudo dentro de `src/modules/mary-studio/`, registrado apenas na guild `MARY_DEFAULT_GUILD_ID`.
+- **Estúdio de Loja**: tudo dentro de `src/modules/mary-studio/`, liberado por servidor pelo extra `lojinha` (`storeAccess.canUseStore`). Não há mais guild da Mary para registrar comandos.
 
 Em todos os casos, siga o `AGENTS.md`:
 

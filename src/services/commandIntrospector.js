@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { COMMAND_CATEGORY_MAP, MODULE_METADATA } = require('../commands/commandHelpers');
 
-const { CRINGELANDIA_GUILD_ID, MARY_GUILD_ID: MARY_DEFAULT_GUILD_ID } = require('../config/scopes');
+const { CRINGELANDIA_GUILD_ID } = require('../config/scopes');
 
 // Comandos exclusivos do criador (Owner Only)
 const OWNER_COMMANDS = new Set([
@@ -75,19 +75,11 @@ function normalizeCommand(cmd, moduleId = 'core', moduleInfo = {}) {
     ? [...moduleInfo.guildScope]
     : [];
 
-  // Módulos com escopos nativos específicos
-  if (moduleId === 'mary-studio' && guildScope.length === 0) {
-    guildScope = [MARY_DEFAULT_GUILD_ID];
-  }
-
   const isCringelandiaExclusive =
     guildScope.length === 1 && guildScope.includes(CRINGELANDIA_GUILD_ID);
-  const isMaryExclusive =
-    moduleId === 'mary-studio' || (guildScope.length === 1 && guildScope.includes(MARY_DEFAULT_GUILD_ID));
 
   let discordScope = 'global';
   if (isCringelandiaExclusive) discordScope = 'cringelandia';
-  else if (isMaryExclusive) discordScope = 'mary-studio';
   else if (guildScope.length > 0) discordScope = 'guildScope';
 
   // Resolução de Restrições de Usuário
@@ -122,7 +114,6 @@ function normalizeCommand(cmd, moduleId = 'core', moduleInfo = {}) {
     descriptionEn: descEn,
     discordScope,
     isCringelandiaExclusive,
-    isMaryExclusive,
     guildScope,
     accessLevel,
     ownerOnly: isOwner,
@@ -253,5 +244,4 @@ module.exports = {
   OWNER_COMMANDS,
   GUILD_ONLY_COMMANDS,
   CRINGELANDIA_GUILD_ID,
-  MARY_DEFAULT_GUILD_ID,
 };

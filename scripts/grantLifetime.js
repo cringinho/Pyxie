@@ -19,7 +19,6 @@ const listOnly = args.includes('--list');
 
 const targets = new Map([
   [scopes.CRINGELANDIA_GUILD_ID, 'Cringelândia (servidor do dono)'],
-  [scopes.MARY_GUILD_ID, 'Mary (lojinha de Robux)'],
 ]);
 for (const arg of args.filter((a) => a.startsWith('--guild='))) {
   const id = arg.slice('--guild='.length).trim();

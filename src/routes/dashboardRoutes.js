@@ -36,9 +36,9 @@ function registerDashboardSection(section) {
   SECTION_REGISTRY.push(section);
 }
 
-// Telas do Estúdio de Loja: zona Mary OU servidor com o extra `lojinha` contratado.
+// Telas do Estúdio de Loja: só servidor com o extra `lojinha` contratado (a zona Mary acabou).
 for (const id of ['maryStore', 'maryTools', 'maryProfile']) {
-  registerDashboardSection({ id, zones: ['mary'], addon: 'lojinha' });
+  registerDashboardSection({ id, zones: [], addon: 'lojinha' });
 }
 registerDashboardSection({ id: 'hyperfokus', zones: ['cringelandia'], roles: ['owner'] });
 // Controle temporário de Natal & Ano Novo na Cringelândia (dono + admins).
@@ -164,7 +164,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
       const state = plans.getPlan(guildId);
       const plan = state.active ? state.plan : 'free';
       // Dono do painel e cortesias (founder/vitalício) não são barrados: quem vende é o dono.
-      const bypass = state.lifetime === true || result.role === 'owner' || result.zone === 'mary' || result.zone === 'cringelandia';
+      const bypass = state.lifetime === true || result.role === 'owner' || result.zone === 'cringelandia';
       if (!bypass && !planFeatures.canUse(plan, gated.feature)) {
         return res.status(403).json({
           success: false,
@@ -209,7 +209,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     const state = plans.getPlan(req.params.guildId);
     const plan = state.active ? state.plan : 'free';
     const { zone, role } = req.guildAccess || {};
-    const bypass = state.lifetime === true || role === 'owner' || zone === 'mary' || zone === 'cringelandia';
+    const bypass = state.lifetime === true || role === 'owner' || zone === 'cringelandia';
     if (bypass || planFeatures.canUse(plan, featureId)) return null;
     return { feature: featureId, requiredPlan: planFeatures.planFor(featureId), currentPlan: plan };
   }
@@ -329,15 +329,14 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     const planState = plans.getPlan(req.params.guildId);
     const plan = planState.active ? planState.plan : 'free';
     const allowed = getSections(req.guildAccess, req.params.guildId);
-    // Cortesias (dono do painel, vitalício, zona Mary e Cringelândia) não veem cadeado:
+    // Cortesias (dono do painel, vitalício e Cringelândia) não veem cadeado:
     // o backend também não as barra, e a tela tem de refletir o backend (AGENTS §10).
     const bypass =
       planState.lifetime === true ||
       req.guildAccess.role === 'owner' ||
-      req.guildAccess.zone === 'mary' ||
       req.guildAccess.zone === 'cringelandia';
     // Só ganha cadeado a tela que a compra do plano de fato libera NESTE servidor: telas
-    // de zona (Cringelândia, Mary) ou de extra (Lojinha) que o servidor não tem nem
+    // de zona (Cringelândia) ou de extra (Lojinha) que o servidor não tem nem
     // aparecem, porque assinar um plano não as liberaria (auditoria Q103).
     const lockedSections = bypass
       ? []
@@ -547,14 +546,13 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
   });
 
   router.put('/api/dashboard/guilds/:guildId/studio/:msgId', requireSession, requireGuild, requireMsgId, (req, res) => {
-    // Botões da lojinha (calculadora, ticket...) existem na zona Mary ou com o extra `lojinha`.
+    // Botões da lojinha (calculadora, ticket...) existem com o extra `lojinha`.
     const wantsStoreButtons = (Array.isArray(req.body?.buttons) ? req.body.buttons : []).some(
       (b) => b?.action?.type === 'mary'
     );
     const storeAllowed =
-      req.guildAccess.zone === 'mary' ||
-      (require('../services/guildAddons').isActive(req.params.guildId, 'lojinha') &&
-        require('../config/planAddons').isReadyForSale());
+      require('../services/guildAddons').isActive(req.params.guildId, 'lojinha') &&
+      require('../config/planAddons').isReadyForSale();
     if (wantsStoreButtons && !storeAllowed) {
       return res.status(403).json({ success: false, error: 'addon_required', addon: 'lojinha' });
     }
@@ -621,9 +619,8 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     }
   });
 
-  // ---------- Estúdio de Loja: zona Mary (Mary e dono) OU servidor com o extra `lojinha` ----------
+  // ---------- Estúdio de Loja: servidor com o extra `lojinha` ----------
   function requireMaryOrAddon(req, res, next) {
-    if (req.guildAccess.zone === 'mary') return next();
     const planAddons = require('../config/planAddons');
     const active = require('../services/guildAddons').isActive(req.params.guildId, 'lojinha');
     if (active && planAddons.isReadyForSale()) return next();

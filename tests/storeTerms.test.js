@@ -1,5 +1,5 @@
 // Aceite de termos do Estúdio de Loja: servidor de cliente não salva antes de aceitar;
-// a Mary (zona própria) não passa por isso.
+// o arquivo legado (chamada sem servidor, do tempo da Mary) não passa por isso.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -9,14 +9,14 @@ console.log('📜 Testes do aceite de termos do Estúdio de Loja...');
 process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-terms-'));
 
 const dashboard = require('../src/modules/mary-studio/maryDashboard');
-const { MARY_GUILD_ID } = require('../src/config/scopes');
+const LEGACY = null;
 
 const CLIENT = '123456789012345678';
 
 // 1. Mary não precisa aceitar nada
-const marySave = dashboard.saveStore(MARY_GUILD_ID, { estoqueRobux: 1000 }, {});
+const marySave = dashboard.saveStore(LEGACY, { estoqueRobux: 1000 }, {});
 assert.equal(marySave.ok, true, 'Mary salva normalmente');
-assert.equal(dashboard.getStore(MARY_GUILD_ID).requiresTerms, false);
+assert.equal(dashboard.getStore(LEGACY).requiresTerms, false);
 console.log('  ✅ 1. Mary continua sem exigência de termos.');
 
 // 2. Servidor de cliente é bloqueado sem aceite
@@ -37,7 +37,7 @@ console.log('  ✅ 3. Com aceite, salva e registra data/versão.');
 
 // 4. O estoque do cliente não vaza para a Mary
 assert.equal(dashboard.getStore(CLIENT).estoqueRobux, 500);
-assert.equal(dashboard.getStore(MARY_GUILD_ID).estoqueRobux, 1000);
+assert.equal(dashboard.getStore(LEGACY).estoqueRobux, 1000);
 console.log('  ✅ 4. Cada servidor mantém o próprio estoque.');
 
 // 5. Depois de aceito, os próximos salvamentos não exigem aceite de novo

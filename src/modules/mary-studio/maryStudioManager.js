@@ -6,11 +6,8 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  PermissionFlagsBits,
   REST,
 } = require('discord.js');
-
-const securityGuard = require('./utils/securityGuard');
 
 const DATA_DIR = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads', 'mary');
@@ -19,7 +16,6 @@ const MESSAGES_FILE = path.join(DATA_DIR, 'marySavedMessages.json');
 const STORE_FILE = path.join(DATA_DIR, 'maryStoreData.json');
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-const { MARY_GUILD_ID: MARY_DEFAULT_GUILD_ID } = require('../../config/scopes');
 
 class MaryStudioManager {
   constructor() {
@@ -50,7 +46,7 @@ class MaryStudioManager {
     // Garante pastas e arquivos iniciais
     this.ensureStorage();
 
-    // Tenta descobrir o servidor da Mary ao carregar
+    // Confere o servidor do arquivo legado ao carregar
     if (this.client) {
       if (this.client.isReady && this.client.isReady()) {
         this.discoverGuild();
@@ -98,10 +94,10 @@ class MaryStudioManager {
   }
 
   // --- ARMAZENAMENTO POR SERVIDOR (E1) ---
-  // A Mary continua no arquivo legado (data/maryStudioConfig.json). Servidores com o extra
-  // `lojinha` ganham o seu próprio diretório, sem enxergar nada da Mary.
+  // Chamada sem servidor cai no arquivo legado (data/maryStudioConfig.json), do tempo em que a
+  // loja era só da Mary (servidor excluído). Servidores com o extra `lojinha` têm diretório próprio.
   isMary(guildId) {
-    return !guildId || String(guildId) === String(MARY_DEFAULT_GUILD_ID);
+    return !guildId;
   }
 
   guildDir(guildId) {
@@ -156,7 +152,7 @@ class MaryStudioManager {
       };
     }
     return {
-      guildId: MARY_DEFAULT_GUILD_ID,
+      guildId: null,
       statusLoja: 'online', // 'online' | 'fila' | 'offline'
       localNick: '',
       localAvatarUrl: '',
@@ -259,43 +255,18 @@ class MaryStudioManager {
     return this.writeAtomic(this.storeFileFor(guildId), data);
   }
 
-  // --- DESCOBERTA DINÂMICA DO SERVIDOR DA MARY ---
+  // --- SERVIDOR DO ARQUIVO LEGADO ---
   discoverGuild() {
     if (!this.client?.guilds?.cache) return null;
     const config = this.loadConfig();
     let targetGuild = null;
 
-    // 1. Se já tem guildId válido no cache, mantém
+    // Só o guildId gravado no arquivo legado, se a Pyxie ainda estiver nele.
     if (config.guildId && this.client.guilds.cache.has(config.guildId)) {
       targetGuild = this.client.guilds.cache.get(config.guildId);
-    } else if (this.client.guilds.cache.has(MARY_DEFAULT_GUILD_ID)) {
-      // 2. Se a guild padrão da Mary está no cache
-      config.guildId = MARY_DEFAULT_GUILD_ID;
-      this.saveConfig(config);
-      targetGuild = this.client.guilds.cache.get(MARY_DEFAULT_GUILD_ID);
-    } else {
-      // 3. Busca guilds onde a Mary é dona ou tem permissão de Admin/ManageGuild
-      for (const guild of this.client.guilds.cache.values()) {
-        if (guild.ownerId === securityGuard.MARY_DISCORD_ID) {
-          targetGuild = guild;
-          break;
-        }
-        const member = guild.members?.cache?.get(securityGuard.MARY_DISCORD_ID);
-        if (
-          member &&
-          (member.permissions?.has(PermissionFlagsBits.Administrator) ||
-            member.permissions?.has(PermissionFlagsBits.ManageGuild))
-        ) {
-          targetGuild = guild;
-          break;
-        }
-      }
-
-      if (targetGuild) {
-        config.guildId = targetGuild.id;
-        this.saveConfig(config);
-      }
     }
+    // Antes caía no servidor da Mary (ou num em que ela fosse admin). O servidor foi excluído:
+    // sem guildId válido no arquivo legado, não há servidor a descobrir.
 
     if (targetGuild && config.localNick && targetGuild.members?.me) {
       if (targetGuild.members.me.nickname !== config.localNick) {
@@ -308,7 +279,7 @@ class MaryStudioManager {
 
   getGuild(guildId = null) {
     if (!this.client?.guilds?.cache) return null;
-    const targetId = guildId || this.loadConfig().guildId || MARY_DEFAULT_GUILD_ID;
+    const targetId = guildId || this.loadConfig().guildId;
     if (targetId && this.client.guilds.cache.has(targetId)) {
       return this.client.guilds.cache.get(targetId);
     }
@@ -316,10 +287,10 @@ class MaryStudioManager {
   }
 
   // --- RESOLUÇÃO DE VARIÁVEIS DINÂMICAS ---
-  // Também usadas pelo estúdio do painel (messageStudio.guildVars) nas mensagens do servidor da Mary.
-  getVariables(config = null) {
-    const cfg = config || this.loadConfig();
-    const store = this.loadStoreData();
+  // Também usadas pelo estúdio do painel (messageStudio.guildVars) nos servidores com a lojinha.
+  getVariables(config = null, guildId = null) {
+    const cfg = config || this.loadConfig(guildId);
+    const store = this.loadStoreData(guildId);
 
     let statusStr = '🟢 Online (Entrega Rápida)';
     if (cfg.statusLoja === 'fila') statusStr = '🟡 Atendimento em Fila';
@@ -332,7 +303,7 @@ class MaryStudioManager {
       avgScore = (sum / reviews.length).toFixed(1);
     }
 
-    const bio = cfg.localBio || 'Mary Store • Robux Oficial';
+    const bio = cfg.localBio || '';
     return {
       estoque: (Number(cfg.estoqueRobux) || 0).toLocaleString('pt-BR') + ' R$',
       preco_1k: 'R$ ' + (Number(cfg.preco1k) || 37.0).toFixed(2).replace('.', ','),
@@ -340,7 +311,7 @@ class MaryStudioManager {
       total_avaliacoes: String(reviews.length),
       nota_media: `${avgScore} ⭐`,
       pix_key: cfg.pixKey || 'Chave PIX não informada',
-      pix_name: cfg.pixName || 'MARY STORE',
+      pix_name: cfg.pixName || '',
       bio,
       descricao: bio,
     };
@@ -495,11 +466,11 @@ class MaryStudioManager {
     return null;
   }
 
-  // --- ATUALIZAÇÃO DO PERFIL LOCAL DA PYXIE NO SERVIDOR DA MARY ---
+  // --- ATUALIZAÇÃO DO PERFIL LOCAL DA PYXIE NO SERVIDOR DA LOJA ---
   async updateLocalProfile(guildId, { nick, avatar, banner, bio, statusLoja }) {
     // O perfil é do servidor que está sendo editado: carrega e grava no arquivo dele.
     const config = this.loadConfig(guildId);
-    const targetGuildId = guildId || config.guildId || MARY_DEFAULT_GUILD_ID;
+    const targetGuildId = guildId || config.guildId;
 
     if (statusLoja) {
       config.statusLoja = statusLoja;
@@ -588,10 +559,10 @@ class MaryStudioManager {
       res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.sendFile(full);
     });
-    // Endereços do estúdio antigo (favoritos, links mágicos velhos) caem na lojinha dentro do painel.
+    // Endereços do estúdio antigo da Mary (servidor excluído) caem no painel.
     app.get(['/mary', '/mary/auth/magic'], (req, res) => {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      return res.redirect(302, `/dashboard#/guild/${MARY_DEFAULT_GUILD_ID}/maryStore`);
+      return res.redirect(302, '/dashboard');
     });
   }
 

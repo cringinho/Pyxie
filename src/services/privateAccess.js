@@ -1,10 +1,10 @@
 // Pyxie privada: só fica em servidor que o dono autorizou (acesso vitalício por migração, chave ou
-// concessão manual). Sem autorização — nem "free" — ela sai sozinha. Cringelândia e Mary são sempre da casa.
+// concessão manual). Sem autorização — nem "free" — ela sai sozinha. A Cringelândia é sempre da casa.
 const plans = require('./guildPlans');
 const legacy = require('./legacyLifetime');
-const { CRINGELANDIA_GUILD_ID, MARY_GUILD_ID } = require('../config/scopes');
+const { CRINGELANDIA_GUILD_ID } = require('../config/scopes');
 
-const HOME_GUILDS = () => new Set([String(CRINGELANDIA_GUILD_ID), String(MARY_GUILD_ID)]);
+const HOME_GUILDS = () => new Set([String(CRINGELANDIA_GUILD_ID)]);
 
 /** O servidor tem permissão do dono para ter a Pyxie? */
 function isAuthorized(guildId, now = Date.now()) {

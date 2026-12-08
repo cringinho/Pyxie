@@ -2,7 +2,7 @@ const { dataDir: pyxieDataDir, dataPath: pyxieDataPath } = require('../utils/dat
 const fs = require('node:fs');
 const path = require('node:path');
 const { OWNER_SNOWFLAKE } = require('./adminAuth');
-const { getIntrospectedCommands, OWNER_COMMANDS, GUILD_ONLY_COMMANDS, CRINGELANDIA_GUILD_ID, MARY_DEFAULT_GUILD_ID } = require('./commandIntrospector');
+const { getIntrospectedCommands, OWNER_COMMANDS, GUILD_ONLY_COMMANDS, CRINGELANDIA_GUILD_ID } = require('./commandIntrospector');
 
 const SCOPES_FILE = pyxieDataPath( 'commandScopes.json');
 
@@ -54,16 +54,12 @@ function getAllCommandScopes() {
 
     const isCringelandiaExclusive =
       guildScope.includes(CRINGELANDIA_GUILD_ID) && guildScope.length === 1;
-    const isMaryExclusive =
-      cmd.moduleId === 'mary-studio' || (guildScope.includes(MARY_DEFAULT_GUILD_ID) && guildScope.length === 1);
 
     let discordScope = 'global';
     if (override.serverScope) {
       discordScope = override.serverScope;
     } else if (isCringelandiaExclusive) {
       discordScope = 'cringelandia';
-    } else if (isMaryExclusive) {
-      discordScope = 'mary-studio';
     } else if (guildScope.length > 0) {
       discordScope = 'guildScope';
     }
@@ -94,7 +90,6 @@ function getAllCommandScopes() {
       discordScope,
       serverScope: discordScope,
       isCringelandiaExclusive,
-      isMaryExclusive,
       guildScope,
       accessLevel,
       userScope: accessLevel,
@@ -132,8 +127,6 @@ function updateCommandScope(commandName, updates = {}) {
       scopeOverrides[canonicalName].guildScope = [];
     } else if (updates.serverScope === 'cringelandia') {
       scopeOverrides[canonicalName].guildScope = [CRINGELANDIA_GUILD_ID];
-    } else if (updates.serverScope === 'mary-studio') {
-      scopeOverrides[canonicalName].guildScope = [MARY_DEFAULT_GUILD_ID];
     }
   }
   if (Array.isArray(updates.guildScope)) {
@@ -267,7 +260,6 @@ module.exports = {
   simulateVisibility,
   isCommandAllowedInGuild,
   CRINGELANDIA_GUILD_ID,
-  MARY_DEFAULT_GUILD_ID,
   OWNER_COMMANDS,
   GUILD_ONLY_COMMANDS,
 };

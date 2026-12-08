@@ -13,14 +13,13 @@ assert(introspected.length >= 40, `Deve introspectar pelo menos 40 comandos, enc
 
 const moduleIds = new Set(introspected.map((c) => c.moduleId));
 assert(moduleIds.has('core'), 'Deve incluir comandos do núcleo (core)');
-assert(moduleIds.has('mary-studio'), 'Deve incluir comandos do Estúdio da Mary (mary-studio)');
 assert(moduleIds.has('seasonal'), 'Deve incluir comandos sazonais (seasonal)');
 assert(moduleIds.has('marriage'), 'Deve incluir comandos de matrimônio (marriage)');
 assert(moduleIds.has('museum'), 'Deve incluir comandos do museu (museum)');
 
-const maryCmd = introspected.find((c) => c.moduleId === 'mary-studio');
-assert(maryCmd, 'Comando do Estúdio da Mary deve estar presente');
-assert(maryCmd.isMaryExclusive, 'Comando da Mary deve ser reconhecido com escopo exclusivo da Mary');
+// O servidor da Mary foi excluído: a lojinha não registra mais comandos de barra.
+assert(!introspected.some((c) => c.moduleId === 'mary-studio'), 'A lojinha não tem comandos próprios');
+assert(!introspected.some((c) => 'isMaryExclusive' in c), 'Sem campo de zona da Mary');
 
 console.log(`    ✅ 1. ${introspected.length} comandos descobertos com sucesso em 6 módulos.`);
 

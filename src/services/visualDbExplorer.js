@@ -330,10 +330,10 @@ function queryPartition({ partition = 'users', page = 1, limit = 15, search = ''
       },
       {
         id: 'mary_studio',
-        name: 'Estúdio da Mary (SaaS)',
+        name: 'Estúdio de Loja (arquivo legado)',
         active: Boolean(mary.active ?? true),
-        status: '🟢 Ativo (Escopo: Mary Store)',
-        guildId: mary.guildId || require('../config/scopes').MARY_GUILD_ID,
+        status: '🟢 Ativo (extra lojinha)',
+        guildId: mary.guildId || null,
       },
       buildDungeonRecord(),
       buildHomeRecord(),

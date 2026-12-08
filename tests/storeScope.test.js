@@ -1,5 +1,5 @@
-// E1: os dados do Estúdio de Loja são por servidor. A Mary mantém o arquivo legado;
-// qualquer outro servidor grava no próprio diretório e nunca enxerga a Mary.
+// E1: os dados do Estúdio de Loja são por servidor. O arquivo legado (do tempo da Mary, chamada
+// sem servidor) fica separado; todo servidor grava no próprio diretório e nunca o enxerga.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -8,14 +8,15 @@ const path = require('node:path');
 console.log('🏬 Testes do armazenamento por servidor (Estúdio de Loja)...');
 process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-store-'));
 
-const { MARY_GUILD_ID } = require('../src/config/scopes');
+// Chamada sem servidor = arquivo legado.
+const LEGACY = null;
 const manager = require('../src/modules/mary-studio/maryStudioManager');
 
 const DATA = process.env.PYXIE_DATA_DIR;
 const OTHER = '123456789012345678';
 
-// 1. Mary mantém os padrões dela
-const maryCfg = manager.loadConfig(MARY_GUILD_ID);
+// 1. O legado mantém os padrões da Mary
+const maryCfg = manager.loadConfig(LEGACY);
 assert.equal(maryCfg.statusLoja, 'online');
 assert.equal(maryCfg.estoqueRobux, 25000);
 assert.equal(maryCfg.macros.length, 6, 'Mary mantém as macros dela');
@@ -32,7 +33,7 @@ console.log('  ✅ 2. Servidor novo nasce offline, sem estoque, sem PIX e sem ma
 
 // 3. Gravar no servidor novo não toca no arquivo da Mary
 manager.saveConfig({ ...fresh, estoqueRobux: 999, pixKey: 'chave-do-cliente' }, OTHER);
-const maryAfter = manager.loadConfig(MARY_GUILD_ID);
+const maryAfter = manager.loadConfig(LEGACY);
 const otherAfter = manager.loadConfig(OTHER);
 assert.equal(otherAfter.estoqueRobux, 999);
 assert.equal(otherAfter.pixKey, 'chave-do-cliente');
@@ -48,16 +49,16 @@ assert.ok(fs.existsSync(otherFile), 'arquivo do servidor novo existe');
 console.log('  ✅ 4. Cada servidor tem o seu próprio arquivo.');
 
 // 5. Tickets/avaliações também são por servidor
-const maryData = manager.loadStoreData(MARY_GUILD_ID);
+const maryData = manager.loadStoreData(LEGACY);
 assert.equal(Object.keys(maryData.tickets || {}).length, 0);
 manager.saveStoreData({ ...manager.loadStoreData(OTHER), tickets: { t1: { status: 'open' } } }, OTHER);
 assert.equal(Object.keys(manager.loadStoreData(OTHER).tickets).length, 1);
-assert.equal(Object.keys(manager.loadStoreData(MARY_GUILD_ID).tickets).length, 0, 'ticket do cliente não aparece na Mary');
+assert.equal(Object.keys(manager.loadStoreData(LEGACY).tickets).length, 0, 'ticket do cliente não aparece na Mary');
 console.log('  ✅ 5. Tickets e avaliações isolados por servidor.');
 
 // 6. Uploads vão para pastas diferentes e URLs diferentes
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(24, 1)]);
-const maryUpload = manager.saveUpload(png, MARY_GUILD_ID);
+const maryUpload = manager.saveUpload(png, LEGACY);
 const otherUpload = manager.saveUpload(png, OTHER);
 assert.equal(maryUpload.ok, true);
 assert.ok(maryUpload.url.includes('/api/mary/media/'), 'Mary mantém a rota legada');

@@ -376,11 +376,11 @@ function resolveText(text, ctx = {}) {
     .replace(/\{([a-z0-9_]+)\}/g, (m, k) => (ctx.vars && Object.prototype.hasOwnProperty.call(ctx.vars, k) ? ctx.vars[k] : m));
 }
 
-// Variáveis próprias de um servidor ({estoque}, {preco_1k}... na lojinha da Mary).
+// Variáveis próprias de um servidor ({estoque}, {preco_1k}... nos servidores com a lojinha).
 function guildVars(guildId) {
-  if (String(guildId) !== require('../config/scopes').MARY_GUILD_ID) return null;
   try {
-    return require('../modules/mary-studio/maryStudioManager').getVariables();
+    if (!guildId || !require('../modules/mary-studio/storeAccess').canUseStore(guildId)) return null;
+    return require('../modules/mary-studio/maryStudioManager').getVariables(null, String(guildId));
   } catch (_) {
     return null;
   }
