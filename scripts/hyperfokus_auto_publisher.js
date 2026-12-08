@@ -7,6 +7,10 @@
  * `POST /api/hyperfokus/agent/publish` (publicando como Pyxie + IndexNow + Pinterest + #radar)
  * e atualiza a fila de forma atômica.
  *
+ * Anti-repetição: o item é reservado (`PUBLISHING`) e a fila é gravada ANTES de chamar a API;
+ * se a fila não puder ser gravada, nada é publicado. Falha da API volta o item para `PENDING`
+ * até MAX_ATTEMPTS tentativas; depois ele fica `FAILED` (sem repetir post a cada 15 min).
+ *
  * Uso:
  *   node scripts/hyperfokus_auto_publisher.js            # publica 1 artigo vencido por execução
  *   node scripts/hyperfokus_auto_publisher.js --dry-run  # apenas simula sem publicar
@@ -27,6 +31,9 @@ function loadQueue(queueFile = getQueueFile()) {
   return data;
 }
 
+const MAX_ATTEMPTS = 3;
+
+/** Grava a fila. writeJsonAtomic não lança: devolve false quando falha (disco cheio, permissão). */
 function saveQueue(data, queueFile = getQueueFile()) {
   return writeJsonAtomic(queueFile, data);
 }
@@ -62,7 +69,13 @@ async function runScheduledPublish({
   try {
     const articleStore = require('../src/modules/hyperfokus/articleStore');
     const existing = articleStore.getArticleBySlug(due.slug);
-    if (existing && existing.status === 'PUBLISHED' && existing.metadata?.radarAnnouncedAt) {
+    let inLedger = false;
+    try {
+      const radar = require('../src/modules/hyperfokus/radarBridge');
+      const announced = radar.readLedger().announced || {};
+      inLedger = Boolean(existing && (announced[`slug:${existing.slug}`] || announced[`id:${existing.id}`]));
+    } catch (_) {}
+    if (existing && existing.status === 'PUBLISHED' && (existing.metadata?.radarAnnouncedAt || inLedger)) {
       due.status = 'PUBLISHED';
       due.publishedAt = due.publishedAt || new Date(existing.publishedAt || nowMs).toISOString();
       due.publishedArticleId = existing.id;
@@ -81,38 +94,55 @@ async function runScheduledPublish({
     return { action: 'error', reason: 'missing_agent_token', slug: due.slug };
   }
 
+  // Reserva antes de publicar: sem fila gravada não há como garantir uma publicação só.
+  due.status = 'PUBLISHING';
+  due.attempts = (Number(due.attempts) || 0) + 1;
+  due.lastAttemptAt = new Date(nowMs).toISOString();
+  if (!saveQueue(queue, queueFile)) {
+    return { action: 'error', reason: 'queue_unwritable', slug: due.slug };
+  }
+
+  const giveBack = (reason, status) => {
+    due.status = due.attempts >= MAX_ATTEMPTS ? 'FAILED' : 'PENDING';
+    due.lastError = reason;
+    saveQueue(queue, queueFile);
+    return { action: 'error', reason, status, slug: due.slug, attempts: due.attempts, queueStatus: due.status };
+  };
+
   const endpoint = `${String(apiBaseUrl).replace(/\/+$/, '')}/api/hyperfokus/agent/publish`;
-  const resp = await fetchImpl(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Agent-Token': agentToken,
-    },
-    body: JSON.stringify({
-      title: due.title,
-      slug: due.slug,
-      seoTitle: due.seoTitle,
-      metaDescription: due.metaDescription,
-      contentMarkdown: due.contentMarkdown,
-      categoryTags: due.categoryTags,
-      coverImage: due.coverImage || null,
-      publishedAt: due.publishAt,
-      featured: Boolean(due.featured),
-      radarSummary: due.radarSummary || '',
-      announceRadar: due.announceRadar !== false,
-      metadata: {
-        ...(due.metadata || {}),
-        audience: due.audience || null,
+  let resp;
+  try {
+    resp = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Agent-Token': agentToken,
       },
-    }),
-  });
+      body: JSON.stringify({
+        title: due.title,
+        slug: due.slug,
+        seoTitle: due.seoTitle,
+        metaDescription: due.metaDescription,
+        contentMarkdown: due.contentMarkdown,
+        categoryTags: due.categoryTags,
+        coverImage: due.coverImage || null,
+        publishedAt: due.publishAt,
+        featured: Boolean(due.featured),
+        radarSummary: due.radarSummary || '',
+        announceRadar: due.announceRadar !== false,
+        metadata: {
+          ...(due.metadata || {}),
+          audience: due.audience || null,
+        },
+      }),
+    });
+  } catch (err) {
+    return giveBack(`network_${err?.code || 'error'}`, null);
+  }
 
   const body = await resp.json().catch(() => ({}));
   if (!resp.ok || !body.success) {
-    due.lastAttemptAt = new Date(nowMs).toISOString();
-    due.lastError = body.error || `http_${resp.status}`;
-    saveQueue(queue, queueFile);
-    return { action: 'error', reason: due.lastError, status: resp.status, slug: due.slug };
+    return giveBack(body.error || `http_${resp.status}`, resp.status);
   }
 
   due.status = 'PUBLISHED';
@@ -121,7 +151,10 @@ async function runScheduledPublish({
   due.publishedUrl = body.article?.url || null;
   due.radarMessageId = body.radar?.messageId || null;
   delete due.lastError;
-  saveQueue(queue, queueFile);
+  if (!saveQueue(queue, queueFile)) {
+    // Já publicado no site; o item segue PUBLISHING na fila e não é reenviado.
+    console.error('[HyperfokusAutoPublisher] Publicado, mas a fila não foi gravada como PUBLISHED.');
+  }
 
   return {
     action: 'published',
@@ -140,6 +173,8 @@ if (require.main === module) {
       slug: a.slug,
       audience: a.audience,
       status: a.status,
+      attempts: a.attempts || 0,
+      lastError: a.lastError || null,
       publishAt: a.publishAt,
       publishedUrl: a.publishedUrl || null,
     })), null, 2));
@@ -158,6 +193,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  MAX_ATTEMPTS,
   getQueueFile,
   loadQueue,
   saveQueue,

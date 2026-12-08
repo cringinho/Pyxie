@@ -626,7 +626,12 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
 
         pingWebSubHub().catch(() => {});
 
-        if (body.announceRadar !== false) {
+        // Só artigo novo (ou que acabou de sair da revisão) vai para o #radar. Reenvio de um artigo
+        // que já estava publicado é atualização: não anuncia de novo, a menos que peçam forceRadar.
+        const wasPublished = Boolean(existing && existing.status === 'PUBLISHED');
+        if (wasPublished && !body.forceRadar) {
+          radarResult = { sent: false, reason: 'already_published' };
+        } else if (body.announceRadar !== false) {
           radarResult = await radarBridge.announceToRadar(saved, {
             bridge,
             baseUrl,

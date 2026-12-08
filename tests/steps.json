@@ -99,7 +99,11 @@
     "node tests/restrictedMode.test.js",
     "node tests/homeLoja.test.js",
     "node tests/achadinhos.test.js",
+    "node tests/dynamicVoiceAndI18nEs.test.js",
+    "node tests/hyperfokusRadarOnce.test.js",
+    "node tests/partnershipAutoReply.test.js",
+    "node tests/sessionFixesAndIntegrations.test.js",
     "node scripts/smoke_all_commands.js"
   ],
-  "updatedAt": "2026-11-20T15:54:41.236Z"
+  "updatedAt": "2026-12-08T18:20:12.360Z"
 }

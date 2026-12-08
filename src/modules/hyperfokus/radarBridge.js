@@ -2,7 +2,9 @@
  * Ponte automática entre novos artigos publicados no Pyxie Hyperfokus
  * e o canal #radar da Cringelândia (1564847297236434944).
  *
- * - Idempotente: grava `metadata.radarAnnouncedAt` no artigo para nunca duplicar.
+ * - Um anúncio por artigo: o registro `data/hyperfokus/radar_ledger.json` (por slug e por id) é
+ *   gravado ANTES do envio. Se não der para gravar, não envia: perder um anúncio é melhor que
+ *   repetir o mesmo post no #radar. `metadata.radarAnnouncedAt` no artigo continua valendo.
  * - Funciona tanto via cliente Discord.js (`bridge.client`) quanto via REST v10
  *   quando chamada a partir do processo web (`server.js`).
  */
@@ -15,8 +17,50 @@ const {
   Routes,
 } = require('discord.js');
 const articleStore = require('./articleStore');
+const { readJson, writeJsonAtomic } = require('../../utils/atomicJson');
+const { dataPath } = require('../../utils/dataDir');
 
 const CRINGELANDIA_RADAR_CHANNEL_ID = process.env.HYPERFOKUS_RADAR_CHANNEL_ID || '1564847297236434944';
+
+// Registro dos anúncios: fora do artigo, para nenhuma regravação do artigo apagar a trava.
+function ledgerFile() {
+  return dataPath('hyperfokus', 'radar_ledger.json');
+}
+
+function readLedger() {
+  const data = readJson(ledgerFile(), { announced: {} });
+  if (!data || typeof data !== 'object' || !data.announced || typeof data.announced !== 'object') return { announced: {} };
+  return data;
+}
+
+function writeLedger(data) {
+  // writeJsonAtomic não lança: devolve false quando falha (disco cheio, permissão). Aqui isso é erro.
+  if (!writeJsonAtomic(ledgerFile(), data)) throw new Error('radar_ledger_write_failed');
+}
+
+/** Chaves do artigo no registro: o slug (estável entre reenvios) e o id. */
+function ledgerKeys(article) {
+  return [article?.slug ? `slug:${article.slug}` : null, article?.id ? `id:${article.id}` : null].filter(Boolean);
+}
+
+function findInLedger(ledger, article) {
+  for (const key of ledgerKeys(article)) if (ledger.announced[key]) return ledger.announced[key];
+  return null;
+}
+
+function markLedger(article, entry) {
+  const ledger = readLedger();
+  for (const key of ledgerKeys(article)) ledger.announced[key] = entry;
+  writeLedger(ledger);
+}
+
+function unmarkLedger(article) {
+  try {
+    const ledger = readLedger();
+    for (const key of ledgerKeys(article)) delete ledger.announced[key];
+    writeLedger(ledger);
+  } catch (_) {}
+}
 
 function stripMarkdownToText(raw = '') {
   return String(raw || '')
@@ -127,6 +171,19 @@ async function announceToRadar(article, {
     return { sent: false, reason: 'invalid_channel' };
   }
 
+  // Trava antes de enviar: se outro envio já registrou este artigo, não repete; se o registro
+  // não puder ser gravado, não envia (sem registro não há como garantir um post só).
+  try {
+    const previous = findInLedger(readLedger(), current);
+    if (!force && previous) {
+      return { sent: false, reason: 'already_announced', messageId: previous.messageId || null };
+    }
+    markLedger(current, { status: 'sending', at: new Date().toISOString(), channelId: targetChannelId });
+  } catch (err) {
+    console.error('[Hyperfokus Radar] Registro de anúncios indisponível; anúncio cancelado para não repetir:', err.message);
+    return { sent: false, reason: 'ledger_unavailable' };
+  }
+
   const payload = buildRadarAnnouncementPayload(current, { baseUrl, summary });
   const discordClient = client || bridge?.client || null;
 
@@ -135,6 +192,7 @@ async function announceToRadar(article, {
     if (discordClient?.channels?.fetch) {
       const ch = await discordClient.channels.fetch(targetChannelId).catch(() => null);
       if (!ch || typeof ch.send !== 'function') {
+        unmarkLedger(current);
         return { sent: false, reason: 'channel_not_found' };
       }
       const sent = await ch.send(payload);
@@ -150,10 +208,20 @@ async function announceToRadar(article, {
       });
       messageId = sent?.id || null;
     } else {
+      unmarkLedger(current);
       return { sent: false, reason: 'no_discord_transport' };
     }
   } catch (err) {
+    // O Discord recusou: libera a reserva para a próxima tentativa poder anunciar.
+    unmarkLedger(current);
     return { sent: false, reason: 'send_failed', error: err?.message || 'unknown_error' };
+  }
+
+  const announcedAt = new Date().toISOString();
+  try {
+    markLedger(current, { status: 'sent', at: announcedAt, channelId: targetChannelId, messageId });
+  } catch (err) {
+    console.error('[Hyperfokus Radar] Falha ao confirmar o registro do anúncio:', err.message);
   }
 
   // Persiste trava idempotente no artigo
@@ -161,7 +229,7 @@ async function announceToRadar(article, {
     articleStore.updateArticle(current.id, {
       metadata: {
         ...(current.metadata || {}),
-        radarAnnouncedAt: new Date().toISOString(),
+        radarAnnouncedAt: announcedAt,
         radarChannelId: targetChannelId,
         radarMessageId: messageId,
       },
@@ -173,6 +241,8 @@ async function announceToRadar(article, {
 
 module.exports = {
   CRINGELANDIA_RADAR_CHANNEL_ID,
+  ledgerFile,
+  readLedger,
   buildAttractiveSummary,
   buildRadarAnnouncementPayload,
   announceToRadar,
