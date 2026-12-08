@@ -222,6 +222,105 @@ async function runTests() {
   assert.ok(minesweeperCmd.aliases.includes('campominado'));
   console.log('    ✅ 4.1 Metadados, descrições bilíngues e aliases dos 3 comandos validados com sucesso.');
 
+  // 4.2 Opções de barra em inglês com tradução (AGENTS.md §1)
+  const optionOf = (cmd) => cmd.data.toJSON().options[0];
+  assert.equal(optionOf(mathCmd).name, 'action');
+  assert.equal(optionOf(mathCmd).name_localizations['pt-BR'], 'acao');
+  assert.equal(optionOf(tictactoeCmd).name, 'opponent');
+  assert.equal(optionOf(tictactoeCmd).name_localizations['pt-BR'], 'adversario');
+  assert.equal(optionOf(minesweeperCmd).name, 'difficulty');
+  assert.equal(optionOf(minesweeperCmd).name_localizations['pt-BR'], 'dificuldade');
+  for (const choice of [...optionOf(mathCmd).choices, ...optionOf(minesweeperCmd).choices]) {
+    assert.ok(choice.name_localizations && choice.name_localizations['pt-BR'], `Escolha "${choice.name}" sem tradução.`);
+  }
+  console.log('    ✅ 4.2 Opções e escolhas de barra em inglês com tradução pt-BR.');
+
+  // ==========================================
+  // 5. PREFIXO E RESPOSTA ÚNICA (py!math, py!velha, py!minas)
+  // ==========================================
+  const { respond } = require('../src/utils/respond');
+  const collectors = [];
+  const sentMessage = () => ({
+    createMessageComponentCollector(options) {
+      const collector = { options, on() { return collector; }, stop() {} };
+      collectors.push(collector);
+      return collector;
+    },
+    edit: async () => null,
+  });
+  const fakeMessage = (extra = {}) => {
+    const calls = [];
+    return {
+      calls,
+      author: { id: testUserId, username: 'Tester', displayName: 'Tester', bot: false },
+      guildId: 'guild_prefix_test',
+      guild: { id: 'guild_prefix_test', preferredLocale: 'pt-BR' },
+      channel: { id: 'chan_prefix_test', send: async () => { throw new Error('O jogo por prefixo deve responder à mensagem, não soltar outra no canal.'); } },
+      mentions: { users: { first: () => null } },
+      reply: async (payload) => { calls.push(payload); return sentMessage(); },
+      ...extra,
+    };
+  };
+
+  // 5.1 O despachante de prefixo só chama executePrefix: sem ele o apelido existia e ninguém respondia.
+  for (const cmd of [mathCmd, tictactoeCmd, minesweeperCmd]) {
+    assert.equal(typeof cmd.executePrefix, 'function', `${cmd.data.name} precisa de executePrefix.`);
+  }
+
+  const mathMsg = fakeMessage();
+  await mathCmd.executePrefix({ message: mathMsg, args: [] });
+  assert.equal(mathMsg.calls.length, 1, 'py!math responde uma vez.');
+  assert.ok(mathMsg.calls[0].embeds.length === 1 && mathMsg.calls[0].components.length > 0, 'py!math abre o desafio com botões.');
+
+  const rankMsg = fakeMessage();
+  await mathCmd.executePrefix({ message: rankMsg, args: ['ranking'] });
+  assert.equal(rankMsg.calls.length, 1);
+  assert.ok(!rankMsg.calls[0].components, 'py!math ranking mostra só o placar.');
+
+  const tttMsg = fakeMessage();
+  await tictactoeCmd.executePrefix({ message: tttMsg, args: [] });
+  assert.equal(tttMsg.calls.length, 1, 'py!velha responde uma vez.');
+  assert.equal(tttMsg.calls[0].components.length, 3, 'Tabuleiro 3x3 em três fileiras de botões.');
+
+  const selfMsg = fakeMessage({ mentions: { users: { first: () => ({ id: testUserId, bot: false }) } } });
+  await tictactoeCmd.executePrefix({ message: selfMsg, args: [] });
+  assert.ok(selfMsg.calls[0].content && !selfMsg.calls[0].components, 'Desafiar a si mesmo é recusado com texto.');
+
+  const minesMsg = fakeMessage();
+  await minesweeperCmd.executePrefix({ message: minesMsg, args: ['dificil'] });
+  assert.equal(minesMsg.calls.length, 1, 'py!minas responde uma vez.');
+  const mineButtons = minesMsg.calls[0].components.flatMap((row) => row.toJSON().components);
+  assert.equal(mineButtons.length, 25, 'Grade 5x5 no campo minado por prefixo.');
+  console.log('    ✅ 5.1 py!math, py!velha e py!minas respondem por prefixo.');
+
+  // 5.2 Barra: o despachante já deixou a interação em "pensando", então o jogo edita essa resposta.
+  const deferredCalls = [];
+  const deferred = {
+    deferred: true,
+    replied: false,
+    user: { id: testUserId, username: 'Tester' },
+    guildId: 'guild_prefix_test',
+    locale: 'pt-BR',
+    options: { getUser: () => null, getString: () => null },
+    channel: { send: async () => { throw new Error('Com a resposta adiada, o jogo não pode sair como mensagem solta.'); } },
+    reply: async () => { throw new Error('Interação adiada não aceita reply.'); },
+    editReply: async (payload) => { deferredCalls.push(payload); return sentMessage(); },
+  };
+  await tictactoeCmd.execute(deferred, null, deferred);
+  await minesweeperCmd.execute(deferred, null, deferred);
+  await mathCmd.execute({ ...deferred, options: { getUser: () => null, getString: (name) => (name === 'action' ? 'ranking' : null) } }, null, deferred);
+  assert.equal(deferredCalls.length, 3, 'Os três comandos de barra editam a resposta adiada.');
+  assert.ok(deferredCalls.every((payload) => !('fetchReply' in payload) && !('ephemeral' in payload) && !('flags' in payload)), 'editReply não recebe opções que só valem no reply.');
+
+  // 5.3 O ajudante escolhe o caminho certo em cada origem.
+  const fresh = { replied: false, deferred: false, reply: async (p) => ['reply', p], editReply: async (p) => ['editReply', p] };
+  assert.equal((await respond(fresh, { content: 'a' }))[0], 'reply');
+  assert.equal((await respond({ ...fresh, replied: true }, { content: 'a', flags: 64 }))[0], 'editReply');
+  assert.equal((await respond({ channel: { send: async (p) => ['send', p] } }, { content: 'a' }))[0], 'send');
+  assert.equal(await respond(null, { content: 'a' }), null);
+  for (const collector of collectors) collector.stop();
+  console.log('    ✅ 5.2 Jogos de barra editam a resposta adiada e o ajudante de resposta cobre as três origens.');
+
   console.log('🎉 Todos os testes dos 3 Novos Minigames passaram com 100% de integridade!');
   } finally {
     if (origQuestions) writeJsonAtomic(QUESTIONS_FILE, origQuestions);

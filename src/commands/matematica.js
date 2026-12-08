@@ -7,6 +7,7 @@ const {
 } = require('discord.js');
 const { MATH } = require('./commandNames');
 const { getLanguage, t } = require('../utils/i18n');
+const { respond } = require('../utils/respond');
 const { PYXIE_COLORS } = require('../utils/pyxieVoice');
 const {
   getGrimoireStats,
@@ -185,14 +186,7 @@ async function startMathGame(interaction, source = null) {
   const components = buildMathButtons(sessionId, false);
 
   const replyOptions = { embeds: [embed], components, fetchReply: true };
-  let msg;
-  if (interaction.reply && !interaction.replied && !interaction.deferred) {
-    msg = await interaction.reply(replyOptions);
-  } else if (interaction.editReply) {
-    msg = await interaction.editReply(replyOptions);
-  } else if (interaction.channel) {
-    msg = await interaction.channel.send(replyOptions);
-  }
+  const msg = await respond(interaction, replyOptions);
 
   session.message = msg;
   setupCollector(session);
@@ -349,28 +343,35 @@ module.exports = {
     })
     .addStringOption((opt) =>
       opt
-        .setName('acao')
+        .setName('action')
+        .setNameLocalizations({ 'pt-BR': 'acao' })
         .setDescription('Choose between playing or checking the leaderboard')
         .setDescriptionLocalizations({
           'pt-BR': 'Escolha entre jogar o desafio ou consultar o ranking global',
         })
         .setRequired(false)
         .addChoices(
-          { name: 'Jogar / Play', value: 'jogar' },
-          { name: 'Ranking Global / Leaderboard', value: 'ranking' }
+          { name: 'Play', name_localizations: { 'pt-BR': 'Jogar' }, value: 'jogar' },
+          { name: 'Global leaderboard', name_localizations: { 'pt-BR': 'Ranking global' }, value: 'ranking' }
         )
     ),
   aliases: ['math', 'matematica', 'py-matematica', 'arcanemath'],
   async execute(interaction, client, source = null) {
-    const action = interaction.options?.getString('acao') || 'jogar';
+    const action = interaction.options?.getString('action') || interaction.options?.getString('acao') || 'jogar';
     const lang = getLanguage(source || interaction);
 
     if (action === 'ranking') {
       const embed = buildRankingEmbed(lang);
-      return interaction.reply({ embeds: [embed] });
+      return respond(interaction, { embeds: [embed] });
     }
 
     await startMathGame(interaction, source || interaction);
+  },
+  // py!math / py!matematica [ranking]: o despachante de prefixo só chama executePrefix.
+  async executePrefix({ message, args = [] }) {
+    const wantsRanking = ['ranking', 'rank', 'placar', 'leaderboard', 'top'].includes(String(args[0] || '').toLowerCase());
+    if (wantsRanking) return respond(message, { embeds: [buildRankingEmbed(getLanguage(message))] });
+    return startMathGame(message, message);
   },
   startMathGame,
   buildRankingEmbed,

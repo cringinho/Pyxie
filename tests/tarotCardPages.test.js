@@ -137,6 +137,11 @@ console.log('  ✅ 5. Sitemap com hreflang e imagens, IndexNow, robots e feed ap
 // 6. Bot: carta no idioma do servidor e botão para a página
 const pyTarot = require('../src/modules/tarot/commands/pyTarot');
 const rootTarot = require('../src/commands/tarot');
+// Uma cópia só: quando eram duas, a do módulo ganhava no /py-tarot e as correções feitas na outra nunca apareciam.
+assert.equal(pyTarot, rootTarot, 'O comando do módulo de tarot é o mesmo objeto do núcleo.');
+assert.equal(require('../src/modules/tarot/commands/pyAlbum'), require('../src/commands/album'), 'O álbum do módulo é o mesmo objeto do núcleo.');
+assert.equal(typeof rootTarot.executePrefix, 'function', 'py!tarot responde por prefixo.');
+assert.equal(typeof rootTarot.executeSlash, 'function');
 const raw = require('../src/data/tarot.json')[0];
 for (const command of [pyTarot, rootTarot]) {
   const embedEn = command.buildTarotEmbed({ card: raw, orientation: 'UPRIGHT', discovery: null }, { lang: 'en' }).toJSON();

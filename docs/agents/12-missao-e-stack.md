@@ -10,7 +10,7 @@
 - **Web**: Express 5 servindo `public/` com SEO via `src/utils/seoRenderer.js`; frontend React + Vite + Tailwind + Three.js em `client/`.
 - **Dados**: PostgreSQL 16 com Drizzle ORM (`src/database/`) + arquivos JSON atômicos em `data/`.
 - **Imagem**: `sharp`, `@napi-rs/canvas`, `satori` e `@resvg/resvg-js`.
-- **Infra**: VM Ubuntu ARM64 na Oracle Cloud (24 GB RAM), repositório em `~/kuromi`, deploy via `./deploy.sh`.
+- **Infra**: VPS Ubuntu 24.04 x86_64 na Contabo (4 vCPU, 8 GB RAM), usuário `pyxie`, repositório em `~/kuromi`; a `main` é publicada sozinha a cada 3 minutos (`scripts/auto_deploy.sh` no cron) e `./deploy.sh` faz o deploy manual. Detalhes em `docs/INFRAESTRUTURA-CONTABO.md`.
 - É proibido introduzir Next.js, Prisma, TypeScript, PNPM/Turborepo, Redis ou outro framework sem decisão explícita do criador. Propostas de migração são registradas como plano, nunca aplicadas de forma parcial.
 
 ### 3. Política Zero-Mock

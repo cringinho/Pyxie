@@ -101,7 +101,7 @@ async function sendOwnerDmAlert(client, {
       client,
       variant,
       title,
-      description: '**Alerta de Watchdog da VM Oracle (Pyxie)**',
+      description: '**Alerta de Watchdog da VPS de produção (Pyxie)**',
       fields,
       timestamp: true,
       footerText: 'Watchdog & Disaster Recovery',
@@ -176,8 +176,39 @@ async function checkPostCrash(client, reconcileCallbacks = {}) {
  * Registra listeners globais de integridade do processo Node e cliente Discord
  * @param {import('discord.js').Client} client
  */
+// Oscilação de rede entre o servidor e o Discord: o discord.js reconecta sozinho e o bot segue de pé.
+// Uma só não é queda; várias em poucos minutos merecem aviso.
+const TRANSIENT_NETWORK_RE = /Opening handshake has timed out|WebSocket was closed before the connection was established|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|EPIPE|socket hang up|Connect Timeout Error|UND_ERR_(CONNECT_TIMEOUT|SOCKET|HEADERS_TIMEOUT)/i;
+const TRANSIENT_WINDOW_MS = 10 * 60 * 1000;
+const TRANSIENT_ALERT_AFTER = 3;
+let transientHits = [];
+
+function isTransientNetworkError(err) {
+  const text = err instanceof Error ? `${err.code || ''} ${err.message}` : String(err || '');
+  return TRANSIENT_NETWORK_RE.test(text);
+}
+
+/** Conta a oscilação e diz se já são várias na janela (hora de avisar o dono). */
+function noteTransientNetworkError(now = Date.now()) {
+  transientHits = transientHits.filter((at) => now - at < TRANSIENT_WINDOW_MS);
+  transientHits.push(now);
+  return transientHits.length >= TRANSIENT_ALERT_AFTER;
+}
+
 function attachProcessWatchdog(client) {
   process.on('uncaughtException', (err) => {
+    if (isTransientNetworkError(err)) {
+      console.warn('[schedulerWatchdog] Oscilação de rede com o Discord (o bot segue online):', err.message);
+      if (noteTransientNetworkError()) {
+        sendOwnerDmAlert(client, {
+          title: 'Rede instável com o Discord',
+          cause: `${transientHits.length} oscilações em 10 minutos. Última: ${err.message}`,
+          module: 'Rede',
+          variant: 'warning',
+        });
+      }
+      return;
+    }
     console.error('[schedulerWatchdog] uncaughtException capturado:', err);
     sendOwnerDmAlert(client, {
       title: 'Exceção Não Tratada (Crash)',
@@ -190,6 +221,18 @@ function attachProcessWatchdog(client) {
   process.on('unhandledRejection', (reason) => {
     const msg = reason instanceof Error ? reason.message : String(reason);
     const stack = reason instanceof Error ? reason.stack : null;
+    if (isTransientNetworkError(reason)) {
+      console.warn('[schedulerWatchdog] Oscilação de rede em promessa sem tratamento (o bot segue online):', msg);
+      if (noteTransientNetworkError()) {
+        sendOwnerDmAlert(client, {
+          title: 'Rede instável com o Discord',
+          cause: `${transientHits.length} oscilações em 10 minutos. Última: ${msg}`,
+          module: 'Rede',
+          variant: 'warning',
+        });
+      }
+      return;
+    }
     console.error('[schedulerWatchdog] unhandledRejection capturado:', msg);
     sendOwnerDmAlert(client, {
       title: 'Rejeição de Promessa Não Tratada',
@@ -226,5 +269,7 @@ module.exports = {
   sendOwnerDmAlert,
   checkPostCrash,
   attachProcessWatchdog,
+  isTransientNetworkError,
+  noteTransientNetworkError,
 };
 

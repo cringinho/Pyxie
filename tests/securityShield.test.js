@@ -189,6 +189,7 @@ const CHANNEL = '555555555555555555';
     newBits = null;
     const replies = [];
     const updates = [];
+    const order = [];
     const roleObj = role(g1);
     const g5 = {
       ...guild,
@@ -201,7 +202,10 @@ const CHANNEL = '555555555555555555';
       customId: guard.ids.revert(G, ROLE, ['Administrator']),
       user: { id: userId, tag: 'x' },
       reply: async (p) => replies.push(p),
-      update: async (p) => updates.push(p),
+      update: async () => { throw new Error('O guardião confirma o clique (deferUpdate) e edita depois; update direto expira em 3 s.'); },
+      deferUpdate: async () => { order.push('deferUpdate'); },
+      followUp: async (p) => { order.push('followUp'); replies.push(p); },
+      editReply: async (p) => { order.push('editReply'); updates.push(p); },
     });
     await serverGuard.handleInteraction(click('444444444444444444'), bclient);
     assert.equal(replies.length, 1, 'Sem Administrador: recusa');
@@ -209,6 +213,12 @@ const CHANNEL = '555555555555555555';
     await serverGuard.handleInteraction(click('333333333333333333'), bclient);
     assert.equal(newBits, PermissionFlagsBits.SendMessages, 'Administrador desfaz');
     assert.deepEqual(updates[0].components, [], 'Botões somem depois de usados');
+    assert.deepEqual(order, ['deferUpdate', 'followUp', 'deferUpdate', 'editReply'], 'Cada clique é confirmado antes de conferir permissão e agir.');
+    // Confirmação recusada pelo Discord (clique expirado): a ação de segurança acontece mesmo assim.
+    newBits = null;
+    const lateClick = { ...click('333333333333333333'), deferUpdate: async () => { throw new Error('Unknown interaction'); }, editReply: async () => null };
+    await serverGuard.handleInteraction(lateClick, bclient);
+    assert.equal(newBits, PermissionFlagsBits.SendMessages, 'Clique expirado ainda desfaz a permissão perigosa');
     console.log('  ✅ 6. Botões do alerta conferem permissão.');
 
     // 7. Textos: mesmas chaves e marcadores em pt e en; todo motivo tem texto.
@@ -418,7 +428,7 @@ const CHANNEL = '555555555555555555';
     assert.equal(await serverGuard.onWebhookMessage(wmsg({ mentions: { everyone: true, users: { size: 0 } }, channel: { id: CHANNEL, fetchWebhooks: async () => new Map([[own.id, own]]) } }), client), null, 'Webhook da própria Pyxie é ignorado');
     const hclient = { ...client, guilds: { cache: new Map([[G, { ...guild, fetchWebhooks: async () => new Map([[hookObj.id, hookObj]]), members: { fetch: async (id) => ({ permissions: { has: (f) => id === '333333333333333333' && f === PermissionFlagsBits.ManageWebhooks } }) } }]]) } };
     const hupdates = [];
-    await serverGuard.handleInteraction({ isButton: () => true, customId: `sg:hook:${G}:${hookObj.id}`, user: { id: '333333333333333333', tag: 'x' }, reply: async () => {}, update: async (p) => hupdates.push(p) }, hclient);
+    await serverGuard.handleInteraction({ isButton: () => true, customId: `sg:hook:${G}:${hookObj.id}`, user: { id: '333333333333333333', tag: 'x' }, reply: async () => {}, deferUpdate: async () => {}, followUp: async () => {}, editReply: async (p) => hupdates.push(p) }, hclient);
     assert.equal(hookDeleted, true, 'Gerenciar Webhooks basta para apagar o webhook');
     assert.deepEqual(hupdates[0].components, []);
     console.log('  ✅ 12. Escudo de arquivos e webhook vazado.');

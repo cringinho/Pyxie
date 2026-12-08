@@ -1,5 +1,9 @@
 # ☁️ Infraestrutura & Servidores: Oracle Cloud Infrastructure (OCI)
 
+> **Documento histórico.** Esta VM foi desativada em novembro de 2026 e o IP abaixo não responde mais.
+> A produção roda numa VPS da Contabo: veja [INFRAESTRUTURA-CONTABO.md](INFRAESTRUTURA-CONTABO.md).
+> O que segue descreve a máquina antiga e serve só de referência.
+
 ## 📌 Resumo da Instância (Pyxie Production)
 - **Provedor**: Oracle Cloud Infrastructure (OCI)
 - **Região**: US East (Ashburn) — `us-ashburn-1` (AD-2 / Fault-Domain-3)

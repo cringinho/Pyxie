@@ -1,6 +1,6 @@
 # ☁️ Guia de Atualização & Manutenção da VM (Produção)
 
-Este manual orienta como publicar atualizações com total segurança na máquina virtual (VM) de produção na **Oracle Cloud Infrastructure (OCI)** sem risco de perda de dados do banco de dados em produção. Para detalhes da topologia completa da VM, consulte [INFRAESTRUTURA-ORACLE.md](INFRAESTRUTURA-ORACLE.md).
+Este manual orienta como publicar atualizações com total segurança na máquina de produção, uma **VPS na Contabo**, sem risco de perda de dados do banco de dados em produção. Para os detalhes da máquina, consulte [INFRAESTRUTURA-CONTABO.md](INFRAESTRUTURA-CONTABO.md). A VM antiga da Oracle foi desativada; o documento dela ficou só como histórico.
 
 ---
 
@@ -28,7 +28,7 @@ git push origin main
 ---
 
 ### 2️⃣ Conectar na VM e Executar o Deploy
-Abra o terminal SSH conectado à VM (`ssh oracle` ou `ssh ubuntu@150.136.249.229`) e execute:
+Abra o terminal SSH conectado à VPS (`ssh pyxie-vps` ou `ssh -i ~/.ssh/kuromi_access pyxie@173.212.195.160`) e execute:
 
 ```bash
 cd ~/kuromi
@@ -62,7 +62,7 @@ pm2 logs pyxie --lines 50
 
 ## 🤖 Auto-Deploy Autônomo (Zero Esforço & Proteção Total)
 
-A VM de produção conta com um **trabalhador autônomo** gerenciado via `systemd` timer (`pyxie-autodeploy.timer`) que verifica a branch `main` no GitHub **a cada 3 minutos**:
+A VPS de produção conta com um **trabalhador autônomo**: uma linha no `cron` do usuário `pyxie` roda `scripts/auto_deploy.sh` e verifica a branch `main` no GitHub **a cada 3 minutos**. Na prática, todo `git push` na `main` vira deploy em até 3 minutos.
 
 ### Como Funciona:
 1. **Pré-Checagem Ultra-Leve (< 0.2s)**:
@@ -78,14 +78,14 @@ A VM de produção conta com um **trabalhador autônomo** gerenciado via `system
 
 ### Comandos de Monitoramento do Auto-Deploy:
 ```bash
-# Ver status do timer e próxima execução
-systemctl list-timers pyxie-autodeploy.timer
+# Ver a linha do agendador (a cada 3 minutos)
+crontab -l | grep auto_deploy
 
 # Ver histórico de deploys automáticos
-cat ~/kuromi/logs/autodeploy.log
+tail -n 50 ~/kuromi/logs/autodeploy.log
 
-# Ver logs do serviço via journalctl
-journalctl -u pyxie-autodeploy -n 50 --no-pager
+# Saber se o bot está de pé (o log do PM2 não mostra a saída do bot)
+curl -s http://127.0.0.1:3000/api/status
 ```
 
 ---
@@ -104,7 +104,7 @@ journalctl -u pyxie-autodeploy -n 50 --no-pager
 ---
 
 ## 🛠️ Otimização de Memória na VM (Swap)
-A instância oficial na Oracle Cloud (`VM.Standard.A1.Flex`) conta com 24 GB de RAM nativa. Caso esteja configurando uma nova VM ou queira garantir uma salvaguarda adicional de Swap, execute **uma única vez** na VM:
+A VPS atual tem 7,8 GB de RAM e já está com 2 GB de Swap em `/swapfile` (ela veio sem Swap de fábrica). Ao configurar uma máquina nova, execute **uma única vez** nela:
 
 ```bash
 # 1. Cria e ativa um arquivo de Swap de 2GB

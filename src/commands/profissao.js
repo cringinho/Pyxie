@@ -394,7 +394,8 @@ async function execute(source, reply, value) {
 
 module.exports = {
   name: PROFESSION,
-  aliases: ['profession', 'profissao', 'profissão', 'py-profissao', 'py-profession', 'career', 'job'],
+  // "job" é do /py-work: dois comandos com o mesmo apelido e só o último carregado respondia.
+  aliases: ['profession', 'profissao', 'profissão', 'py-profissao', 'py-profession', 'career', 'carreira'],
   resolveProfession,
   buildProfessionEmbed,
   buildProfessionSelectRow,

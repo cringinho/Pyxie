@@ -124,7 +124,7 @@ function buildAlreadyDrawnEmbed(remainingTime, guildOrSource) {
   const desc = [
     t('tarot.alreadyDrawnTitle', guildOrSource),
     '',
-    `⏳ **${t('tarot.nextFree', guildOrSource)}**`,
+    `⏰ **${t('tarot.nextFree', guildOrSource)}**`,
     `> ${t('tarot.nextFreeDesc', guildOrSource, { time: remainingTime.formatted })}`,
     '',
     `✨ **${t('tarot.bribeSection', guildOrSource)}**`,
@@ -209,22 +209,23 @@ async function executeButton({ interaction, logTarotResult }) {
 
   // 1. Botão de Suborno / Nova Tiragem
   if (customId === 'tarot_subornar' || customId.startsWith('tarot:bribe')) {
+    // Confirma o clique antes de cobrar e de enviar a imagem: o Discord dá 3 s para a primeira
+    // resposta, e se o envio do anexo passasse disso a interação falhava com as moedas já descontadas.
+    await interaction.deferReply({ flags: 64 });
     const result = bribeKuromi(interaction.user.id);
 
     if (!result.bribed) {
       if (result.reason === 'insufficient_funds') {
-        await interaction.reply({
+        await interaction.editReply({
           content: t('tarot.insufficientBribe', interaction, {
             cost: formatCoins(BRIBE_COST, interaction),
             balance: formatCoins(result.balance, interaction),
           }),
-          flags: 64,
         });
         return;
       }
-      await interaction.reply({
+      await interaction.editReply({
         content: t('tarot.bribeUnavailable', interaction),
-        flags: 64,
       });
       return;
     }
@@ -236,11 +237,10 @@ async function executeButton({ interaction, logTarotResult }) {
     const attachment = createTarotAttachment(result.card, result.orientation, interaction);
     const embed = buildTarotEmbed(result, interaction);
 
-    await interaction.reply({
+    await interaction.editReply({
       embeds: [embed],
       files: [attachment],
       components: [buildBribeRow(interaction, result.card)],
-      flags: 64,
     });
 
     await logTarotToPublicChannel(interaction.client, { user: interaction.user, result, guild: interaction.guild });
@@ -285,6 +285,7 @@ async function executeButton({ interaction, logTarotResult }) {
 module.exports = {
   name,
   aliases: ['tarot', 'py-tarot'],
+  category: 'tarot',
   ephemeral: true,
   isTarotButton,
   executeButton,
@@ -348,6 +349,11 @@ module.exports = {
 
     const attachment = createTarotAttachment(result.card, result.orientation, message);
     const embed = buildTarotEmbed(result, message);
+    // Mesma reação da barra: quem tira a carta por prefixo também ouve a Pyxie.
+    const voice = await require('../services/pyxieVoice').lineFor('tarot', message, { card: localizeCard(result.card, getLanguage(message)).name, reversed: result.orientation === 'REVERSED' });
+    if (voice) embed.setDescription(`${embed.data.description}
+
+-# 🧚 ${voice}`);
 
     await message.reply({
       embeds: [embed],
@@ -356,5 +362,9 @@ module.exports = {
     });
 
     await logTarotToPublicChannel(message.client, { user: message.author, result, guild: message.guild });
+  },
+  // py!tarot: o despachante de prefixo só chama executePrefix.
+  async executePrefix({ message }) {
+    return module.exports.executeText({ message });
   },
 };

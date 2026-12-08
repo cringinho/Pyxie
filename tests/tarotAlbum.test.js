@@ -164,6 +164,64 @@ console.log('✅ Ordenação dinâmica e campos (name, desc, progressBar) valida
   assert.equal(statsAfter.achievements[6].isClaimed, true);
 
   console.log('✅ Resgate de conquistas com adição de moedas e prevenção contra double-claim validados com sucesso!');
+
+  // 5. Cliques: confirmar primeiro, imagem depois (o Discord dá 3 s para a primeira resposta)
+  const albumCommand = require('../src/commands/album');
+  const tarotCommand = require('../src/commands/tarot');
+  const telemetry = require('../src/services/commandTelemetry');
+  const fakeClick = (customId, userId) => {
+    const order = [];
+    const step = (name) => async (payload) => { order.push([name, payload]); return null; };
+    return {
+      order,
+      customId,
+      user: { id: userId },
+      guildId: 'guild_click_test',
+      locale: 'pt-BR',
+      isButton: () => true,
+      isModalSubmit: () => false,
+      message: { edit: step('message.edit') },
+      reply: step('reply'),
+      update: step('update'),
+      deferReply: step('deferReply'),
+      deferUpdate: step('deferUpdate'),
+      editReply: step('editReply'),
+    };
+  };
+
+  const nextClick = fakeClick(`album:next:${testUserId}:1`, testUserId);
+  telemetry.trackAck(nextClick);
+  await albumCommand.handleAlbumInteraction(nextClick);
+  assert.deepEqual(nextClick.order.map(([name]) => name), ['deferUpdate', 'editReply'], 'Virar a página confirma o clique antes de enviar a imagem.');
+  assert.ok(nextClick.order[1][1].files.length > 0 && Array.isArray(nextClick.order[1][1].attachments), 'A página nova leva a imagem e limpa os anexos antigos.');
+
+  const tabClick = fakeClick(`album:tab_achievements:${testUserId}:1`, testUserId);
+  await albumCommand.handleAlbumInteraction(tabClick);
+  assert.deepEqual(tabClick.order.map(([name]) => name), ['deferUpdate', 'editReply']);
+
+  const strangerClick = fakeClick(`album:next:${testUserId}:1`, 'outra_pessoa');
+  await albumCommand.handleAlbumInteraction(strangerClick);
+  assert.deepEqual(strangerClick.order.map(([name]) => name), ['reply'], 'Álbum dos outros: recusa direta, sem imagem.');
+  assert.equal(strangerClick.order[0][1].flags, 64);
+
+  const claimClick = fakeClick(`album:claim:first_card:${testUserId}:1`, testUserId);
+  await albumCommand.handleAlbumInteraction(claimClick);
+  assert.deepEqual(claimClick.order.map(([name]) => name), ['deferReply', 'editReply'], 'Resgate repetido: confirma o clique e só então responde.');
+  assert.equal(claimClick.order[0][1].flags, 64, 'A resposta do resgate é privada.');
+
+  const brokeUserId = `test_tarot_broke_${Date.now()}`;
+  const bribeClick = fakeClick('tarot_subornar', brokeUserId);
+  telemetry.trackAck(bribeClick);
+  await tarotCommand.executeButton({ interaction: bribeClick });
+  assert.deepEqual(bribeClick.order.map(([name]) => name), ['deferReply', 'editReply'], 'Suborno confirma o clique antes de cobrar.');
+  assert.ok(bribeClick.order[1][1].content && !('flags' in bribeClick.order[1][1]), 'Sem saldo: texto na resposta já adiada.');
+  assert.equal(getBalance(brokeUserId), 0, 'Suborno recusado não mexe no saldo.');
+
+  await new Promise((resolve) => setImmediate(resolve));
+  const clicks = telemetry.getComponentRanking();
+  assert.ok(clicks.find((c) => c.key === 'album:next' && c.total >= 1), 'O clique do álbum entra na medição agrupado por ação, sem o id da pessoa.');
+  assert.ok(clicks.find((c) => c.key === 'tarot_subornar' && c.errors === 0), 'O clique do suborno entra na medição.');
+  console.log('✅ Cliques do álbum e do suborno confirmados antes do envio da imagem, com medição da primeira resposta.');
   console.log('🎉 Todos os testes do Álbum de Tarot passaram com 100% de integridade!');
 } finally {
   fs.writeFileSync(economyFile, originalEconomy, 'utf8');

@@ -88,6 +88,62 @@ const ts = commandTelemetry.getTimeseries({ timeWindow: '24h' });
 assert(Array.isArray(ts) && ts.length === 24, 'Timeseries 24h deve conter exatamente 24 buckets horários');
 console.log('  ✅ 2. Telemetria e Rankings de Comandos validados com sucesso.');
 
+// 2.1 Apelido conta para o comando real, com pico e contagem de lentos
+const workBefore = commandTelemetry.getRanking().find((c) => c.name === 'py-work');
+commandTelemetry.recordCommand({ name: 'trampo', type: 'prefix', durationMs: 4200, success: true });
+commandTelemetry.recordCommand({ name: 'JOB', type: 'prefix', durationMs: 150, success: true });
+const rankingAfter = commandTelemetry.getRanking();
+const workAfter = rankingAfter.find((c) => c.name === 'py-work');
+assert.strictEqual(workAfter.total, workBefore.total + 2, 'py!trampo e py!job contam para py-work');
+assert.strictEqual(workAfter.prefix, workBefore.prefix + 2);
+assert(!rankingAfter.some((c) => c.name === 'trampo' || c.name === 'job'), 'Apelido não vira linha própria no ranking');
+assert(workAfter.maxDuration >= 4200, 'O pior tempo fica registrado, não só a média');
+assert(workAfter.slowCount >= 1, 'Execução acima de 3 s conta como lenta');
+const workToday = commandTelemetry.getRanking({ timeWindow: '24h' }).find((c) => c.name === 'py-work');
+assert(workToday.maxDuration >= 4200 && workToday.slowCount >= 1, 'Pico e lentos também valem na janela de 24h');
+
+// 2.2 Cliques ficam num mapa à parte, agrupados sem ids
+assert.strictEqual(commandTelemetry.componentKey('album:next:123456789012345678:3'), 'album:next');
+assert.strictEqual(commandTelemetry.componentKey('seasonal_art_123456789012'), 'seasonal_art_#');
+assert.strictEqual(commandTelemetry.componentKey('ttt:1700000000000:4'), 'ttt');
+commandTelemetry.recordComponent({ customId: 'painel_teste:abrir:42', ackMs: 2500, success: true });
+commandTelemetry.recordComponent({ customId: 'painel_teste:abrir:43', ackMs: 100, success: false });
+const click = commandTelemetry.getComponentRanking().find((c) => c.key === 'painel_teste:abrir');
+assert(click && click.total === 2 && click.errors === 1 && click.slowCount === 1 && click.maxAckMs === 2500 && click.avgAckMs === 1300, 'Clique medido com média, pior caso, lentos e falhas');
+assert(!commandTelemetry.getRanking().some((c) => c.name.startsWith('painel_teste')), 'Clique não entra na lista de comandos');
+const summaryAfter = commandTelemetry.getSummary();
+assert(summaryAfter.slowCalls >= 1 && summaryAfter.components.totalClicks >= 2 && summaryAfter.components.failedClicks >= 1, 'Resumo traz lentos e cliques');
+
+// 2.3 Nenhum nome ou apelido pode ser de dois comandos (o último carregado ganhava em silêncio)
+const { getIntrospectedCommands } = require('../src/services/commandIntrospector');
+const claimedBy = new Map();
+for (const cmd of getIntrospectedCommands(true)) {
+  for (const alias of new Set([cmd.name, ...(cmd.aliases || [])])) {
+    if (!claimedBy.has(alias)) claimedBy.set(alias, new Set());
+    claimedBy.get(alias).add(cmd.name);
+  }
+}
+const disputed = [...claimedBy].filter(([, owners]) => owners.size > 1).map(([alias, owners]) => `${alias} (${[...owners].join(', ')})`);
+assert.deepStrictEqual(disputed, [], `Apelidos disputados: ${disputed.join('; ')}`);
+console.log('  ✅ 2.1 Apelidos contados no comando real, pico de tempo, cliques medidos e nenhum apelido disputado.');
+
+// 2.4 Clique que já chega atrasado ao bot fica marcado (rede/Discord, não o código que responde)
+commandTelemetry.recordComponent({ customId: 'painel_atraso:abrir', ackMs: 50, lagMs: 3200, success: false });
+const lateClick = commandTelemetry.getComponentRanking().find((c) => c.key === 'painel_atraso:abrir');
+assert(lateClick.lateCount === 1 && lateClick.maxLagMs === 3200, 'Atraso de entrega do clique é medido à parte do tempo de resposta');
+
+// 2.5 Oscilação de rede com o Discord não é "crash": só vira aviso quando se repete
+const netWatch = require('../src/services/schedulerWatchdog');
+assert.strictEqual(netWatch.isTransientNetworkError(new Error('Opening handshake has timed out')), true);
+assert.strictEqual(netWatch.isTransientNetworkError(Object.assign(new Error('read failed'), { code: 'ECONNRESET' })), true);
+assert.strictEqual(netWatch.isTransientNetworkError(new TypeError("Cannot read properties of undefined (reading 'id')")), false, 'Erro de código continua sendo erro');
+const t0 = 1_800_000_000_000;
+assert.strictEqual(netWatch.noteTransientNetworkError(t0), false, 'Uma oscilação sozinha não avisa o dono');
+assert.strictEqual(netWatch.noteTransientNetworkError(t0 + 60_000), false);
+assert.strictEqual(netWatch.noteTransientNetworkError(t0 + 120_000), true, 'Três em 10 minutos avisam');
+assert.strictEqual(netWatch.noteTransientNetworkError(t0 + 60 * 60_000), false, 'A contagem zera fora da janela');
+console.log('  ✅ 2.2 Atraso de entrega de cliques medido e oscilação de rede separada de erro de código.');
+
 // 3. Testando Trust & Safety & Legal Compliance (Task 2)
 console.log('  🛡️ 3. Testando Trust & Safety, Red Flags e Dossiê...');
 const trustAndSafety = require('../src/services/trustAndSafety');

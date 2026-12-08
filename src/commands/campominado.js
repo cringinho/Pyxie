@@ -7,6 +7,7 @@ const {
 } = require('discord.js');
 const { MINESWEEPER } = require('./commandNames');
 const { getLanguage } = require('../utils/i18n');
+const { respond } = require('../utils/respond');
 const { PYXIE_COLORS } = require('../utils/pyxieVoice');
 
 const activeGames = new Map();
@@ -181,13 +182,20 @@ function buildStatusEmbed(game, statusMsg = null, isVictory = false, isDefeat = 
     .setTimestamp();
 }
 
-async function startMinesweeper(interaction, source = null) {
+// Dificuldade digitada no prefixo, em português ou inglês.
+const PREFIX_DIFFICULTIES = {
+  aprendiz: 'aprendiz', apprentice: 'aprendiz', facil: 'aprendiz', 'fácil': 'aprendiz', easy: 'aprendiz',
+  adepto: 'adepto', adept: 'adepto', medio: 'adepto', 'médio': 'adepto', medium: 'adepto',
+  arquimago: 'arquimago', archmage: 'arquimago', dificil: 'arquimago', 'difícil': 'arquimago', hard: 'arquimago',
+};
+
+async function startMinesweeper(interaction, source = null, { difficulty = null } = {}) {
   const lang = getLanguage(source || interaction);
   const isEn = lang === 'en';
   const user = interaction.user || interaction.author;
   const username = user.displayName || user.username;
 
-  const diffChoice = interaction.options?.getString ? (interaction.options.getString('dificuldade') || 'adepto') : 'adepto';
+  const diffChoice = difficulty || (interaction.options?.getString ? (interaction.options.getString('difficulty') || interaction.options.getString('dificuldade') || 'adepto') : 'adepto');
 
   let mineCount = 5;
   let diffLabel = isEn ? '🟡 Adept (5 Runes)' : '🟡 Adepto (5 Runas)';
@@ -221,12 +229,7 @@ async function startMinesweeper(interaction, source = null) {
   const components = buildGridComponents(gameId, board, false);
 
   const replyOptions = { embeds: [embed], components, fetchReply: true };
-  let msg;
-  if (interaction.reply && !interaction.replied && !interaction.deferred) {
-    msg = await interaction.reply(replyOptions);
-  } else if (interaction.channel) {
-    msg = await interaction.channel.send(replyOptions);
-  }
+  const msg = await respond(interaction, replyOptions);
 
   game.message = msg;
   setupMinesweeperCollector(game);
@@ -326,21 +329,26 @@ module.exports = {
     })
     .addStringOption((opt) =>
       opt
-        .setName('dificuldade')
+        .setName('difficulty')
+        .setNameLocalizations({ 'pt-BR': 'dificuldade' })
         .setDescription('Select difficulty level (rune quantity)')
         .setDescriptionLocalizations({
           'pt-BR': 'Selecione o nível de dificuldade (quantidade de runas)',
         })
         .setRequired(false)
         .addChoices(
-          { name: '🟢 Aprendiz (3 Runas)', value: 'aprendiz' },
-          { name: '🟡 Adepto (5 Runas)', value: 'adepto' },
-          { name: '🔴 Arquimago (7 Runas)', value: 'arquimago' }
+          { name: '🟢 Apprentice (3 Runes)', name_localizations: { 'pt-BR': '🟢 Aprendiz (3 Runas)' }, value: 'aprendiz' },
+          { name: '🟡 Adept (5 Runes)', name_localizations: { 'pt-BR': '🟡 Adepto (5 Runas)' }, value: 'adepto' },
+          { name: '🔴 Archmage (7 Runes)', name_localizations: { 'pt-BR': '🔴 Arquimago (7 Runas)' }, value: 'arquimago' }
         )
     ),
   aliases: ['minesweeper', 'campominado', 'py-campominado', 'minas', 'py-minas'],
   async execute(interaction, client, source = null) {
     await startMinesweeper(interaction, source || interaction);
+  },
+  // py!minas / py!minesweeper [aprendiz|adepto|arquimago]: o despachante de prefixo só chama executePrefix.
+  async executePrefix({ message, args = [] }) {
+    await startMinesweeper(message, message, { difficulty: PREFIX_DIFFICULTIES[String(args[0] || '').toLowerCase()] || null });
   },
   startMinesweeper,
 };

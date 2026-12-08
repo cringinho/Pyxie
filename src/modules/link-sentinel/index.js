@@ -77,8 +77,10 @@ async function handleInteraction(interaction) {
     });
   }
   if (action === 'retest') {
+    // Testar o link é uma chamada de rede que passa fácil dos 3 s do Discord: confirma o clique antes.
+    await interaction.deferReply({ flags: EPHEMERAL });
     const r = await sentinel.probe(link.url);
-    return interaction.reply({ content: r.ok ? t('linkSentinel.retestOk', lang, { status: r.status }) : t('linkSentinel.retestFail', lang, { diagnosis: r.diagnosis }), flags: EPHEMERAL });
+    return interaction.editReply({ content: r.ok ? t('linkSentinel.retestOk', lang, { status: r.status }) : t('linkSentinel.retestFail', lang, { diagnosis: r.diagnosis }) });
   }
   if (action === 'mute') {
     sentinel.updateLink(linkId, { mutedUntil: Date.now() + WEEK_MS });

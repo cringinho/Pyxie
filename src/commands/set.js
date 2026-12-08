@@ -204,7 +204,8 @@ function buildChannelFeedback(assignResult, source) {
 
 module.exports = {
   name: SET,
-  aliases: ['set', 'py-set', 'configurar', 'py-configurar'],
+  // "configurar" é do /py-setup (a central): aqui o apelido em português é "definir".
+  aliases: ['set', 'py-set', 'definir', 'py-definir'],
   // Configurações respondem em privado: o index.js abre o deferReply efêmero
   ephemeral: true,
   // Sem slash próprio: o /py-setup é a central de configuração. py!set <função> #canal segue como atalho.

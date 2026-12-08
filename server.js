@@ -1,4 +1,6 @@
 require('dotenv').config();
+// Fuso do Brasil para datas sem fuso explícito (o servidor fica em outro); o bot filho herda.
+if (!process.env.TZ) process.env.TZ = 'America/Sao_Paulo';
 const express = require('express');
 const compression = require('compression');
 const fs = require('node:fs');
@@ -1875,7 +1877,7 @@ app.use((req, res) => {
 
 function ensureSshKeys() {
   try {
-    const homeDir = process.env.HOME || '/home/ubuntu';
+    const homeDir = process.env.HOME || '/home/pyxie';
     const sshDir = path.join(homeDir, '.ssh');
     if (!fs.existsSync(sshDir)) {
       fs.mkdirSync(sshDir, { recursive: true, mode: 0o700 });

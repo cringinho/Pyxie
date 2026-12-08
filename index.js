@@ -1,3 +1,6 @@
+// O servidor de produção fica em outro fuso; a comunidade é do Brasil. Sem isto, datas formatadas
+// sem fuso explícito saem no horário da máquina. Um TZ definido no ambiente continua valendo.
+if (!process.env.TZ) process.env.TZ = 'America/Sao_Paulo';
 const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -54,7 +57,7 @@ const { t } = require('./src/utils/i18n');
 const { flushInventorySync } = require('./src/services/inventory');
 const { getBrasiliaDate, resetDailyDraws, readState, wasAnnouncedToday, markAnnouncedToday } = require('./src/services/tarot');
 const { getAnimatedEmoji } = require('./src/utils/serverEmojis');
-const { recordCommand, flushSync: flushTelemetrySync } = require('./src/services/commandTelemetry');
+const { recordCommand, trackAck, flushSync: flushTelemetrySync } = require('./src/services/commandTelemetry');
 const { isBlacklisted, recordActivity, forceLeaveGuild } = require('./src/services/trustAndSafety');
 const { checkPostCrash, attachProcessWatchdog } = require('./src/services/schedulerWatchdog');
 const { updateGuildsSnapshot } = require('./src/services/guildDirectory');
@@ -114,7 +117,7 @@ const client = new Client({
   ],
   // Automações: mural de destaques e registro de moderação também em mensagens fora do cache.
   partials: [Partials.Message, Partials.Reaction],
-  // Otimização de memória e cache para execução em nuvem (Oracle Cloud / PM2)
+  // Otimização de memória e cache para execução em nuvem (VPS de produção / PM2)
   makeCache: Options.cacheWithLimits({
     MessageManager: 25, // Mantém apenas 25 mensagens recentes por canal
     StageInstanceManager: 0,
@@ -140,6 +143,9 @@ const client = new Client({
     retries: 3,
   },
 });
+
+// Cada módulo registra o próprio ouvinte de interação: são mais de 10 por desenho, não vazamento.
+client.setMaxListeners(40);
 
 // Embeds personalizados pelo dono no painel (cor, textos, imagens, emojis do app), aplicados no envio.
 require('./src/services/embedOverrides').install(client);
@@ -761,19 +767,21 @@ client.on(Events.MessageCreate, async (message) => {
     if (success && message.guildId && message.author?.id) {
       try {
         const lowerCmd = String(cmd || '').toLowerCase();
-        if (['daily', 'diario', 'tarot'].includes(lowerCmd)) {
+        const canonicalCmd = String(command.name || '').toLowerCase();
+        if (['py-daily', 'py-tarot'].includes(canonicalCmd) || ['daily', 'diario', 'tarot'].includes(lowerCmd)) {
           require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'ritual', { client: message.client });
-        } else if (['votar', 'vote'].includes(lowerCmd)) {
+        } else if (['py-votar', 'py-vote'].includes(canonicalCmd) || ['votar', 'vote'].includes(lowerCmd)) {
           require('./src/services/holidayEventsService').recordQuestAction(message.guildId, message.author.id, 'support', { client: message.client });
         }
       } catch (_) {}
     }
     recordCommand({
-      name: cmd,
+      // Nome real do comando, não o apelido digitado: `py!trampo` e `/py-work` são a mesma linha.
+      name: command.name || cmd,
       type: 'prefix',
       guildId: message.guildId,
       userId: message.author?.id,
-      lang: message.guildId ? 'pt-BR' : 'en',
+      lang: require('./src/utils/i18n').getLanguage(message) || 'pt-BR',
       success,
       durationMs,
       error: cmdErr ? cmdErr.message : null,
@@ -791,6 +799,14 @@ client.on(Events.MessageCreate, async (message) => {
 
 // O registro compartilhado também encaminha cada slash command ao próprio arquivo.
 client.on(Events.InteractionCreate, async (interaction) => {
+  // Alertas enviados na DM (monitor de links para o dono, guardião para dono e staff) têm botões, e
+  // quem confere a permissão e responde é o próprio módulo. Sem esta exceção, o aviso de "Pyxie
+  // privada" abaixo disputava a resposta com o módulo e o clique terminava em erro.
+  if (!interaction.guildId && (interaction.isMessageComponent() || interaction.isModalSubmit()) && /^(lsnt|lsntm|sg):/.test(interaction.customId || '')) {
+    trackAck(interaction);
+    return;
+  }
+
   // Pyxie privada: sem DM, sem User App e sem servidor fora da lista do dono.
   if (!interaction.guildId || !require('./src/services/privateAccess').isAllowedNow(interaction.guildId)) {
     if (interaction.isRepliable?.()) {
@@ -838,6 +854,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (ts < cutoff) processedInteractionIds.delete(id);
     }
   }
+
+  // Cliques e formulários: mede o tempo até a primeira resposta (o Discord dá 3 s).
+  if (interaction.isMessageComponent() || interaction.isModalSubmit()) trackAck(interaction);
 
   try {
     // Interações de gerenciamento de módulos exclusivos do Dono

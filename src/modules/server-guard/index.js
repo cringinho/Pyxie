@@ -196,7 +196,10 @@ async function onWebhookMessage(message, client) {
 // Verificação acessível por botão (1 clique concede cargo verificado e remove cargo de quarentena).
 async function handleVerificationButton(interaction, verifyParsed, client) {
   const guild = interaction.guild || client?.guilds?.cache?.get(verifyParsed.guildId);
-  const reply = (content) => interaction.reply({ content, flags: EPHEMERAL, allowedMentions: alerts.NO_PING });
+  // Dar e tirar cargo são chamadas à API do Discord: confirma o clique antes, senão ele expira em 3 s
+  // e a pessoa vê "a interação falhou" mesmo tendo sido verificada.
+  await interaction.deferReply({ flags: EPHEMERAL });
+  const reply = (content) => interaction.editReply({ content, allowedMentions: alerts.NO_PING });
   if (!guild) return reply(t('verification.errorUnavailable', interaction));
 
   const config = safety.getConfig(guild.id);
@@ -250,8 +253,11 @@ async function handleInteraction(interaction, client) {
   const parsed = guard.parseId(interaction.customId);
   if (!parsed) return;
   const guild = client.guilds.cache.get(parsed.guildId);
-  const reply = (key) => interaction.reply({ content: t(key, guild || interaction), flags: EPHEMERAL });
-  if (!guild) return reply('serverGuard.failed');
+  if (!guild) return interaction.reply({ content: t('serverGuard.failed', interaction), flags: EPHEMERAL });
+  // Conferir permissão e desfazer a ação chamam a API do Discord e passam dos 3 s do clique: confirma
+  // primeiro. Se a confirmação falhar, a ação de segurança segue mesmo assim (ela importa mais que o aviso).
+  await interaction.deferUpdate().catch(() => null);
+  const reply = (key) => interaction.followUp({ content: t(key, guild), flags: EPHEMERAL });
 
   const member = await guild.members.fetch(interaction.user.id).catch(() => null);
   const isOwner = guild.ownerId === interaction.user.id;
@@ -262,7 +268,7 @@ async function handleInteraction(interaction, client) {
   if (!allowed) return reply('serverGuard.noPermission');
 
   const done = (key, extra = {}) =>
-    interaction.update({ content: t(key, guild, { user: `\`<@${interaction.user.id}>\``, ...extra }), components: [], allowedMentions: alerts.NO_PING });
+    interaction.editReply({ content: t(key, guild, { user: `\`<@${interaction.user.id}>\``, ...extra }), components: [], allowedMentions: alerts.NO_PING });
 
   if (parsed.kind === 'keep') return done('serverGuard.doneKept');
 

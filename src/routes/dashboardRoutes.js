@@ -2097,7 +2097,17 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
       .sort((a, b) => b.errors - a.errors)
       .slice(0, 50)
       .map((c) => ({ name: c.name, errors: c.errors, total: c.total, lastUsed: c.lastUsed || 0 }));
-    return res.json({ success: true, window: timeWindow, commands: list });
+    // Lentidão: o pior tempo de cada comando no período e os cliques pela primeira resposta.
+    const slow = (Array.isArray(ranking) ? ranking : [])
+      .filter((c) => c.total > 0 && c.maxDuration >= 1500)
+      .sort((a, b) => b.maxDuration - a.maxDuration)
+      .slice(0, 15)
+      .map((c) => ({ name: c.name, total: c.total, avgMs: c.avgDuration || 0, maxMs: c.maxDuration, slowCount: c.slowCount || 0 }));
+    const clicks = commandTelemetry.getComponentRanking()
+      .sort((a, b) => b.maxAckMs - a.maxAckMs)
+      .slice(0, 15)
+      .map((c) => ({ key: c.key, total: c.total, avgMs: c.avgAckMs, maxMs: c.maxAckMs, slowCount: c.slowCount, errors: c.errors, lateCount: c.lateCount, maxLagMs: c.maxLagMs }));
+    return res.json({ success: true, window: timeWindow, commands: list, slow, clicks });
   });
 
   // Monitor de links (plano 5.6)

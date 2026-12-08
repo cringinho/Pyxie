@@ -155,7 +155,7 @@ kuromi/
 ├── drizzle.config.js         # Configurações do Drizzle ORM
 ├── package.json              # Dependências e scripts npm
 ├── ecosystem.config.js       # Gerenciamento de processos PM2 para produção
-├── deploy.sh                 # Script seguro de deploy e backup na Oracle Cloud VM
+├── deploy.sh                 # Script seguro de deploy e backup na VPS de produção
 │
 ├── client/                   # Frontend SPA moderno em React + Vite + Three.js
 │   ├── src/pages/            # Páginas (Home, Museum 3D, Wiki, Parcerias, etc.)
@@ -184,7 +184,7 @@ kuromi/
 - **Menor Privilégio:** O convite (`/invite`) pede só as permissões que os sistemas usam, sem Administrador (veja `src/services/inviteLinks.js`).
 - **Paridade Bilíngue Mandatória:** 100% dos textos, comandos e embeds possuem equivalência simétrica entre `pt-BR` e `en`.
 - **Honeypot de Mídia:** Entrega de imagens de comunidade via `/api/museum/art-image/:id` com marca d'água embutida via `sharp` para proteção de propriedade intelectual e divulgação orgânica.
-- **Otimizado para Nuvem:** Executa em produção na Oracle Cloud Infrastructure (OCI - Ampere A1 Flex) com PM2.
+- **Otimizado para Nuvem:** Executa em produção numa VPS da Contabo (x86_64) com PM2.
 
 ---
 

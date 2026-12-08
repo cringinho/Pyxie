@@ -8,6 +8,7 @@ const {
 } = require('discord.js');
 const { TICTACTOE } = require('./commandNames');
 const { getLanguage } = require('../utils/i18n');
+const { respond } = require('../utils/respond');
 const { PYXIE_COLORS } = require('../utils/pyxieVoice');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
 const path = require('path');
@@ -158,22 +159,22 @@ function buildGameEmbed(game, statusText, isEn = false) {
     .setTimestamp();
 }
 
-async function startTicTacToe(interaction, source = null) {
+async function startTicTacToe(interaction, source = null, { opponent = null } = {}) {
   const lang = getLanguage(source || interaction);
   const isEn = lang === 'en';
 
   const user = interaction.user || interaction.author;
-  const opponentUser = interaction.options?.getUser ? interaction.options.getUser('adversario') : null;
+  const opponentUser = opponent || (interaction.options?.getUser ? (interaction.options.getUser('opponent') || interaction.options.getUser('adversario')) : null);
 
   if (opponentUser && opponentUser.id === user.id) {
-    return interaction.reply({
+    return respond(interaction, {
       content: isEn ? '❌ You cannot play against yourself! Omit the option to face Pyxie.' : '❌ Você não pode jogar contra você mesmo! Omita o adversário para enfrentar a Pyxie.',
       ephemeral: true,
     });
   }
 
   if (opponentUser && opponentUser.bot) {
-    return interaction.reply({
+    return respond(interaction, {
       content: isEn ? '❌ You cannot challenge other bots! Challenge a human or face Pyxie alone.' : '❌ Você não pode desafiar outros bots! Desafie um membro do servidor ou jogue contra a Pyxie.',
       ephemeral: true,
     });
@@ -205,12 +206,7 @@ async function startTicTacToe(interaction, source = null) {
   const components = buildBoardComponents(gameId, game.board);
 
   const replyOptions = { embeds: [embed], components, fetchReply: true };
-  let msg;
-  if (interaction.reply && !interaction.replied && !interaction.deferred) {
-    msg = await interaction.reply(replyOptions);
-  } else if (interaction.channel) {
-    msg = await interaction.channel.send(replyOptions);
-  }
+  const msg = await respond(interaction, replyOptions);
 
   game.message = msg;
   setupGameCollector(game);
@@ -363,7 +359,8 @@ module.exports = {
     })
     .addUserOption((opt) =>
       opt
-        .setName('adversario')
+        .setName('opponent')
+        .setNameLocalizations({ 'pt-BR': 'adversario' })
         .setDescription('Optional: Mention a friend to duel 1v1. Omit to play solo against Pyxie!')
         .setDescriptionLocalizations({
           'pt-BR': 'Opcional: Mencione um amigo para duelo 1v1. Deixe em branco para jogar contra a Pyxie!',
@@ -373,6 +370,10 @@ module.exports = {
   aliases: ['tictactoe', 'velha', 'py-velha', 'jogodavelha', 'py-jogodavelha'],
   async execute(interaction, client, source = null) {
     await startTicTacToe(interaction, source || interaction);
+  },
+  // py!velha / py!tictactoe [@adversário]: o despachante de prefixo só chama executePrefix.
+  async executePrefix({ message }) {
+    await startTicTacToe(message, message, { opponent: message.mentions?.users?.first?.() || null });
   },
   startTicTacToe,
 };

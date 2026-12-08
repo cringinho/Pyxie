@@ -184,7 +184,7 @@ function buildAchievementsView(userId, pageNumber, source = null) {
     } else if (a.isReady) {
       statusLine = `> **${t('album.readyBadge', source)}** (+${a.rewardCoins} 🪙) — *Clique no botão abaixo para resgatar!*`;
     } else {
-      statusLine = `> ⏳ **Progresso:** \`${a.progressBar}\` **${a.current}/${a.target}** (${a.percent}%) • Recompensa: **+${a.rewardCoins} 🪙**`;
+      statusLine = `> 🎯 **Progresso:** \`${a.progressBar}\` **${a.current}/${a.target}** (${a.percent}%) • Recompensa: **+${a.rewardCoins} 🪙**`;
     }
 
     return [
@@ -260,6 +260,20 @@ function isAlbumInteraction(interaction) {
   return false;
 }
 
+/**
+ * Troca a página exibida. Confirma o clique primeiro (`deferUpdate`) porque a resposta leva uma
+ * imagem anexada: o Discord dá 3 s para a primeira resposta e o envio do anexo pode passar disso.
+ */
+async function showView(interaction, view) {
+  await interaction.deferUpdate();
+  await interaction.editReply({
+    embeds: view.embeds,
+    files: view.files,
+    attachments: [],
+    components: view.components,
+  });
+}
+
 async function handleAlbumInteraction(interaction) {
   const customId = interaction.customId;
 
@@ -289,12 +303,7 @@ async function handleAlbumInteraction(interaction) {
     }
 
     const view = buildCardsView(targetUserId, targetPage, interaction);
-    await interaction.update({
-      embeds: view.embeds,
-      files: view.files,
-      attachments: [],
-      components: view.components,
-    });
+    await showView(interaction, view);
     return;
   }
 
@@ -347,24 +356,24 @@ async function handleAlbumInteraction(interaction) {
   // Ação: Resgate de Conquista
   if (action === 'claim' && claimAchievementId) {
     const lang = getLanguage(interaction);
+    // O resgate grava no banco: confirma o clique antes para a resposta não expirar no meio.
+    await interaction.deferReply({ flags: 64 });
     const result = await claimAchievement(targetUserId, claimAchievementId, lang);
 
     if (!result.success) {
-      await interaction.reply({
+      await interaction.editReply({
         content: t('album.claimError', interaction),
-        flags: 64,
       });
       return;
     }
 
     const achName = lang === 'en' ? result.achievement.nameEn : result.achievement.namePt;
-    await interaction.reply({
+    await interaction.editReply({
       content: t('album.claimSuccess', interaction, {
         name: achName,
         coins: result.rewardCoins,
         balance: result.newBalance,
       }),
-      flags: 64,
     });
 
     // Atualiza a visualização das conquistas
@@ -381,24 +390,14 @@ async function handleAlbumInteraction(interaction) {
   // Ação: Trocar para Tab Conquistas
   if (action === 'tab_achievements') {
     const view = buildAchievementsView(targetUserId, page, interaction);
-    await interaction.update({
-      embeds: view.embeds,
-      files: view.files,
-      attachments: [],
-      components: view.components,
-    });
+    await showView(interaction, view);
     return;
   }
 
   // Ação: Trocar para Tab Cartas
   if (action === 'tab_cards') {
     const view = buildCardsView(targetUserId, page, interaction);
-    await interaction.update({
-      embeds: view.embeds,
-      files: view.files,
-      attachments: [],
-      components: view.components,
-    });
+    await showView(interaction, view);
     return;
   }
 
@@ -410,12 +409,7 @@ async function handleAlbumInteraction(interaction) {
   else if (action === 'last') newPage = TOTAL_CARDS;
 
   const view = buildCardsView(targetUserId, newPage, interaction);
-  await interaction.update({
-    embeds: view.embeds,
-    files: view.files,
-    attachments: [],
-    components: view.components,
-  });
+  await showView(interaction, view);
 }
 
 module.exports = {
@@ -434,7 +428,10 @@ module.exports = {
     })
     .addIntegerOption((option) =>
       option
-        .setName('pagina')
+        .setName('page')
+        .setNameLocalizations({
+          'pt-BR': 'pagina',
+        })
         .setDescription('Card number to open directly in the album (1 to 78)')
         .setDescriptionLocalizations({
           'pt-BR': 'Número da carta para abrir diretamente no álbum (1 a 78)',
@@ -444,7 +441,7 @@ module.exports = {
         .setRequired(false)
     ),
   async executeSlash({ interaction }) {
-    const targetPage = interaction.options.getInteger('pagina') || 1;
+    const targetPage = interaction.options.getInteger('page') || interaction.options.getInteger('pagina') || 1;
     const view = buildCardsView(interaction.user.id, targetPage, interaction);
 
     await interaction.editReply({

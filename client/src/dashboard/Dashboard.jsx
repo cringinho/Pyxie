@@ -1317,7 +1317,9 @@ function Health({ t }) {
 function Errors({ t }) {
   const [win, setWin] = useState('7d');
   const errors = useLoad(() => api.errors(win), [win]);
+  const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
   return (
+    <div className="space-y-4">
     <Card title={t('errors.title')}>
       <div className="mb-3 flex gap-2">
         {['24h', '7d', '30d'].map((w) => (
@@ -1338,6 +1340,35 @@ function Errors({ t }) {
         ))}
       </ul>
     </Card>
+    <Card title={t('errors.slowTitle')}>
+      <p className="mb-2 text-xs text-white/50">{t('errors.slowHint')}</p>
+      {errors.data && (errors.data.slow || []).length === 0 && <p className="text-sm text-white/60">{t('errors.slowEmpty')}</p>}
+      <ul className="divide-y divide-white/5">
+        {(errors.data?.slow || []).map((c) => (
+          <li key={c.name} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="truncate font-mono">/{c.name}</span>
+            <span className="shrink-0 text-xs text-amber-300">
+              {t('errors.slowLine', { max: seconds(c.maxMs), avg: seconds(c.avgMs), slow: c.slowCount, total: c.total })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+    <Card title={t('errors.clicksTitle')}>
+      <p className="mb-2 text-xs text-white/50">{t('errors.clicksHint')}</p>
+      {errors.data && (errors.data.clicks || []).length === 0 && <p className="text-sm text-white/60">{t('errors.clicksEmpty')}</p>}
+      <ul className="divide-y divide-white/5">
+        {(errors.data?.clicks || []).map((c) => (
+          <li key={c.key} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="truncate font-mono">{c.key}</span>
+            <span className={`shrink-0 text-xs ${c.errors > 0 || c.slowCount > 0 ? 'text-amber-300' : 'text-white/60'}`}>
+              {t('errors.clicksLine', { max: seconds(c.maxMs), avg: seconds(c.avgMs), slow: c.slowCount, errors: c.errors, late: c.lateCount || 0, total: c.total })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+    </div>
   );
 }
 

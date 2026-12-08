@@ -43,8 +43,14 @@ try {
 // 3. Sync com repositório remoto (GitHub)
 run('git push origin main', '3/4 Enviando alterações para o GitHub (git push origin main)');
 
-// 4. Invocação remota do deploy.sh na VM da Oracle Cloud
-run('ssh oracle "cd ~/kuromi && ./deploy.sh --force"', '4/4 Executando atualização de produção na Oracle Cloud VM');
+// 4. Invocação remota do deploy.sh na VPS de produção (Contabo). O atalho vem do ~/.ssh/config
+// (docs/INFRAESTRUTURA-CONTABO.md); PYXIE_SSH_HOST troca o destino sem editar este arquivo.
+const sshHost = process.env.PYXIE_SSH_HOST || 'pyxie-vps';
+if (!/^[w.@-]+$/.test(sshHost)) {
+  console.error('❌ [Deploy] PYXIE_SSH_HOST inválido.');
+  process.exit(1);
+}
+run(`ssh ${sshHost} "cd ~/kuromi && ./deploy.sh --force"`, '4/4 Executando atualização de produção na VPS');
 
 console.log('\n✨ ====================================================');
 console.log('🎉 Deploy concluído com sucesso! A Pyxie está 100% online.');
