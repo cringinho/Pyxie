@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('path');
+// Antes de carregar o cliente Groq: fora dos testes a fila espera 20 s entre chamadas.
+process.env.GROQ_MIN_INTERVAL_MS = '20';
 const {
   getGrimoireStats,
   getDifficultyForStreak,
@@ -100,6 +102,53 @@ async function runTests() {
   const postGenStats = getGrimoireStats();
   assert.equal(postGenStats.total, initialCount + 10, 'Total do grimório deve aumentar exatamente em 10.');
   console.log(`    ✅ 1.5 Expansão do banco de questões validada: ${initialCount} ➔ ${postGenStats.total} questões.`);
+
+  // 1.5.1 Questão da IA só entra com PT e EN coerentes e com o gabarito conferido às cegas
+  const mathService = require('../src/services/arcaneMathService');
+  const mathSide = (question, options, correctIndex) => ({ question, options, correctIndex, explanation: 'conta' });
+  const aiQuestion = (correctPt, correctEn = correctPt) => ({
+    difficulty: 'facil',
+    pt: mathSide('Quanto é 20% de 150?', ['30', '25', '35', '40'], correctPt),
+    en: mathSide('What is 20% of 150?', ['30', '25', '35', '40'], correctEn),
+  });
+  assert.ok(mathService.cleanGroqQuestion(aiQuestion(0)));
+  assert.equal(mathService.cleanGroqQuestion(aiQuestion(0, 2)), null, 'Gabarito diferente entre PT e EN: descartada.');
+  assert.equal(mathService.cleanGroqQuestion({ difficulty: 'facil', pt: aiQuestion(0).pt }), null, 'Sem a versão em inglês: descartada.');
+  assert.equal(mathService.cleanGroqQuestion({ ...aiQuestion(0), pt: mathSide('Quanto é 20% de 150?', ['30', '30', '35', '40'], 0) }), null, 'Opções repetidas: descartada.');
+  assert.equal(mathService.cleanGroqQuestion({ ...aiQuestion(0), difficulty: 'impossivel' }).difficulty, 'medio');
+
+  const previousMathKey = process.env.GROQ_API_KEY;
+  const originalMathFetch = global.fetch;
+  const originalMathLog = console.log;
+  process.env.GROQ_API_KEY = 'test-key';
+  try {
+    let checkerReply = '';
+    let checkerStatus = 200;
+    let checkerBody = null;
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'qwen/qwen3.8-27b' }, { id: 'openai/gpt-oss-120b' }] }), { status: 200 });
+      checkerBody = JSON.parse(init.body);
+      if (checkerStatus !== 200) return new Response('{"error":{"message":"falhou"}}', { status: checkerStatus });
+      return new Response(JSON.stringify({ choices: [{ message: { content: checkerReply }, finish_reason: 'stop' }] }), { status: 200 });
+    };
+    console.log = () => {};
+    const candidates = [aiQuestion(0), aiQuestion(1), aiQuestion(2)].map((q) => mathService.cleanGroqQuestion(q));
+    checkerReply = '1: 0.2*150=30 => 0\n**2: 0.2*150=30 => 0**\n3: nenhuma opção bate => -1';
+    const verified = await mathService.verifyGroqQuestions(candidates);
+    assert.deepEqual(verified.map((q) => q.pt.correctIndex), [0], 'Só entra a questão em que a conta refeita bate com o gabarito.');
+    assert.equal(checkerBody.model, 'openai/gpt-oss-120b', 'Conferência longa vai para o modelo que aguenta a resposta.');
+    assert.ok(!JSON.stringify(checkerBody.messages).includes('correctIndex'), 'O conferente não vê o gabarito.');
+    checkerReply = 'Não consegui resolver.';
+    assert.deepEqual(await mathService.verifyGroqQuestions(candidates), [], 'Conferência ilegível: nenhuma questão da IA entra.');
+    checkerStatus = 500;
+    assert.deepEqual(await mathService.verifyGroqQuestions(candidates), [], 'Conferência com erro: nenhuma questão da IA entra.');
+  } finally {
+    global.fetch = originalMathFetch;
+    console.log = originalMathLog;
+    if (previousMathKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousMathKey;
+  }
+  console.log('    ✅ 1.5.1 Questões da IA conferidas antes de entrar no ranking.');
 
   // 1.6 Garantia de Zero Impacto na Economia
   const balanceAfterMath = getBalance(testUserId);

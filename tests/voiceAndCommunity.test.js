@@ -31,7 +31,9 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     });
     assert.equal(ok.source, 'groq');
     assert.equal(ok.text, 'Três dias seguidos? Hmpf, quase me impressionou.');
-    assert.ok(seenPrompt.includes('sequência do diário: 3'), 'Contexto vai para o Groq');
+    assert.ok(seenPrompt.includes('sequência de 3 dias seguidos'), 'Contexto vai para o Groq');
+    assert.ok(/período do dia: (madrugada|manhã|tarde|noite)/.test(seenPrompt), 'Vai o período do dia, não a hora exata');
+    assert.ok(!/\b\d{1,2}h\b|\d{1,2}:\d{2}/.test(seenPrompt), 'Hora exata fora do prompt: o modelo inventava "3 da manhã"');
     assert.equal((await voice.line('daily', { userId: 'u1' }, { inCringelandia: true, lang: 'pt' })).source, 'cache', 'Cache curto evita gastar cota');
     for (const bad of ['Vai votar no Lula, hein', 'olha <@123>', 'veja https://x.com', 'x'.repeat(200), 'que burra']) {
       assert.equal(voice.cleanLine(bad), null, `Filtro barra: ${bad.slice(0, 20)}`);
@@ -41,6 +43,48 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     assert.equal(failed.source, 'fallback', 'Resposta barrada cai na fala pronta');
     const slow = await voice.line('tarot', { userId: 'u3' }, { inCringelandia: true, lang: 'pt', chat: () => new Promise(() => {}) });
     assert.equal(slow.source, 'fallback', 'Mais de 3 s cai na fala pronta');
+
+    // Persona (AGENTS §14): voz de assistente, vilão arcaico e ataque à pessoa ficam de fora
+    assert.equal(voice.violation('Claro! Aqui está a sua recompensa.'), 'assistant_voice');
+    assert.equal(voice.violation('Ora, ora, um mero mortal veio buscar moedas.'), 'archaic_villain');
+    assert.equal(voice.violation('Você é patético, sabia?'), 'harsh');
+    assert.equal(voice.violation('You are such a loser, honestly.'), 'harsh');
+    assert.equal(voice.violation('Que tédio mortal esse expediente, ainda bem que acabou.'), null, '"tédio mortal" não é vilão arcaico');
+    assert.equal(voice.violation('The loser buys the fairy a snack.'), null, 'Falar do perdedor da partida não é ofensa');
+    assert.equal(voice.violation('Vai depressa pegar as moedas.'), null, '"depressa" não é tema de saúde');
+
+    // Frase inacabada: resposta cortada volta até a última frase inteira ou é descartada
+    assert.equal(voice.cleanLine('Moedas na mão. E agora você vai', { truncated: true }), 'Moedas na mão.');
+    assert.equal(voice.cleanLine('Pega logo as suas moedas e', { truncated: true }), null, 'Sem frase inteira, nada sobra');
+    assert.equal(voice.cleanLine('Pega logo as suas moedas e'), null, 'Fala terminando em conectivo solto');
+    assert.equal(voice.cleanLine('<think>hmm</think> Pyxie: "Moedas entregues, não gasta tudo!"'), 'Moedas entregues, não gasta tudo!');
+
+    // Idioma trocado e fato inventado
+    assert.equal(voice.matchesLanguage('You actually showed up, now take your coins.', 'pt'), false);
+    assert.equal(voice.matchesLanguage('Você apareceu, agora pega as moedas.', 'en'), false);
+    assert.equal(voice.matchesLanguage('Você apareceu, agora pega as moedas.', 'pt'), true);
+    assert.equal(voice.inventsFacts('São 3 da manhã e você aqui?', {}), true);
+    assert.equal(voice.inventsFacts('Três da manhã e você aqui?', {}), true);
+    assert.equal(voice.inventsFacts('Pega as 12 moedas e some.', { streak: 5 }), true);
+    assert.equal(voice.inventsFacts('5 dias seguidos, quase me impressionou.', { streak: 5 }), false);
+    voice._resetCache();
+    const wrongLang = await voice.line('daily', { userId: 'u4' }, { inCringelandia: true, lang: 'pt', chat: async () => ({ ok: true, data: { choices: [{ message: { content: 'You actually showed up, now take your coins and go.' } }] } }) });
+    assert.equal(wrongLang.source, 'fallback', 'Resposta no idioma errado cai na fala pronta');
+    const cut = await voice.line('daily', { userId: 'u5' }, { inCringelandia: true, lang: 'pt', chat: async () => ({ ok: true, data: { choices: [{ message: { content: 'Você veio buscar as moedas e eu já' }, finish_reason: 'length' }] } }) });
+    assert.equal(cut.source, 'fallback', 'Fala cortada no meio nunca vai para o chat');
+
+    // Tarot: carta com nome de tema proibido não vira piada; posição da carta vai no contexto
+    const promptOf = (ctx) => voice.buildPrompt('tarot', ctx, 'pt').find((m) => m.role === 'user').content;
+    assert.ok(!/morte/i.test(promptOf({ card: 'A Morte' })), 'Nome da carta "A Morte" não vai para o modelo');
+    assert.ok(promptOf({ card: 'A Estrela', reversed: true }).includes('A Estrela (invertida)'));
+
+    // Limite da Groq: pausa e usa fala pronta, sem bater de novo na API
+    voice._resetCache();
+    const limited = await voice.line('work', { userId: 'u6' }, { inCringelandia: true, lang: 'pt', chat: async () => ({ ok: false, rateLimited: true, retryAfterMs: 60000 }) });
+    assert.equal(limited.source, 'fallback');
+    const paused = await voice.line('work', { userId: 'u7' }, { inCringelandia: true, lang: 'pt', chat: async () => { throw new Error('em pausa não deveria chamar'); } });
+    assert.equal(paused.source, 'fallback', 'Durante a pausa nem tenta a Groq');
+    voice._resetCache();
     console.log('  ✅ 1. Voz da Pyxie: Groq só na Cringelândia, filtro, cache e reserva.');
 
     // 2. Radar: RSS e Atom; Reddit sem resumo; resumo só de notícia
@@ -51,12 +95,17 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
     let summarized = 0;
     const chat = async () => {
       summarized++;
-      return { ok: true, data: { choices: [{ message: { content: 'Resumo neutro.' } }] } };
+      return { ok: true, data: { choices: [{ message: { content: 'Resumo: A lei do CIPTEA ganhou novidades.' } }] } };
     };
     const fetchImpl = async (url) => ({ ok: true, text: async () => (url.includes('reddit') ? atom : rss) });
     const created = await radar.collect(['https://g1.example/rss', 'https://www.reddit.com/r/autismobrasil/.rss'], { fetchImpl, chat });
     assert.equal(created.length, 2);
-    assert.equal(created.find((c) => !c.reddit).summary, 'Resumo neutro.');
+    assert.equal(created.find((c) => !c.reddit).summary, 'A lei do CIPTEA ganhou novidades.');
+    const news = { title: 'Notícia', link: 'https://g1.example/n', description: 'Texto da notícia' };
+    const summaryOf = (content, finish = 'stop') => radar.summarize(news, { chat: async () => ({ ok: true, data: { choices: [{ message: { content }, finish_reason: finish }] } }) });
+    assert.equal(await summaryOf('A lei mudou esta semana. O prazo novo começa em', 'length'), 'A lei mudou esta semana.', 'Resumo cortado volta até a frase inteira');
+    assert.equal(await summaryOf('Leia tudo em https://golpe.example/agora mesmo.'), null, 'Resumo com link não passa');
+    assert.equal(await summaryOf('Ok.'), null, 'Resposta curta demais não é resumo');
     assert.equal(created.find((c) => c.reddit).summary, null, 'Reddit: só título e link');
     assert.equal(summarized, 1);
     assert.equal((await radar.collect(['https://g1.example/rss'], { fetchImpl, chat })).length, 0, 'Não repete itens');

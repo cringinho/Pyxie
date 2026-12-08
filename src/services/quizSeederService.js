@@ -6,18 +6,15 @@ try {
   require('dotenv').config();
 } catch (_) {}
 
-const API_KEY = process.env.GROQ_API_KEY;
 const DATA_FILE = path.join(__dirname, '../data/quiz_questions.json');
 
 const TARGET_TOTAL = 600;
 const QUESTIONS_PER_LEVEL = 150; // 4 níveis x 150 = 600 questões
+const MAX_CHOICE_LENGTH = 120;
 
-const CANDIDATE_MODELS = [
-  'qwen/qwen3.8-27b',
-  'llama-3.3-70b-versatile',
-  'openai/gpt-oss-120b',
-  'openai/gpt-oss-20b',
-];
+const hasApiKey = () => Boolean(process.env.GROQ_API_KEY);
+const questionKey = (text) => String(text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+const sameText = (a, b) => questionKey(a) === questionKey(b);
 
 const QUIZ_TOPICS = [
   'Ciência Geral & Astronomia',
@@ -34,7 +31,6 @@ const QUIZ_TOPICS = [
   'Lógica, Charadas & Raciocínio Matemático',
 ];
 
-let selectedModel = null;
 let schedulerTimer = null;
 let firstRunTimer = null;
 let isJobRunning = false;
@@ -60,21 +56,44 @@ function saveDatabase(data) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  // Escrita atômica (tmp + rename) mantendo o arquivo legível, que é versionado.
+  const tmp = `${DATA_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, DATA_FILE);
 }
 
-async function detectWorkingModel() {
-  if (!selectedModel) selectedModel = await groqClient.resolveModel(CANDIDATE_MODELS);
-  return selectedModel;
+/** Lado (pt ou en) pronto para o jogo, ou null: pergunta, resposta e exatamente 3 erradas distintas. */
+function cleanSide(side) {
+  if (!side || typeof side.question !== 'string' || typeof side.correct !== 'string' || !Array.isArray(side.wrongs)) return null;
+  const question = side.question.trim();
+  const correct = side.correct.trim();
+  if (question.length < 12 || !correct || correct.length > MAX_CHOICE_LENGTH) return null;
+  const wrongs = [];
+  for (const raw of side.wrongs) {
+    const wrong = typeof raw === 'string' ? raw.trim() : '';
+    if (!wrong || wrong.length > MAX_CHOICE_LENGTH || sameText(wrong, correct) || wrongs.some((w) => sameText(w, wrong))) continue;
+    wrongs.push(wrong);
+  }
+  if (wrongs.length < 3) return null;
+  return { question, correct, wrongs: wrongs.slice(0, 3) };
+}
+
+/** Nível com menos perguntas, para o banco crescer equilibrado entre os quatro. */
+function leastFilledLevel(list) {
+  const counts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const q of list || []) {
+    const level = Number(q?.level);
+    if (counts[level] !== undefined) counts[level]++;
+  }
+  return Number(Object.entries(counts).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0][0]);
 }
 
 /**
  * Gera 1 pergunta de quiz via Groq AI com paridade bilíngue completa.
  */
 async function fetchSingleQuestion(level = 1, topic = 'Ciência Geral', attempt = 1) {
-  if (!API_KEY) return null;
+  if (!hasApiKey()) return null;
 
-  const model = await detectWorkingModel();
   const difficultyName = level === 1 ? 'Iniciante' : level === 2 ? 'Intermediário' : level === 3 ? 'Avançado' : 'Mestre Supremo';
   const prompt = `Você é um gerador de banco de perguntas para um minigame de Quiz cultural e nerd no Discord.
 Gere estritamente um objeto JSON com exatamente 1 pergunta desafiadora de quiz sobre "${topic}" com dificuldade nível ${level} (${difficultyName}).
@@ -82,18 +101,16 @@ Gere estritamente um objeto JSON com exatamente 1 pergunta desafiadora de quiz s
 REGRAS OBRIGATÓRIAS:
 1. Retorne APENAS o JSON puro. Não use preâmbulos, explicações ou blocos de markdown.
 2. Paridade bilíngue completa com blocos "pt" e "en".
-3. Crie 1 resposta "correct" e exatamente 3 alternativas "wrongs" (incorretas).
+3. Crie 1 resposta "correct" e exatamente 3 alternativas "wrongs" (incorretas), todas diferentes entre si.
 4. As alternativas erradas DEVEM ser plausíveis e enganosas (sem absurdos cômicos).
 5. O texto de cada alternativa deve ter no máximo 70 caracteres.
 6. Inclua "level": ${level} e "topic": "${topic}".
+7. A resposta precisa ser um fato verificável e consensual; só existe UMA alternativa certa. Não crie pergunta de opinião, de "o maior/melhor" sem critério, nem que dependa da data de hoje.
 
 ESTRUTURA DO JSON:
 {
   "level": ${level},
   "topic": "${topic}",
-  "question": "Pergunta em português...",
-  "correct": "Resposta correta",
-  "wrongs": ["Alternativa errada 1", "Alternativa errada 2", "Alternativa errada 3"],
   "pt": {
     "question": "Pergunta em português...",
     "correct": "Resposta correta",
@@ -109,8 +126,7 @@ ESTRUTURA DO JSON:
   try {
     const response = await groqClient.chatCompletion(
       {
-        model,
-        max_tokens: 500,
+        max_tokens: 600,
         response_format: { type: 'json_object' },
         temperature: 0.7,
         messages: [
@@ -130,36 +146,27 @@ ESTRUTURA DO JSON:
     if (response.rateLimited) return { error: 'rate_limit' };
     if (!response.ok) return null;
 
-    const result = response.data;
-    const content = result.choices?.[0]?.message?.content || '{}';
-    const parsed = JSON.parse(content);
-    const item = parsed.question ? parsed : parsed.questions ? parsed.questions[0] : null;
+    const parsed = groqClient.readJsonReply(response);
+    // JSON inválido ou cortado: uma nova tentativa (a fila já cuida do espaçamento)
+    if (!parsed) return attempt <= 1 ? fetchSingleQuestion(level, topic, attempt + 1) : null;
+    const item = Array.isArray(parsed.questions) ? parsed.questions[0] : parsed;
 
-    if (!item || !item.pt || !item.en) return null;
-    if (!item.pt.question || !item.pt.correct || !Array.isArray(item.pt.wrongs)) return null;
-    if (!item.en.question || !item.en.correct || !Array.isArray(item.en.wrongs)) return null;
+    const pt = cleanSide(item?.pt);
+    const en = cleanSide(item?.en);
+    if (!pt || !en) return null;
 
     return {
       id: `quiz_ai_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      level: Number(item.level) || level,
-      topic: item.topic || topic,
-      question: item.pt.question,
-      correct: item.pt.correct,
-      wrongs: item.pt.wrongs.slice(0, 3),
-      pt: {
-        question: item.pt.question,
-        correct: item.pt.correct,
-        wrongs: item.pt.wrongs.slice(0, 3),
-      },
-      en: {
-        question: item.en.question,
-        correct: item.en.correct,
-        wrongs: item.en.wrongs.slice(0, 3),
-      },
+      // O nível é o pedido: o que o modelo devolve não muda em que rodada a pergunta aparece.
+      level,
+      topic,
+      question: pt.question,
+      correct: pt.correct,
+      wrongs: pt.wrongs,
+      pt,
+      en,
     };
   } catch (err) {
-    // JSON inválido do modelo: uma nova tentativa (a fila já cuida do espaçamento)
-    if (attempt <= 1) return fetchSingleQuestion(level, topic, attempt + 1);
     return null;
   }
 }
@@ -178,20 +185,22 @@ async function generateBatch({ count = 5 } = {}) {
 
   try {
     const list = loadDatabase();
-    if (list.length >= TARGET_TOTAL && !API_KEY) {
-      return { success: true, message: 'Meta de 600 perguntas já atingida.', total: list.length };
+    // Meta batida ou sem chave: nada a gerar (antes o "&&" deixava o lote passar da meta).
+    if (list.length >= TARGET_TOTAL || !hasApiKey()) {
+      return { success: true, added: 0, message: 'Meta de 600 perguntas já atingida.', total: list.length, isCompleted: list.length >= TARGET_TOTAL };
     }
 
     let added = 0;
-    for (let i = 0; i < count; i++) {
-      const level = (i % 4) + 1;
+    for (let i = 0; i < count && list.length < TARGET_TOTAL; i++) {
+      const level = leastFilledLevel(list);
       const topic = QUIZ_TOPICS[Math.floor(Math.random() * QUIZ_TOPICS.length)];
       const question = await fetchSingleQuestion(level, topic);
       if (question && question.error === 'rate_limit') {
         console.log('[Quiz Seeder] Limite da Groq ativo. Lote encerrado até a próxima janela programada.');
         break;
       }
-      if (question) {
+      // Pergunta que o banco já tem (mesmo enunciado) não entra de novo.
+      if (question && !list.some((q) => sameText(q.pt?.question || q.question, question.pt.question))) {
         list.push(question);
         added++;
         saveDatabase(list);
@@ -226,7 +235,7 @@ function getStatus() {
     isJobRunning,
     lastRunTimestamp,
     nextRunTimestamp,
-    selectedModel: selectedModel || 'qwen/qwen3.8-27b',
+    selectedModel: groqClient.currentModel(groqClient.SEEDER_MODELS) || groqClient.SEEDER_MODELS[0],
   };
 }
 
@@ -234,7 +243,7 @@ function startScheduler(intervalMs = DEFAULT_INTERVAL_MS) {
   if (schedulerTimer || firstRunTimer) return;
 
   const list = loadDatabase();
-  if (list.length >= TARGET_TOTAL || !API_KEY) {
+  if (list.length >= TARGET_TOTAL || !hasApiKey()) {
     return;
   }
 
@@ -279,6 +288,7 @@ module.exports = {
   loadDatabase,
   saveDatabase,
   generateBatch,
+  fetchSingleQuestion,
   getStatus,
   startScheduler,
   stopScheduler,

@@ -1,6 +1,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+// Antes de carregar o cliente Groq: fora dos testes a fila espera 20 s entre chamadas.
+process.env.GROQ_MIN_INTERVAL_MS = '20';
 const { getCookieStatus, claimCookie, grantExtraCookie, COOKIE_WISDOMS } = require('../src/services/cookie');
 const { createBonusSession, verifyAndClaimBonus, BONUS_SECRET } = require('../src/services/bonusTimer');
 const { getBalance, addCoins, spendCoins, setUserBalance } = require('../src/services/economy');
@@ -348,6 +350,63 @@ assert.ok(sessionEn.url.includes('lang=en'), 'URL do bônus EN deve conter lang=
   assert.equal(quizStatus.perLevel[2], 150, 'Quiz Seeder Nível 2 deve ter 150 perguntas.');
   assert.equal(quizStatus.perLevel[3], 150, 'Quiz Seeder Nível 3 deve ter 150 perguntas.');
   assert.equal(quizStatus.perLevel[4], 150, 'Quiz Seeder Nível 4 deve ter 150 perguntas.');
+
+  // 14.1 Geradores de IA: validação do que o modelo devolve (nível, alternativas e resposta cortada)
+  const workSide = {
+    scenario: 'O servidor de produção parou de responder logo depois do deploy da tarde.',
+    correct: 'Reverter o deploy',
+    wrongs: ['Reiniciar tudo', 'reverter o deploy', 'Reiniciar tudo', 'Ignorar o alerta', 'Apagar os logs'],
+  };
+  assert.deepEqual(workSeeder.cleanSide(workSide).wrongs, ['Reiniciar tudo', 'Ignorar o alerta', 'Apagar os logs'], 'Errada repetida ou igual à certa não entra.');
+  assert.equal(workSeeder.cleanSide({ ...workSide, wrongs: ['Reiniciar tudo', 'Reiniciar tudo', 'Reverter o deploy'] }), null, 'Menos de 3 erradas distintas: cenário recusado.');
+  assert.equal(workSeeder.leastFilledLevel([{ level: 1 }, { level: 1 }, { level: 2 }]), 3, 'O banco cresce pelo nível mais vazio.');
+  const legacyWork = { programador: [{ scenario: 'a' }, { scenario: 'b', level: 3 }, { scenario: 'c' }] };
+  assert.equal(workSeeder.backfillLevels(legacyWork), 2, 'Cenário gerado sem nível nunca era sorteado: ganha nível 3 ou 4.');
+  assert.ok(legacyWork.programador.every((s) => s.level === 3 || s.level === 4));
+  assert.equal(workSeeder.backfillLevels(legacyWork), 0);
+
+  const loadedQuiz = quizCommand.loadQuizQuestions();
+  const quizTexts = loadedQuiz.map((q) => String(q.pt?.question || q.question).toLowerCase().replace(/\s+/g, ' ').trim());
+  assert.equal(new Set(quizTexts).size, loadedQuiz.length, 'O quiz não sorteia a mesma pergunta duas vezes por ter ids diferentes.');
+  assert.ok(loadedQuiz.length >= 200, 'Sobram perguntas suficientes depois de tirar as repetidas.');
+
+  const previousGroqKey = process.env.GROQ_API_KEY;
+  const originalFetchForSeeders = global.fetch;
+  process.env.GROQ_API_KEY = 'test-key';
+  try {
+    let seederReply = {};
+    let seederFinish = 'stop';
+    let seederCalls = 0;
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/models')) return new Response(JSON.stringify({ data: [{ id: 'qwen/qwen3.8-27b' }] }), { status: 200 });
+      seederCalls++;
+      assert.equal(JSON.parse(init.body).model, 'qwen/qwen3.8-27b', 'Modelo vem da lista da conta, não de nome fixo.');
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(seederReply) }, finish_reason: seederFinish }] }), { status: 200 });
+    };
+    const enSide = { scenario: 'The production server stopped responding right after the afternoon deploy.', correct: 'Roll back the deploy', wrongs: ['Restart everything', 'Ignore the alert', 'Delete the logs', 'Blame the intern'] };
+    seederReply = { level: 1, pt: workSide, en: enSide };
+    const scenario = await workSeeder.fetchSingleScenario('programador', 'Deploy', 2);
+    assert.equal(scenario.level, 2, 'O nível é o pedido, e sem nível o cenário nunca aparecia no jogo.');
+    assert.equal(scenario.pt.wrongs.length, scenario.en.wrongs.length, 'Mesma quantidade de erradas em PT e EN.');
+    seederFinish = 'length';
+    seederCalls = 0;
+    assert.equal(await workSeeder.fetchSingleScenario('programador', 'Deploy', 2), null, 'Resposta cortada pelo limite de tokens é descartada.');
+    assert.equal(seederCalls, 2, 'Resposta cortada ganha só uma nova tentativa.');
+    seederFinish = 'stop';
+
+    const quizPt = { question: 'Qual planeta do Sistema Solar tem o dia mais longo?', correct: 'Vênus', wrongs: ['Mercúrio', 'Júpiter', 'Netuno'] };
+    const quizEn = { question: 'Which planet in the Solar System has the longest day?', correct: 'Venus', wrongs: ['Mercury', 'Jupiter', 'Neptune'] };
+    seederReply = { level: 4, pt: quizPt, en: quizEn };
+    const question = await quizSeeder.fetchSingleQuestion(2, 'Astronomia');
+    assert.equal(question.level, 2);
+    assert.deepEqual(question.en.wrongs, quizEn.wrongs);
+    seederReply = { pt: { ...quizPt, wrongs: ['Mercúrio', 'vênus', 'Mercúrio'] }, en: quizEn };
+    assert.equal(await quizSeeder.fetchSingleQuestion(2, 'Astronomia'), null, 'Pergunta sem 3 erradas distintas é recusada.');
+  } finally {
+    global.fetch = originalFetchForSeeders;
+    if (previousGroqKey === undefined) delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY = previousGroqKey;
+  }
 
   // 15. Testes de Engajamento Positivo do Trabalho (Resposta Rápida, Ajuda de Custo e Botões Desabilitados)
   const fastWorkerId = `test_fast_worker_${Date.now()}`;

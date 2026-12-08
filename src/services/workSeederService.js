@@ -7,7 +7,6 @@ try {
   require('dotenv').config();
 } catch (_) {}
 
-const API_KEY = process.env.GROQ_API_KEY;
 const DATA_FILE = path.join(__dirname, '../data/generated_work_minigames.json');
 
 const TARGET_PER_PROFESSION = 100;
@@ -316,14 +315,18 @@ const PROFESSION_SUBTHEMES = {
   ],
 };
 
-const CANDIDATE_MODELS = [
-  'qwen/qwen3.8-27b',
-  'llama-3.3-70b-versatile',
-  'openai/gpt-oss-120b',
-  'openai/gpt-oss-20b',
-];
+// O /py-work só sorteia cenários do nível de carreira da pessoa (careerHierarchy.filterMinigamesByLevel).
+// Cenário sem `level` nunca aparecia: todo cenário gerado nasce com nível, equilibrando os quatro.
+const LEVELS = [1, 2, 3, 4];
+const LEVEL_BRIEF = {
+  1: 'Nível 1 (iniciante): fundamentos e situações comuns do dia a dia; quem está começando na área consegue responder.',
+  2: 'Nível 2 (intermediário): exige prática na área e atenção a um detalhe técnico.',
+  3: 'Nível 3 (avançado): caso técnico que exige experiência e domínio do tema.',
+  4: 'Nível 4 (especialista): caso raro ou cheio de armadilhas, para quem domina a área a fundo.',
+};
+const MAX_CHOICE_LENGTH = 150;
+const MIN_WRONGS = 3;
 
-let selectedModel = null;
 let schedulerTimer = null;
 let firstRunTimer = null;
 let isJobRunning = false;
@@ -343,35 +346,87 @@ function loadDatabase() {
   return {};
 }
 
+// Escrita atômica (tmp + rename) mantendo o arquivo legível: ele é versionado e mesclado no deploy.
 function saveDatabase(data) {
   const dir = path.dirname(DATA_FILE);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  const tmp = `${DATA_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.renameSync(tmp, DATA_FILE);
 }
 
-async function detectWorkingModel() {
-  if (!selectedModel) selectedModel = await groqClient.resolveModel(CANDIDATE_MODELS);
-  return selectedModel;
+function professionLabel(profession) {
+  try {
+    const label = require('./professions')[profession]?.label;
+    if (label) return String(label);
+  } catch (_) {}
+  return String(profession).replace(/_/g, ' ');
+}
+
+const sameText = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+/** Lado (pt ou en) pronto para o jogo, ou null se faltar algo: enunciado, resposta e 3+ erradas distintas. */
+function cleanSide(side) {
+  if (!side || typeof side.scenario !== 'string' || typeof side.correct !== 'string' || !Array.isArray(side.wrongs)) return null;
+  const scenario = side.scenario.trim();
+  const correct = side.correct.trim();
+  if (scenario.length < 30 || !correct || correct.length > MAX_CHOICE_LENGTH) return null;
+  const wrongs = [];
+  for (const raw of side.wrongs) {
+    const wrong = typeof raw === 'string' ? raw.trim() : '';
+    if (!wrong || wrong.length > MAX_CHOICE_LENGTH || sameText(wrong, correct) || wrongs.some((w) => sameText(w, wrong))) continue;
+    wrongs.push(wrong);
+  }
+  if (wrongs.length < MIN_WRONGS) return null;
+  return { scenario, correct, wrongs: wrongs.slice(0, 5) };
+}
+
+/** Nível com menos cenários na lista (entre os informados), para o banco crescer equilibrado. */
+function leastFilledLevel(list, levels = LEVELS) {
+  const counts = new Map(levels.map((level) => [level, 0]));
+  for (const item of list || []) {
+    const level = Number(item?.level);
+    if (counts.has(level)) counts.set(level, counts.get(level) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0][0];
+}
+
+/**
+ * Cenários gerados antes desta correção não tinham nível e nunca eram sorteados. Como nasceram de
+ * subtemas avançados, entram nos níveis 3 e 4. Devolve quantos foram ajustados.
+ */
+function backfillLevels(db) {
+  let fixed = 0;
+  for (const prof of Object.keys(db)) {
+    if (!Array.isArray(db[prof])) continue;
+    for (const item of db[prof]) {
+      if (!item || LEVELS.includes(Number(item.level))) continue;
+      item.level = leastFilledLevel(db[prof], [3, 4]);
+      fixed++;
+    }
+  }
+  return fixed;
 }
 
 /**
  * Gera 1 cenário individual para a profissão focando em um subtema específico.
  */
-async function fetchSingleScenario(profession, subtheme, attempt = 1) {
-  if (!API_KEY) return null;
-  const model = await detectWorkingModel();
+async function fetchSingleScenario(profession, subtheme, level = 3, attempt = 1) {
+  if (!process.env.GROQ_API_KEY) return null;
   const prompt = `Você é um gerador de banco de dados para minigames de carreiras em um bot de RPG no Discord.
-Gere estritamente um objeto JSON com exatamente 1 cenário técnico e desafiador para a profissão "${profession}".
+Gere estritamente um objeto JSON com exatamente 1 cenário técnico para a profissão "${professionLabel(profession)}".
 FOCO TEMÁTICO OBRIGATÓRIO DESTE CENÁRIO: "${subtheme}".
+DIFICULDADE: ${LEVEL_BRIEF[level] || LEVEL_BRIEF[3]}
 
 REGRAS OBRIGATÓRIAS:
 1. Retorne APENAS o JSON puro. Não use preâmbulos, explicações ou blocos de markdown.
-2. Paridade bilíngue completa com blocos "pt" e "en".
-3. Crie 1 alternativa "correct" e exatamente 5 alternativas "wrongs" (incorretas).
+2. Paridade bilíngue completa com blocos "pt" e "en" (o inglês diz exatamente o mesmo que o português).
+3. Crie 1 alternativa "correct" e exatamente 5 alternativas "wrongs" (incorretas), todas diferentes entre si.
 4. As alternativas erradas DEVEM ser erros técnicos plausíveis, armadilhas conceituais ou práticas ultrapassadas da área. É TERMINANTEMENTE PROIBIDO criar piadas óbvias, bobagens infantis ou respostas absurdas.
-5. O texto de cada alternativa deve ter no máximo 75 caracteres para caber nos botões do Discord.
+5. Só existe UMA resposta certa: nenhuma alternativa errada pode também estar correta, e a certa não pode ser a mais longa nem a única detalhada.
+6. O texto de cada alternativa deve ter no máximo 75 caracteres. O cenário termina com uma pergunta clara em 1 ou 2 frases completas.
 
 ESTRUTURA DO JSON:
 {
@@ -402,8 +457,8 @@ ESTRUTURA DO JSON:
   try {
     const response = await groqClient.chatCompletion(
       {
-        model,
-        max_tokens: 550,
+        // 550 cortava o JSON bilíngue no meio (12 alternativas + 2 enunciados) e o lote era descartado.
+        max_tokens: 900,
         response_format: { type: 'json_object' },
         temperature: 0.7,
         messages: [
@@ -423,34 +478,29 @@ ESTRUTURA DO JSON:
     if (response.rateLimited) return { error: 'rate_limit' };
     if (!response.ok) return null;
 
-    const result = response.data;
-    const content = result.choices?.[0]?.message?.content || '{}';
-    const parsed = JSON.parse(content);
-    const item = parsed.scenarios ? parsed.scenarios[0] : parsed;
+    const parsed = groqClient.readJsonReply(response);
+    // JSON inválido ou cortado: uma nova tentativa (a fila já cuida do espaçamento)
+    if (!parsed) return attempt <= 1 ? fetchSingleScenario(profession, subtheme, level, attempt + 1) : null;
+    const item = Array.isArray(parsed.scenarios) ? parsed.scenarios[0] : parsed;
 
-    if (!item || !item.pt || !item.en) return null;
-    if (!item.pt.scenario || !item.pt.correct || !Array.isArray(item.pt.wrongs)) return null;
-    if (!item.en.scenario || !item.en.correct || !Array.isArray(item.en.wrongs)) return null;
+    const pt = cleanSide(item?.pt);
+    const en = cleanSide(item?.en);
+    if (!pt || !en) return null;
+    // Mesma quantidade de erradas nos dois idiomas: a pessoa vê as mesmas opções em PT e em EN.
+    const wrongCount = Math.min(pt.wrongs.length, en.wrongs.length);
+    pt.wrongs = pt.wrongs.slice(0, wrongCount);
+    en.wrongs = en.wrongs.slice(0, wrongCount);
 
     return {
+      level,
       subtheme,
-      scenario: item.pt.scenario,
-      correct: item.pt.correct,
-      wrongs: item.pt.wrongs.slice(0, 5),
-      pt: {
-        scenario: item.pt.scenario,
-        correct: item.pt.correct,
-        wrongs: item.pt.wrongs.slice(0, 5),
-      },
-      en: {
-        scenario: item.en.scenario,
-        correct: item.en.correct,
-        wrongs: item.en.wrongs.slice(0, 5),
-      },
+      scenario: pt.scenario,
+      correct: pt.correct,
+      wrongs: pt.wrongs,
+      pt,
+      en,
     };
   } catch (err) {
-    // JSON inválido do modelo: uma nova tentativa (a fila já cuida do espaçamento)
-    if (attempt <= 1) return fetchSingleScenario(profession, subtheme, attempt + 1);
     return null;
   }
 }
@@ -473,6 +523,12 @@ async function generateBatch({ countPerProfession = 1 } = {}) {
     let totalGeneratedThisRound = 0;
     let rateLimited = false;
 
+    const leveled = backfillLevels(db);
+    if (leveled > 0) {
+      saveDatabase(db);
+      console.log(`[Groq Seeder] ${leveled} cenário(s) antigo(s) sem nível receberam nível e voltaram a ser sorteados.`);
+    }
+
     for (const prof of PROFESSIONS) {
       if (rateLimited) break;
       if (!db[prof]) db[prof] = [];
@@ -490,7 +546,7 @@ async function generateBatch({ countPerProfession = 1 } = {}) {
         const themeIndex = db[prof].length % subthemes.length;
         const currentTheme = subthemes[themeIndex];
 
-        const scenario = await fetchSingleScenario(prof, currentTheme);
+        const scenario = await fetchSingleScenario(prof, currentTheme, leastFilledLevel(db[prof]));
         if (scenario && scenario.error === 'rate_limit') {
           console.log('[Groq Seeder] Limite da Groq ativo. Lote encerrado até a próxima janela programada.');
           rateLimited = true;
@@ -499,7 +555,7 @@ async function generateBatch({ countPerProfession = 1 } = {}) {
 
         if (scenario && scenario.scenario) {
           const isDup = db[prof].some(
-            (s) => s.scenario === scenario.scenario || s.pt?.scenario === scenario.pt?.scenario
+            (s) => sameText(s.pt?.scenario || s.scenario, scenario.pt.scenario)
           );
           if (!isDup) {
             db[prof].push(scenario);
@@ -561,7 +617,7 @@ function getStatus() {
     isJobRunning,
     lastRunTimestamp,
     nextRunTimestamp,
-    selectedModel: selectedModel || 'qwen/qwen3.8-27b',
+    selectedModel: groqClient.currentModel(groqClient.SEEDER_MODELS) || groqClient.SEEDER_MODELS[0],
   };
 }
 
@@ -615,8 +671,12 @@ function stopScheduler() {
 
 module.exports = {
   PROFESSIONS,
+  cleanSide,
+  leastFilledLevel,
+  backfillLevels,
   TARGET_PER_PROFESSION,
   generateBatch,
+  fetchSingleScenario,
   getStatus,
   startScheduler,
   stopScheduler,

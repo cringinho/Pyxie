@@ -9,8 +9,6 @@ const QUESTIONS_FILE = path.join(DATA_DIR, 'arcaneMathQuestions.json');
 const RANKING_FILE = path.join(DATA_DIR, 'arcaneMathRanking.json');
 const STATE_FILE = path.join(DATA_DIR, 'arcaneMathState.json');
 
-// Mesma ordem de preferência dos seeders: o primeiro disponível para a chave é usado
-const GROQ_CANDIDATE_MODELS = ['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 let pendingGeneration = null;
 
 // ==========================================
@@ -944,6 +942,70 @@ function generateProceduralQuestion(diff) {
 // INTEGRAÇÃO COM GROQ API & EXPANSÃO DO BANCO
 // ==========================================
 
+const MATH_DIFFICULTIES = ['facil', 'medio', 'dificil', 'extremo'];
+
+function cleanMathSide(side) {
+  if (!side || typeof side.question !== 'string' || !Array.isArray(side.options) || side.options.length !== 4) return null;
+  const question = side.question.trim();
+  const options = side.options.map((o) => String(o ?? '').trim());
+  const correctIndex = Number(side.correctIndex);
+  if (question.length < 10 || options.some((o) => !o || o.length > 120)) return null;
+  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return null;
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) return null;
+  return { question, options, correctIndex, explanation: typeof side.explanation === 'string' ? side.explanation.trim().slice(0, 600) : '' };
+}
+
+/**
+ * Questão da IA pronta para o jogo, ou null. O jogo corrige pelo índice do PT e mostra as opções
+ * no idioma da pessoa: PT e EN precisam existir, ter 4 opções distintas e o mesmo gabarito.
+ */
+function cleanGroqQuestion(q) {
+  const pt = cleanMathSide(q?.pt);
+  const en = cleanMathSide(q?.en);
+  if (!pt || !en || pt.correctIndex !== en.correctIndex) return null;
+  return { difficulty: MATH_DIFFICULTIES.includes(q.difficulty) ? q.difficulty : 'medio', pt, en };
+}
+
+/**
+ * Pede ao modelo para resolver as questões sem ver o gabarito e mantém só as que batem.
+ * Se a conferência falhar (limite, erro, resposta inválida), nenhuma questão da IA entra:
+ * o gerador procedural, que calcula a resposta, cobre a falta.
+ */
+async function verifyGroqQuestions(questions) {
+  const list = questions
+    .map((q, i) => [`${i + 1}. ${q.pt.question}`, ...q.pt.options.map((o, j) => `   ${j}) ${o}`)].join('\n'))
+    .join('\n\n');
+  // Texto simples em vez de JSON: com a conta escrita (símbolos, barras, aspas) o modo JSON da Groq
+  // devolvia erro 400 "Failed to generate JSON" e a conferência inteira se perdia.
+  const res = await groqClient.chatCompletion(
+    {
+      max_tokens: 2000,
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a careful mathematician. Solve each question step by step. ' +
+            'For each question write exactly one line in the format "N: short calculation => INDEX", where INDEX is the 0-based option that is correct, ' +
+            'or -1 when no option is correct or more than one option is correct. No other text.',
+        },
+        { role: 'user', content: list },
+      ],
+    },
+    // A conferência vem logo depois da geração (pedido grande): espera o que a Groq pedir em vez de desistir.
+    { label: 'ArcaneMath (conferência)', maxRetries: 2, models: groqClient.LONG_MODELS }
+  );
+  if (!res.ok) return [];
+  const { text, truncated } = groqClient.readText(res);
+  if (!text || truncated) return [];
+  const byNumber = new Map();
+  for (const line of text.split('\n')) {
+    const match = line.match(/^[\s*]*(\d+)\s*[:.)].*=>\s*(-?\d)\b[^\d]*$/);
+    if (match) byNumber.set(Number(match[1]), Number(match[2]));
+  }
+  return questions.filter((q, i) => byNumber.get(i + 1) === q.pt.correctIndex);
+}
+
 async function generateBatchQuestions(count = 10) {
   const apiKey = process.env.GROQ_API_KEY;
   const questionsToAdd = [];
@@ -959,7 +1021,7 @@ Gere estritamente um JSON com exatamente ${count} questões matemáticas desafia
 - "dificil" (cálculo preliminar, matrizes, probabilidades, logaritmos)
 - "extremo" (estilo Olimpíadas Mundiais de Matemática, IMO, Putnam, Teoria dos Números)
 
-REGRAS ESTREITAS:
+REGRAS ESTRITAS:
 1. Retorne APENAS um objeto JSON com o formato:
 {
   "questions": [
@@ -981,13 +1043,15 @@ REGRAS ESTREITAS:
   ]
 }
 2. Cada pergunta deve ter exatamente 4 opções ("A", "B", "C", "D") e "correctIndex" deve ser um número inteiro de 0 a 3 indicando a opção correta.
-3. Não use blocos de código markdown nem texto fora do JSON.`;
+3. As opções de "pt" e "en" ficam na MESMA ordem e com o mesmo "correctIndex".
+4. Confira a conta antes de responder: exatamente UMA opção está certa e as quatro são diferentes entre si.
+5. Não use blocos de código markdown nem texto fora do JSON.`;
 
       // Sem novas tentativas no 429: o gerador procedural abaixo cobre a falta
       const res = await groqClient.chatCompletion(
         {
-          model: await groqClient.resolveModel(GROQ_CANDIDATE_MODELS),
-          max_tokens: 2800,
+          // 10 questões bilíngues com explicação não cabiam em 2800 tokens: o JSON vinha cortado.
+          max_tokens: 4000,
           response_format: { type: 'json_object' },
           temperature: 0.7,
           messages: [
@@ -1001,27 +1065,30 @@ REGRAS ESTREITAS:
             },
           ],
         },
-        { label: 'ArcaneMath', maxRetries: 0 }
+        { label: 'ArcaneMath', maxRetries: 0, models: groqClient.LONG_MODELS }
       );
 
       if (res.ok) {
-        const json = res.data;
-        const content = json.choices?.[0]?.message?.content;
-        if (content) {
-          const parsed = JSON.parse(content);
-          if (Array.isArray(parsed.questions)) {
-            for (const q of parsed.questions) {
-              if (q.pt?.question && Array.isArray(q.pt.options) && q.pt.options.length === 4) {
-                const diff = difficultiesToMake.includes(q.difficulty) ? q.difficulty : 'medio';
-                questionsToAdd.push({
-                  id: `math_groq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                  difficulty: diff,
-                  pt: q.pt,
-                  en: q.en || q.pt,
-                });
-              }
-            }
-          }
+        const parsed = groqClient.readJsonReply(res);
+        // O modelo às vezes embrulha a resposta numa lista ([{ "questions": [...] }]) ou manda a lista direto.
+        const root = Array.isArray(parsed) ? (Array.isArray(parsed[0]?.questions) ? parsed[0] : { questions: parsed }) : parsed;
+        const candidates = [];
+        for (const q of Array.isArray(root?.questions) ? root.questions : []) {
+          const clean = cleanGroqQuestion(q);
+          if (clean) candidates.push(clean);
+        }
+        // Questão de IA só entra no ranking depois de o modelo resolver de novo, às cegas, e bater com o gabarito.
+        const verified = candidates.length ? await verifyGroqQuestions(candidates) : [];
+        for (const q of verified) {
+          questionsToAdd.push({
+            id: `math_groq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            difficulty: q.difficulty,
+            pt: q.pt,
+            en: q.en,
+          });
+        }
+        if (candidates.length !== verified.length) {
+          console.log(`[ArcaneMath] ${candidates.length - verified.length} questão(ões) da IA descartada(s) na conferência do gabarito.`);
         }
       }
     } catch (err) {
@@ -1078,4 +1145,6 @@ module.exports = {
   recordUserAnswer,
   getMathRanking,
   generateBatchQuestions,
+  cleanGroqQuestion,
+  verifyGroqQuestions,
 };

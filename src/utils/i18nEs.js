@@ -31,7 +31,7 @@ const ES_TRANSLATIONS = {
       3: 'Ahí tienes tu pago diario, {name}. Si te lo gastas todo en tonterías, lo anoto en mi libreta negra.',
     },
     work: {
-      1: 'Mira nada más, {name}, ¡sí te funcionó el cerebro hoy! Toma tu sueldo y no te acostumbres.',
+      1: 'Mira nada más, {name}, ¡turno terminado sin un solo desastre! Toma tu sueldo y no te acostumbres.',
       2: 'Hiciste exactamente lo mínimo esperado, {name}. Pero bueno, me sirve para mi imperio.',
       3: '¿Turno terminado, {name}? Tsk, al menos no me hiciste pasar vergüenza frente al chat.',
     },

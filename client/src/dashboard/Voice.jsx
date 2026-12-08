@@ -45,12 +45,13 @@ export default function Voice({ t, lang }) {
       setNotice(null);
       const category = selectedCategory === 'all' ? null : selectedCategory;
       const res = await api.voiceGenerate({ count: 4, category });
-      setNotice({
-        tone: 'ok',
-        text: lang === 'pt'
-          ? `Sucesso! ${res.generated || 0} falas geradas via Groq.`
-          : `Success! ${res.generated || 0} lines generated via Groq.`,
-      });
+      // Fala recusada pelo filtro ou pela revisão não é erro, mas precisa aparecer: antes o painel
+      // dizia "Sucesso! 0 falas geradas" até quando a Groq tinha pedido pausa.
+      const added = res.generated || 0;
+      const parts = [res.running ? t('voice.genRunning') : t('voice.genAdded', { count: added })];
+      if (res.rejected) parts.push(t('voice.genRejected', { count: res.rejected }));
+      if (res.rateLimited) parts.push(t('voice.genRateLimited'));
+      setNotice({ tone: added > 0 ? 'ok' : 'warn', text: parts.join(' ') });
       await load();
     } catch (err) {
       setNotice({
@@ -284,6 +285,11 @@ export default function Voice({ t, lang }) {
                           t('voice.sourceSeed')
                         )}
                       </Badge>
+                      {line.flag && (
+                        <Badge tone="red">
+                          {t('voice.flagged')}: {t(`voice.flag.${line.flag}`)}
+                        </Badge>
+                      )}
                       <span className="font-mono text-[11px] text-white/40">{line.id}</span>
                     </div>
 

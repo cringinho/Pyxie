@@ -2184,6 +2184,8 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     }
     const updated = seeder.editLine(String(req.params.id), { pt, en, category });
     if (!updated) return res.status(404).json({ success: false, error: 'line_not_found' });
+    // Texto novo barrado pelo filtro de voz (tamanho, menção, link, tema proibido ou tom fora da persona).
+    if (updated.rejected) return res.status(422).json({ success: false, error: 'line_rejected', fields: updated.rejected });
     return res.json({ success: true, line: updated });
   });
 

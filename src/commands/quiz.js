@@ -40,7 +40,15 @@ function loadQuizQuestions() {
       const raw = fs.readFileSync(QUIZ_FILE, 'utf8');
       const data = JSON.parse(raw);
       if (Array.isArray(data)) {
-        cachedQuizQuestions = data;
+        // O banco tem perguntas repetidas com ids diferentes (o anti-repetição é por id): fica só a
+        // primeira de cada enunciado, para a mesma pergunta não cair duas vezes na mesma partida.
+        const seenQuestions = new Set();
+        cachedQuizQuestions = data.filter((q) => {
+          const key = String(q?.pt?.question || q?.question || q?.en?.question || '').toLowerCase().replace(/\s+/g, ' ').trim();
+          if (!key || seenQuestions.has(key)) return false;
+          seenQuestions.add(key);
+          return true;
+        });
         lastQuizMtime = stats.mtimeMs;
         return cachedQuizQuestions;
       }
