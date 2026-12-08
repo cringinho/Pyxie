@@ -38,6 +38,7 @@
   initial.security_storage = 'granted';
   initial.wait_for_update = 500;
   gtag('consent', 'default', initial);
+  gtag('set', 'url_passthrough', true);
   gtag('set', 'ads_data_redaction', choice !== 'granted');
 
   window.adsbygoogle = window.adsbygoogle || [];

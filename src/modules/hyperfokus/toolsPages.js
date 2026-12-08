@@ -252,7 +252,19 @@ function renderCrisisCardTool() {
           <button type="button" class="pill-btn" data-preset="shutdown">Mutismo / Shutdown</button>
           <button type="button" class="pill-btn" data-preset="ansiedade">Crise de Ansiedade</button>
         </div>
-        <canvas id="cc-canvas" class="preview" width="1080" height="1920"></canvas>
+        <div id="cc-ssr-preview" style="max-width:340px;margin:0 auto;padding:20px 18px;border-radius:18px;border:2px solid #E60067;background:linear-gradient(155deg,#090314,#1a0936);text-align:left;box-shadow:0 14px 34px rgba(0,0,0,0.45);">
+          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.04em;color:#fde047;margin-bottom:6px;">CARTÃO DE APOIO • ACESSIBILIDADE</div>
+          <div style="height:4px;background:#E60067;border-radius:99px;margin-bottom:12px;"></div>
+          <div style="font-size:1.18rem;font-weight:900;line-height:1.18;color:#fff;margin-bottom:10px;">ESTOU EM SOBRECARGA SENSORIAL</div>
+          <p style="font-size:0.86rem;line-height:1.45;color:#e2e8f0;background:rgba(255,255,255,0.06);padding:10px 12px;border-radius:10px;margin:0 0 12px;">Sou uma pessoa autista/neurodivergente. Não estou em perigo médico, mas agora não consigo falar bem. Preciso de alguns minutos em silêncio para me regular.</p>
+          <div style="font-size:0.74rem;font-weight:800;color:#fde047;margin-bottom:4px;">COMO VOCÊ PODE AJUDAR:</div>
+          <ul style="margin:0;padding-left:16px;font-size:0.82rem;color:#fff;line-height:1.45;">
+            <li>Fale baixo e com frases curtas</li>
+            <li>Não me toque sem avisar antes</li>
+            <li>Me ajude a ir para um lugar mais calmo</li>
+          </ul>
+        </div>
+        <canvas id="cc-canvas" class="preview" width="1080" height="1920" style="display:none;"></canvas>
         <div class="btn-row" style="justify-content:center;">
           <button type="button" id="cc-download-top" class="btn">⬇️ Baixar PNG pronto</button>
           <a href="#cc-editor" id="cc-edit-btn" class="btn btn-ghost">✏️ Editar meu cartão</a>
@@ -291,15 +303,16 @@ function renderCrisisCardTool() {
     <section class="card">
       <h2 style="margin:0 0 8px;">Leituras, guias e ferramentas relacionadas</h2>
       <div class="btn-row">
-        <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
-        <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Portais CIPTEA (27 Estados)</a>
-        <a class="btn btn-ghost" href="/cringelandia#laudo">📋 Laudo Válido (TEA)</a>
-        <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
-        <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Termômetro de Bateria Social</a>
+        <a class="btn btn-ghost" href="/hyperfokus/glossario/hipersensibilidade-auditiva">🎧 Hipersensibilidade Auditiva</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/sobrecarga-sensorial">📚 O que é Sobrecarga Sensorial?</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/shutdown">📚 O que é Shutdown?</a>
+        <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
+        <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Portais CIPTEA (27 Estados)</a>
+        <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
+        <a class="btn btn-ghost" href="/discord?ref=cartao_crise" target="_blank" rel="noopener noreferrer">💜 Comunidade Cringelândia (Discord)</a>
       </div>
     </section>
+    ${renderSensoryShopeeBlock(['Sensorial', 'Autismo', 'Abafador', 'Fones'], 'cartao_crise')}
   `;
 
   const extraScript = `
@@ -399,6 +412,9 @@ function renderCrisisCardTool() {
         ctx.fillStyle = '#94a3b8';
         ctx.font = '700 28px system-ui, sans-serif';
         ctx.fillText('pyxie.com.br/hyperfokus/ferramentas/cartao-crise', 90, 1816);
+        var ssrPreview = document.getElementById('cc-ssr-preview');
+        if (ssrPreview) ssrPreview.style.display = 'none';
+        canvas.style.display = 'block';
       }
       document.querySelectorAll('#presets .pill-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
@@ -691,6 +707,7 @@ function renderAdhdFocusTool() {
         <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario">📚 Glossário ND (32 termos)</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/disfuncao-executiva">📚 Disfunção Executiva</a>
+        <a class="btn btn-ghost" href="/hyperfokus/funcionamento-e-mecanica-do-cortex-pre-frontal-c-p-f">🧠 Córtex Pré-Frontal (Guia)</a>
         <a class="btn btn-ghost" href="/hyperfokus/glossario/body-doubling">📚 O que é Body Doubling?</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
       </div>

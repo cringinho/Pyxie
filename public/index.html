@@ -1,12 +1,8 @@
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <!-- Google Tag Manager -->
-  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-  })(window,document,'script','dataLayer','GTM-WT98JB6H');</script>
-  <!-- End Google Tag Manager -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
   <script>
@@ -14,9 +10,14 @@
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'G-T4CBHKWHH6');
+    window.addEventListener('load', function () {
+      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','GTM-WT98JB6H');
+    });
   </script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Pyxie: Tarot Online, Quizzes e Blog Hyperfokus</title>
   <meta name="description" content="Explore o ecossistema Pyxie: leituras de Tarot online, quiz das 16 profissões, artigos do blog Hyperfokus e a comunidade Cringelândia. Acesse grátis!" />
   <meta name="author" content="Pyxie" />
@@ -113,10 +114,12 @@
     .quick-guides a { font-size: 0.78rem; font-weight: 700; text-decoration: none; padding: 0.32rem 0.68rem; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #f8fafc; }
     .quick-guides a:hover { background: rgba(255,255,255,.12); }
     @media (max-width: 860px) {
-      .hero { grid-template-columns: 1fr; text-align: center; padding: 1.5rem 0 1.5rem; gap: 1.1rem; }
-      .hero .lead { margin-inline: auto; }
-      .hero-actions { justify-content: center; }
-      .mascot { width: min(190px, 52vw); grid-row: 1; }
+      .hero { grid-template-columns: 1fr; text-align: center; padding: 1.15rem 0 1.35rem; gap: 0.9rem; }
+      .hero h1 { font-size: clamp(1.95rem, 8.2vw, 2.55rem); margin: 0.55rem 0 0.7rem; }
+      .hero .lead { margin-inline: auto; font-size: 0.98rem; }
+      .hero-actions { justify-content: center; margin-top: 1.05rem; gap: 0.55rem; }
+      .hero-actions .btn { width: 100%; max-width: 320px; justify-content: center; }
+      .mascot { width: min(148px, 42vw); margin-inline: auto; }
     }
 
     .doors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; padding-top: 1rem; }

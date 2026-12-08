@@ -146,21 +146,22 @@ for (const command of [pyTarot, rootTarot]) {
   assert.ok(embedPt.description.includes('O LOUCO'));
   const row = command.buildBribeRow({ lang: 'en' }, raw).toJSON().components;
   assert.equal(row.length, 2);
-  assert.equal(row[1].url, 'https://pyxie.com.br/en/tarot/carta/o-louco?utm_source=discord_tarot');
+  assert.equal(row[1].url, 'https://pyxie.com.br/en/tarot/carta/o-louco?utm_source=discord_tarot&utm_medium=social&utm_campaign=tarot_bot');
   assert.equal(command.buildBribeRow({ lang: 'pt' }).toJSON().components.length, 1, 'Sem carta, só o botão de nova tiragem.');
 }
 console.log('  ✅ 6. /py-tarot em inglês nos servidores EN e botão para o significado completo.');
 
 // 7. Overrides CTR do Pulso SEO 04/12, ausência de ?lang=en em tarot.html, VideoObject e guias públicos limpos
 const ctrChecks = [
-  ['o-sol', 'en', 'The Sun Tarot Card Meaning: Joy, Love & Success | Pyxie'],
+  ['o-sol', 'en', 'The Sun Tarot: Upright, Reversed (Rx) & Yes or No'],
+  ['a-forca', 'en', 'Strength Tarot: Upright, Reversed (Rx) & Yes or No'],
   ['dez-de-ouros', 'en', 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love'],
-  ['oito-de-paus', 'en', 'Eight of Wands Tarot: Meaning, Reversed & Love Speed'],
+  ['oito-de-paus', 'en', 'Eight of Wands: Upright, Reversed (Rx) & Yes or No'],
   ['o-hierofante', 'pt', 'O Hierofante no Tarot: Significado no Amor e Trabalho'],
   ['rei-de-ouros', 'en', 'King of Pentacles Tarot Meaning: Stability, Love & Work'],
-  ['o-mago', 'en', 'The Magician Reversed (Rx) & Upright Meaning | Pyxie'],
-  ['pajem-de-ouros', 'en', 'Page of Pentacles: Yes or No, Love Outcome & Reversed'],
-  ['rainha-de-espadas', 'en', 'Queen of Swords Reversed (Rx) & Upright Tarot Meaning'],
+  ['o-mago', 'en', 'The Magician: Upright, Reversed (Rx) & Yes or No'],
+  ['pajem-de-ouros', 'en', 'Page of Pentacles: Upright, Reversed (Rx) & Yes/No'],
+  ['rainha-de-espadas', 'en', 'Queen of Swords: Upright, Reversed (Rx) & Yes/No'],
   ['rei-de-paus', 'en', 'King of Wands Reversed & Upright Tarot Card Meaning'],
 ];
 for (const [slug, lang, expectedTitle] of ctrChecks) {

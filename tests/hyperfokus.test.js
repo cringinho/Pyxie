@@ -482,6 +482,49 @@ const textAfterLinking = seoEngine.applyInternalLinks(textBeforeLinking, 'outroi
 assert.ok(textAfterLinking.includes('href="/hyperfokus/fones-com-cancelamento-de-ruido"'), 'Palavra-chave no parágrafo deve virar link interno');
 assert.ok(textAfterLinking.includes('<pre>fones com cancelamento de ruído não deve ser linkado aqui</pre>'), 'Blocos de código <pre> jamais devem ser linkados');
 
+// Regressão: nunca corromper atributos/href de links já injetados nem tags <img>, nem linkar stopwords genéricas (ex: "semana", "estudos")
+const gutBrainTargetId = `art_gut_${Date.now()}`;
+const studiesTargetId = `art_studies_${Date.now() + 1}`;
+await articleStore.saveArticle({
+  id: gutBrainTargetId,
+  slug: 'hiperfoco-do-intestino-ao-cortex-pre-frontal-estudos-china',
+  title: 'Hiperfoco: Do Intestino ao Córtex Pré-Frontal: O Que Estudos Chineses Desta Semana Revelam Sobre Foco, TDAH e Autismo',
+  categoryTags: ['neurociencia', 'tdah'],
+  status: 'PUBLISHED',
+  contentMarkdown: 'Artigo sobre intestino e foco.',
+  contentHtml: '<p>Artigo sobre intestino e foco.</p>',
+}, [{ userId: '556', username: 'NeuroCare' }]);
+
+await articleStore.saveArticle({
+  id: studiesTargetId,
+  slug: 'como-ler-estudos-cientificos-sobre-neurodivergencia',
+  title: 'Neurodivergência e Leitura Crítica',
+  categoryTags: ['ciencia'],
+  status: 'PUBLISHED',
+  contentMarkdown: 'Guia de leitura.',
+  contentHtml: '<p>Guia de leitura.</p>',
+}, [{ userId: '557', username: 'ScienceLab' }]);
+
+const regressionInput = '<li>quando você passa o fim de semana offline e lê sobre intestino e neurodivergência.</li><img alt="cancelamento de ruído" src="/cancelamento.webp" /><pre>$& cancelamento $1</pre>';
+const regressionPt = seoEngine.applyInternalLinks(regressionInput, 'outroid', 'pt');
+const regressionEn = seoEngine.applyInternalLinks(regressionInput, 'outroid', 'en');
+const strippedAnchors = regressionPt.replace(/<a\b[^>]*>[^<>]*<\/a>/g, '');
+assert.ok(!strippedAnchors.includes('internal-seo-link'), 'Nenhum atributo de link interno pode vazar fora de uma tag <a> válida');
+assert.ok(!strippedAnchors.includes('title="'), 'Nenhum atributo title= pode vazar para o texto visível');
+assert.ok(regressionPt.includes('fim de semana offline'), 'Stopword genérica "semana" não deve virar link interno');
+assert.ok(!/<a\b[^>]*<a\b/i.test(regressionPt), 'Jamais pode aninhar <a> dentro de <a> ou dentro de href');
+assert.equal((regressionPt.match(/<a\b/g) || []).length, (regressionPt.match(/<\/a>/g) || []).length, 'Tags <a> devem abrir e fechar em par exato');
+const injectedAnchors = regressionPt.match(/<a\b[^>]*>[\s\S]*?<\/a>/g) || [];
+assert.ok(injectedAnchors.length >= 1, 'Pelo menos um link válido deve ser injetado no teste de regressão');
+for (const anchor of injectedAnchors) {
+  assert.match(anchor, /^<a href="\/hyperfokus\/[^"]+" class="internal-seo-link" title="Hiperfoco: [^"]+">[^<>]+<\/a>$/);
+}
+assert.ok(regressionPt.includes('<img alt="cancelamento de ruído" src="/cancelamento.webp" />'), 'Atributos de tags <img> jamais devem ser corrompidos pelo linker');
+assert.ok(regressionPt.includes('<pre>$& cancelamento $1</pre>'), 'Blocos <pre> com tokens regex ($& / $1) devem voltar literais');
+assert.ok(regressionPt.includes('href="/hyperfokus/hiperfoco-do-intestino-ao-cortex-pre-frontal-estudos-china"'), 'Slug longo com "estudos" deve permanecer íntegro dentro do href');
+assert.ok(regressionPt.includes('title="Hiperfoco:'), 'Modo PT deve emitir title="Hiperfoco: ..."');
+assert.ok(regressionEn.includes('title="Hyperfokus:'), 'Modo EN deve emitir title="Hyperfokus: ..."');
+
 // Sitemap XML
 const sitemapXml = seoEngine.generateSitemapXml();
 assert.ok(sitemapXml.includes('<urlset'), 'Sitemap deve conter tag urlset');

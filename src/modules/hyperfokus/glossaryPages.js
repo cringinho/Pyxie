@@ -532,21 +532,156 @@ function renderGlossaryHubPage() {
   });
 }
 
+const TERM_EXTRA_FAQ = {
+  ciptea: {
+    q: 'Quem tem TDAH tem direito à CIPTEA?',
+    a: 'A CIPTEA (Lei 13.977/2020) é específica para pessoas com diagnóstico de Transtorno do Espectro Autista (TEA). Quem tem apenas TDAH não emite a CIPTEA, mas pessoas com diagnóstico duplo (AuDHD — TEA + TDAH) têm direito integral.',
+  },
+  'hipersensibilidade-auditiva': {
+    q: 'Hiperacusia ou hipersensibilidade auditiva tem cura?',
+    a: 'Na neurodivergência (TEA/TDAH), não se fala em "cura", mas em manejo eficaz: acomodações como abafadores de ruído, pausas sensoriais e acompanhamento com terapia ocupacional reduzem muito o desconforto e previnem crises.',
+  },
+  'disfuncao-executiva': {
+    q: 'Como lidar com a disfunção executiva na hora de começar uma tarefa?',
+    a: 'Reduza a tarefa para um micro-passo de 2 minutos, use um timer visual curto (5 a 15 min) com ruído marrom e elimine escolhas paralelas. Ferramentas externas aliviam a sobrecarga do córtex pré-frontal.',
+  },
+  'laudo-permanente-autismo': {
+    q: 'O laudo de autismo precisa ter CID-10 ou CID-11?',
+    a: 'Ambos são aceitos no Brasil (F84.0 no CID-10 ou 6A02 no CID-11). O essencial é constar identificação do paciente, código CID, assinatura e CRM/RQE do médico responsável.',
+  },
+  'burnout-autista': {
+    q: 'Quanto tempo dura um burnout autista?',
+    a: 'Pode durar de semanas a meses, dependendo do nível de exaustão acumulada e da redução real de demandas sensoriais e de masking. Descanso genuíno e acomodações aceleram a recuperação.',
+  },
+  'masking-camuflagem': {
+    q: 'Como reduzir o masking sem se expor a riscos?',
+    a: 'Comece em ambientes seguros (em casa ou em comunidades neurodivergentes) permitindo stims, pausas de silêncio e comunicação direta, ampliando gradualmente conforme sentir segurança.',
+  },
+  'body-doubling': {
+    q: 'Preciso conversar ou ligar a câmera para fazer body doubling?',
+    a: 'Não. A maioria das pessoas com TDAH prefere calls mudas e sem câmera no Discord, apenas compartilhando o objetivo no chat antes de iniciar um bloco de 15 a 25 minutos.',
+  },
+  'paralisia-tdah': {
+    q: 'Qual a diferença entre paralisia TDAH e procrastinação comum?',
+    a: 'Na paralisia TDAH há travamento executivo com alta angústia mental mesmo quando a pessoa quer muito agir; a tarefa parece grande demais para o cérebro ordenar o primeiro passo.',
+  },
+  'sobrecarga-sensorial': {
+    q: 'O que fazer imediatamente durante uma sobrecarga sensorial fora de casa?',
+    a: 'Afaste-se da fonte de ruído ou luz, coloque fones/abafadores, reduza a fala usando um Cartão de Crise salvo na tela de bloqueio e respire em um local silencioso por alguns minutos.',
+  },
+  shutdown: {
+    q: 'Quanto tempo dura um shutdown autista?',
+    a: 'Varia de minutos a várias horas conforme a intensidade da sobrecarga. Evitar perguntas, luz forte e cobranças ajuda o sistema nervoso a sair do modo de proteção mais rápido.',
+  },
+  meltdown: {
+    q: 'Adultos autistas também têm meltdown?',
+    a: 'Sim. Em adultos o meltdown costuma acontecer em casa após horas de masking intenso no trabalho ou faculdade, manifestando-se como choro incontrolável, exaustão súbita ou crise de sobrecarga.',
+  },
+  audhd: {
+    q: 'Como organizar a rotina tendo Autismo e TDAH juntos (AuDHD)?',
+    a: 'Use rotina flexível baseada em 3 blocos âncora por dia (manhã, foco curto e descanso sensorial), combinando a previsibilidade que o autismo precisa com a variedade que o TDAH pede.',
+  },
+  'bateria-social': {
+    q: 'Como recarregar a bateria social mais rápido?',
+    a: 'Reserve tempo sem conversa, sem notificações e com estímulos controlados (silêncio, música familiar ou um hiperfoco calmo) antes de assumir novos compromissos sociais.',
+  },
+  hiperfoco: {
+    q: 'Como sair de um hiperfoco sem prejudicar sono ou alimentação?',
+    a: 'Configure alarmes gentis com água e lanche ao alcance da mesa e use avisos de transição 10 minutos antes da hora de parar.',
+  },
+};
+
+function buildGlossarySeoTitle(item) {
+  const base = String(item.term || '').replace(/\s*\([^)]*\)/g, '').trim();
+  const candidates = [
+    `${base}: O Que É, Sintomas e Como Lidar (TEA/TDAH)`,
+    `${base}: O Que É, Sintomas e Como Lidar`,
+    `${base}: O Que É e Como Lidar (TEA/TDAH)`,
+    `${base}: O Que É e Como Lidar • Pyxie`,
+    `${base}: O Que É • Pyxie`,
+  ];
+  for (const c of candidates) {
+    if (c.length <= 60) return c;
+  }
+  return `${base.slice(0, 44).trim()}: O Que É`;
+}
+
+function buildDirectSnippet(item) {
+  const firstDetailSentence = String(item.detail || '').split(/(?<=[.!?])\s+/)[0] || '';
+  const combined = `${item.short} ${firstDetailSentence}`.trim();
+  const words = combined.split(/\s+/).filter(Boolean);
+  if (words.length <= 52) return combined;
+  return `${words.slice(0, 48).join(' ').replace(/[,;:\-–]+$/, '')}.`;
+}
+
+function getClusterNextStep(item) {
+  const rightsSlugs = new Set(['ciptea', 'laudo-permanente-autismo', 'diagnostico-tardio', 'camuflagem-feminina', 'dupla-excepcionalidade']);
+  const execSlugs = new Set(['disfuncao-executiva', 'paralisia-tdah', 'body-doubling', 'procrastinacao-tdah', 'dopamina-tdah', 'cegueira-temporal', 'inercia-autista', 'hiperfoco', 'audhd', 'fadiga-decisoria', 'planejamento-visual', 'rotina-flexivel']);
+
+  if (rightsSlugs.has(item.slug)) {
+    return {
+      badge: '🎯 Próximo passo prático • Direitos & Laudo',
+      heading: 'Emita sua CIPTEA gratuita ou confira a validade do seu laudo',
+      body: 'Veja o passo a passo completo para os 27 estados, os 6 requisitos legais do laudo TEA/TDAH (CID-10/11) e tire dúvidas reais com a comunidade.',
+      primaryHref: '/hyperfokus/guia-ciptea-laudo-tea-tdah',
+      primaryLabel: '📖 Abrir Guia CIPTEA & Laudo →',
+      links: [
+        { href: '/cringelandia#ciptea', label: '🗺️ Portais CIPTEA (27 Estados)' },
+        { href: '/hyperfokus/glossario/ciptea', label: '🪪 Verbete CIPTEA' },
+        { href: '/cringelandia#laudo', label: '📋 Checklist Laudo Válido' },
+        { href: '/discord?ref=glossario-direitos', label: '💜 Entrar na Cringelândia' },
+      ],
+    };
+  }
+  if (execSlugs.has(item.slug)) {
+    return {
+      badge: '🎯 Próximo passo prático • Função Executiva',
+      heading: 'Destrave sua próxima tarefa agora (sem cadastro)',
+      body: 'Use o Timer Foco TDAH com ruído marrom no navegador ou entenda a mecânica do Córtex Pré-Frontal no artigo mais lido do Hyperfokus.',
+      primaryHref: '/hyperfokus/ferramentas/foco-tdah',
+      primaryLabel: '🎧 Abrir Timer Foco TDAH →',
+      links: [
+        { href: '/hyperfokus/funcionamento-e-mecanica-do-cortex-pre-frontal-c-p-f', label: '🧠 Artigo: Córtex Pré-Frontal' },
+        { href: '/hyperfokus/glossario/disfuncao-executiva', label: '📚 Disfunção Executiva' },
+        { href: '/discord?ref=glossario-foco', label: '💜 Sala de Body Doubling (Discord)' },
+      ],
+    };
+  }
+  return {
+    badge: '🎯 Próximo passo prático • Proteção Sensorial',
+    heading: 'Monte seu Cartão de Crise PNG pronto para a tela de bloqueio',
+    body: 'Crie em 30 segundos um cartão visual de apoio para crises sensoriais ou shutdown — 100% gratuito e funciona offline no celular.',
+    primaryHref: '/hyperfokus/ferramentas/cartao-crise',
+    primaryLabel: '🪪 Criar Cartão de Crise PNG →',
+    links: [
+      { href: '/hyperfokus/glossario/hipersensibilidade-auditiva', label: '🎧 Hipersensibilidade Auditiva' },
+      { href: '/hyperfokus/ferramentas/bateria-social', label: '🔋 Termômetro Bateria Social' },
+      { href: '/discord?ref=glossario-sensorial', label: '💜 Comunidade Cringelândia (Discord)' },
+    ],
+  };
+}
+
 function renderGlossaryTermPage(slug) {
   const item = TERMS_BY_SLUG.get(slug);
   if (!item) return null;
 
   const canonical = `${SITE_URL}/hyperfokus/glossario/${item.slug}`;
-  const title = `${item.term}: o que é e exemplos reais • Pyxie`.slice(0, 60);
-  const description = `${item.short} Veja como funciona na prática, dúvidas frequentes e ferramentas gratuitas na Pyxie.`.slice(0, 155);
+  const title = buildGlossarySeoTitle(item);
+  const directSnippet = buildDirectSnippet(item);
+  const description = `${item.short} Sintomas, exemplos práticos, dúvidas frequentes e ferramentas gratuitas na Pyxie.`.slice(0, 155);
   const relatedItems = (item.related || []).map((s) => TERMS_BY_SLUG.get(s)).filter(Boolean);
+  const extraFaq = TERM_EXTRA_FAQ[item.slug] || {
+    q: `Como lidar com ${item.term.replace(/\s*\([^)]*\)/g, '').trim()} no dia a dia?`,
+    a: `${item.detail} Um exemplo prático comum é: ${item.example}`,
+  };
+  const nextStep = getClusterNextStep(item);
 
   const schemas = [
     {
       '@context': 'https://schema.org',
       '@type': 'DefinedTerm',
       name: item.term,
-      description: `${item.short} ${item.detail}`,
+      description: directSnippet,
       url: canonical,
       inDefinedTermSet: `${SITE_URL}/hyperfokus/glossario`,
     },
@@ -556,13 +691,13 @@ function renderGlossaryTermPage(slug) {
       mainEntity: [
         {
           '@type': 'Question',
-          name: `O que significa ${item.term}?`,
-          acceptedAnswer: { '@type': 'Answer', text: `${item.short} ${item.detail}` },
+          name: item.faqQ,
+          acceptedAnswer: { '@type': 'Answer', text: item.faqA },
         },
         {
           '@type': 'Question',
-          name: item.faqQ,
-          acceptedAnswer: { '@type': 'Answer', text: item.faqA },
+          name: extraFaq.q,
+          acceptedAnswer: { '@type': 'Answer', text: extraFaq.a },
         },
       ],
     },
@@ -586,19 +721,6 @@ function renderGlossaryTermPage(slug) {
       </section>`
     : '';
 
-  const isRightsClusterTerm = ['ciptea', 'laudo-permanente-autismo', 'diagnostico-tardio', 'sobrecarga-sensorial', 'burnout-autista'].includes(item.slug);
-  const anchorGuideCallout = isRightsClusterTerm
-    ? `<section class="card" style="border-color:rgba(45,212,191,0.5); background:linear-gradient(135deg, rgba(45,212,191,0.12), rgba(139,92,246,0.16));">
-        <span class="badge" style="background:rgba(45,212,191,0.2); border-color:rgba(45,212,191,0.5); color:#ccfbf1;">🪪 Guia Prático Completo</span>
-        <h2 style="margin:0 0 8px; font-size:1.15rem;">CIPTEA Passo a Passo &amp; Checklist do Laudo TEA/TDAH Válido</h2>
-        <p style="margin:0 0 12px; color:#e2e8f0;">Veja os documentos necessários para emitir a CIPTEA gratuita, os 6 itens obrigatórios pela Lei nº 14.624/2023 e links diretos para os 27 estados.</p>
-        <div class="btn-row">
-          <a class="btn" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Ler Guia Completo CIPTEA &amp; Laudo →</a>
-          <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Escolher meu Estado</a>
-        </div>
-      </section>`
-    : '';
-
   return renderGlossaryLayout({
     title,
     description,
@@ -608,10 +730,10 @@ function renderGlossaryTermPage(slug) {
       <nav class="crumbs"><a href="/hyperfokus">Hyperfokus</a> › <a href="/hyperfokus/glossario">Glossário</a> › <span>${escapeHtml(item.term)}</span></nav>
       <span class="badge">${escapeHtml(item.category)}</span>
       <h1>${escapeHtml(item.term)}</h1>
-      <p class="lead">${escapeHtml(item.short)}</p>
+      <p class="lead" data-snippet="direct">${escapeHtml(directSnippet)}</p>
 
       <section class="card">
-        <h2 style="margin:0 0 8px; font-size:1.15rem;">⚡ Resumo prático</h2>
+        <h2 style="margin:0 0 8px; font-size:1.15rem;">⚡ Como funciona na prática</h2>
         <p style="margin:0 0 12px; color:#e2e8f0;">${escapeHtml(item.detail)}</p>
         <div style="padding:12px 14px; border-radius:12px; background:rgba(230,0,103,0.12); border-left:4px solid #E60067; color:#fce7f3;">
           <strong>Exemplo no dia a dia:</strong> ${escapeHtml(item.example)}
@@ -619,27 +741,29 @@ function renderGlossaryTermPage(slug) {
       </section>
 
       <section class="card">
-        <h2 style="margin:0 0 8px; font-size:1.15rem;">❓ Pergunta frequente</h2>
-        <p style="font-weight:800; margin:0 0 6px; color:#fde047;">${escapeHtml(item.faqQ)}</p>
-        <p style="margin:0; color:#cbd5e1;">${escapeHtml(item.faqA)}</p>
+        <h2 style="margin:0 0 12px; font-size:1.15rem;">❓ Perguntas frequentes</h2>
+        <div style="margin-bottom:14px;">
+          <p style="font-weight:800; margin:0 0 4px; color:#fde047;">${escapeHtml(item.faqQ)}</p>
+          <p style="margin:0; color:#cbd5e1;">${escapeHtml(item.faqA)}</p>
+        </div>
+        <div style="padding-top:12px; border-top:1px solid rgba(168,85,247,0.22);">
+          <p style="font-weight:800; margin:0 0 4px; color:#fde047;">${escapeHtml(extraFaq.q)}</p>
+          <p style="margin:0; color:#cbd5e1;">${escapeHtml(extraFaq.a)}</p>
+        </div>
       </section>
 
-      ${anchorGuideCallout}
-      <section class="card">
-        <h2 style="margin:0 0 8px; font-size:1.15rem;">🛠️ Ferramentas gratuitas &amp; Guias da Cringelândia</h2>
-        <p style="margin:0 0 12px; color:#cbd5e1;">Use direto no navegador sem login ou consulte os guias de direitos e apoio da Cringelândia.</p>
+      <section class="card" style="border-color:rgba(45,212,191,0.5); background:linear-gradient(135deg, rgba(45,212,191,0.12), rgba(139,92,246,0.16));">
+        <span class="badge" style="background:rgba(45,212,191,0.2); border-color:rgba(45,212,191,0.5); color:#ccfbf1;">${escapeHtml(nextStep.badge)}</span>
+        <h2 style="margin:0 0 8px; font-size:1.18rem;">${escapeHtml(nextStep.heading)}</h2>
+        <p style="margin:0 0 12px; color:#e2e8f0;">${escapeHtml(nextStep.body)}</p>
         <div class="btn-row">
-          <a class="btn" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
-          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
-          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/bateria-social">🔋 Bateria Social PNG</a>
-          <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
-          <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ 27 Estados CIPTEA</a>
-          <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
+          <a class="btn" href="${escapeHtml(nextStep.primaryHref)}">${escapeHtml(nextStep.primaryLabel)}</a>
+          ${nextStep.links.map((l) => `<a class="btn btn-ghost" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`).join('')}
         </div>
       </section>
 
       ${relatedHtml}
-      ${renderGlossarySensoryShopeeBlock(`${item.term} ${item.category} foco sensorial`)}
+      ${renderGlossarySensoryShopeeBlock(`${item.term} ${item.category} abafador foco sensorial`)}
     `,
   });
 }

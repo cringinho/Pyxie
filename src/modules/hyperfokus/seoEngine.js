@@ -324,7 +324,35 @@ function buildAuthorSeo({ author, articleCount = 0, lang = 'pt' } = {}) {
   };
 }
 
-function applyInternalLinks(contentHtml, currentArticleId) {
+const INTERNAL_LINK_STOPWORDS = new Set([
+  // PT-BR
+  'semana', 'semanas', 'estudo', 'estudos', 'revela', 'revelam', 'sobre', 'quando',
+  'porque', 'depois', 'antes', 'sempre', 'pessoas', 'pessoa', 'muito', 'muita',
+  'muitos', 'muitas', 'melhor', 'melhores', 'grande', 'grandes', 'outro', 'outra',
+  'outros', 'outras', 'forma', 'formas', 'tempo', 'tempos', 'parte', 'partes',
+  'mundo', 'coisa', 'coisas', 'apenas', 'ainda', 'assim', 'agora', 'hoje',
+  'ontem', 'amanha', 'mesmo', 'mesma', 'tudo', 'todos', 'todas', 'entre',
+  'contra', 'dentro', 'atraves', 'nesse', 'nessa', 'desse', 'dessa', 'neste',
+  'nesta', 'deste', 'desta', 'guia', 'artigo', 'artigos', 'dicas', 'como',
+  'para', 'pelo', 'pela', 'pelos', 'pelas', 'fazer', 'pode', 'podem', 'estar',
+  'sendo', 'foram', 'quais', 'nossa', 'nosso', 'voce', 'voces', 'tambem',
+  'enquanto', 'durante', 'chineses', 'brasileiros', 'relato', 'relatos',
+  'lista', 'listas',
+  // EN
+  'this', 'that', 'with', 'from', 'about', 'their', 'there', 'which', 'where',
+  'these', 'those', 'study', 'studies', 'week', 'weeks', 'people', 'things',
+  'guide', 'article', 'reveal', 'reveals', 'better', 'always', 'never',
+  'really', 'should', 'would', 'could',
+]);
+
+function normalizeForStopword(word) {
+  return String(word || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function applyInternalLinks(contentHtml, currentArticleId, lang = 'pt') {
   if (!contentHtml || typeof contentHtml !== 'string') return contentHtml;
 
   try {
@@ -333,48 +361,58 @@ function applyInternalLinks(contentHtml, currentArticleId) {
 
     if (targets.length === 0) return contentHtml;
 
-    // Preserva áreas sensíveis usando tokens seguros
+    // Preserva elementos sensíveis e quaisquer tags/atributos HTML usando tokens seguros
     const protectedBlocks = [];
-    let processed = contentHtml.replace(/<(pre|code|a|h[1-6]|blockquote)\b[^>]*>.*?<\/\1>/gis, (match) => {
+    const protect = (fragment) => {
       const token = `@@@PROTECTED_BLOCK_${protectedBlocks.length}@@@`;
-      protectedBlocks.push(match);
+      protectedBlocks.push(fragment);
       return token;
-    });
+    };
+
+    let processed = contentHtml.replace(
+      /<(pre|code|a|h[1-6]|blockquote|script|style|figcaption)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      protect,
+    );
+    processed = processed.replace(/<!--[\s\S]*?-->|<[^>]+>/g, protect);
 
     let linksAdded = 0;
     const maxLinks = 5;
+    const titlePrefix = lang === 'en' ? 'Hyperfokus' : 'Hiperfoco';
 
     for (const target of targets) {
       if (linksAdded >= maxLinks) break;
       const targetSlug = target.slug;
       const targetTitle = target.title.trim();
 
-      // Padrão de busca: palavras-chave fortes do título (mínimo 5 letras para evitar falsos positivos)
-      const keywords = targetTitle
-        .split(/\s+/)
-        .map((k) => k.replace(/[^a-zA-Z0-9áéíóúâêîôûãõçÁÉÍÓÚÂÊÎÔÛÃÕÇ]/g, ''))
-        .filter((k) => k.length >= 6);
+      // Palavras-chave relevantes do título (>= 6 letras, filtrando stopwords genéricas), mais específicas primeiro
+      const keywords = [...new Set(
+        targetTitle
+          .split(/\s+/)
+          .map((k) => k.replace(/[^\p{L}\p{N}-]/gu, ''))
+          .filter((k) => k.length >= 6 && !INTERNAL_LINK_STOPWORDS.has(normalizeForStopword(k))),
+      )].sort((a, b) => b.length - a.length);
 
-      const phraseCandidates = [targetTitle, ...keywords];
+      const phraseCandidates = targetTitle.length >= 6 ? [targetTitle, ...keywords] : keywords;
 
       for (const phrase of phraseCandidates) {
         if (linksAdded >= maxLinks) break;
         const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const wordRegex = new RegExp(`(?<![a-zA-Z0-9_])(${escaped})(?![a-zA-Z0-9_])`, 'i');
+        const wordRegex = new RegExp(`(?<![\\p{L}\\p{N}_])(${escaped})(?![\\p{L}\\p{N}_])`, 'iu');
 
         if (wordRegex.test(processed)) {
           processed = processed.replace(wordRegex, (match) => {
             linksAdded++;
-            return `<a href="/hyperfokus/${encodeURIComponent(targetSlug)}" class="internal-seo-link" title="Hiperfoco: ${escapeHtml(targetTitle)}">${match}</a>`;
+            const anchor = `<a href="/hyperfokus/${encodeURIComponent(targetSlug)}" class="internal-seo-link" title="${titlePrefix}: ${escapeHtml(targetTitle)}">${match}</a>`;
+            return protect(anchor);
           });
           break; // Máximo 1 link para este artigo-alvo
         }
       }
     }
 
-    // Restaura blocos protegidos
-    for (let i = 0; i < protectedBlocks.length; i++) {
-      processed = processed.replace(`@@@PROTECTED_BLOCK_${i}@@@`, protectedBlocks[i]);
+    // Restaura blocos protegidos em ordem reversa com callback segura ($& / $1 literais preservados)
+    for (let i = protectedBlocks.length - 1; i >= 0; i--) {
+      processed = processed.replace(`@@@PROTECTED_BLOCK_${i}@@@`, () => protectedBlocks[i]);
     }
 
     return processed;

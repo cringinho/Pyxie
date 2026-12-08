@@ -26,32 +26,32 @@ const CARD_IMAGE_HEIGHT = 1024;
 // Overrides de alto CTR baseados no Pulso Diário SEO (GSC posição 4–20)
 const SEO_OVERRIDES = {
   'en:a-forca': {
-    title: 'Strength Tarot Card Meaning: Love, Career & Advice',
-    description: "Uncover the Strength Tarot card meaning (Arcana VIII): upright and reversed insights for love, inner courage, and career in Pyxie's practical guide.",
+    title: 'Strength Tarot: Upright, Reversed (Rx) & Yes or No',
+    description: "Strength Tarot card meaning (Arcana VIII): upright, reversed (Rx), Yes or No verdict, love, inner courage, and career advice in Pyxie's practical guide.",
   },
   'en:o-julgamento': {
     title: 'Judgement Tarot Card Meaning (Arcana XX) | Pyxie',
     description: "What does the Judgement Arcana mean in Tarot? Explore upright and reversed interpretations for love, career, and awakening with Pyxie's clear guide.",
   },
   'en:pajem-de-ouros': {
-    title: 'Page of Pentacles: Yes or No, Love Outcome & Reversed',
-    description: "Is the Page of Pentacles a yes or no in love? See upright and reversed meanings, love outcome, commitment signs, and career advice on Pyxie's guide.",
+    title: 'Page of Pentacles: Upright, Reversed (Rx) & Yes/No',
+    description: "Is the Page of Pentacles Yes or No? Explore upright and reversed (Rx) meanings, love outcome, commitment signs, and career advice on Pyxie's guide.",
   },
   'pt:o-sol': {
     title: 'Carta O Sol no Tarot: Significado no Amor e Trabalho',
     description: 'Qual o significado da carta O Sol no Tarot (Arcano XIX)? Veja a interpretação no amor, carreira, conselho do dia e posição invertida no guia Pyxie.',
   },
   'en:o-sol': {
-    title: 'The Sun Tarot Card Meaning: Joy, Love & Success | Pyxie',
-    description: "What does The Sun Tarot card (Arcana XIX) mean? Explore upright and reversed meanings for love, career, and yes-or-no readings in Pyxie's clear guide.",
+    title: 'The Sun Tarot: Upright, Reversed (Rx) & Yes or No',
+    description: "What does The Sun Tarot card (Arcana XIX) mean? Upright, reversed (Rx), Yes or No answer, love, joy, and career insights in Pyxie's clear guide.",
   },
   'en:dez-de-ouros': {
     title: 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love',
     description: "Discover the Ten of Pentacles (X of Pentacles) Tarot meaning: legacy, financial stability, love, and reversed advice in Pyxie's practical Tarot guide.",
   },
   'en:oito-de-paus': {
-    title: 'Eight of Wands Tarot: Meaning, Reversed & Love Speed',
-    description: "Explore the Eight of Wands Tarot card meaning upright and reversed: fast movement, love messages, delays, and career clarity in Pyxie's Tarot guide.",
+    title: 'Eight of Wands: Upright, Reversed (Rx) & Yes or No',
+    description: "Eight of Wands Tarot meaning upright, reversed (Rx), and Yes or No: fast movement, love messages, delays, and career clarity in Pyxie's Tarot guide.",
   },
   'pt:o-hierofante': {
     title: 'O Hierofante no Tarot: Significado no Amor e Trabalho',
@@ -62,12 +62,12 @@ const SEO_OVERRIDES = {
     description: "Learn the King of Pentacles Tarot card meaning: abundance, loyal love, leadership, and reversed warnings in Pyxie's clear upright and reversed guide.",
   },
   'en:o-mago': {
-    title: 'The Magician Reversed (Rx) & Upright Meaning | Pyxie',
-    description: "Explore The Magician Tarot card upright and reversed (Rx): hidden manipulation, untapped willpower, love, and career advice in Pyxie's clear guide.",
+    title: 'The Magician: Upright, Reversed (Rx) & Yes or No',
+    description: "The Magician Tarot card upright, reversed (Rx), and Yes or No: willpower, manifestation, manipulation warnings, love, and career advice in Pyxie's guide.",
   },
   'en:rainha-de-espadas': {
-    title: 'Queen of Swords Reversed (Rx) & Upright Tarot Meaning',
-    description: "What does the Queen of Swords reversed (Rx) mean? Discover clear upright and reversed meanings for love, boundaries, and career in Pyxie's Tarot guide.",
+    title: 'Queen of Swords: Upright, Reversed (Rx) & Yes/No',
+    description: "Queen of Swords upright, reversed (Rx), and Yes or No Tarot meaning: clear boundaries, honest love, independence, and career clarity in Pyxie's guide.",
   },
   'en:rei-de-paus': {
     title: 'King of Wands Reversed & Upright Tarot Card Meaning',

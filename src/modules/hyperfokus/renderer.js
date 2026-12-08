@@ -2044,7 +2044,7 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
 function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const isEn = lang === 'en';
   const seo = buildArticleSeo({ article, lang });
-  const processedHtml = applyInternalLinks(article.contentHtml, article.id);
+  const processedHtml = applyInternalLinks(article.contentHtml, article.id, lang);
   const { htmlWithIds, tocItems } = buildArticleToc(processedHtml);
   const primaryAuthor = (article.authors && article.authors[0]) || { username: 'Comunidade Pyxie', userId: 'community' };
   const coAuthors = (article.authors || []).slice(1);
