@@ -303,19 +303,47 @@ function getSharedStyles() {
     .ach-box-con { border-color: rgba(244, 63, 94, 0.45); }
     .ach-box-pro h2, .ach-box-con h2 { font-size: 1.05rem; margin-bottom: 0.6rem; }
 
-    /* Tabela Comparativa 100% Responsiva (cards no mobile) */
+    /* Tabela comparativa: tabela no computador, um cartão por produto no celular */
     .ach-cmp-table-wrap { margin: 1.3rem 0; border-radius: 18px; border: 1px solid var(--ach-border); background: var(--ach-surface); overflow: hidden; }
     .ach-cmp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    .ach-cmp-table th, .ach-cmp-table td { padding: 0.78rem 0.92rem; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .ach-cmp-table th { color: #DDD6FE; font-weight: 800; background: rgba(139,92,246,0.12); }
+    .ach-cmp-table th, .ach-cmp-table td { padding: 0.85rem 0.95rem; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,0.08); line-height: 1.45; }
+    .ach-cmp-table th { color: #DDD6FE; font-weight: 800; background: rgba(139,92,246,0.12); white-space: nowrap; }
+    .ach-cmp-table tbody tr:last-child td { border-bottom: none; }
+    .ach-cmp-table tr.is-main td { background: rgba(139,92,246,0.07); }
+    .ach-cmp-name { min-width: 12rem; }
+    .ach-cmp-price { white-space: nowrap; font-weight: 800; color: #F9A8D4; }
+    .ach-cmp-cta { white-space: nowrap; }
+    .ach-cmp-tag {
+      display: inline-block; margin-left: 0.25rem; padding: 0.12rem 0.5rem; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle;
+      color: #FCE7F3; background: rgba(230,0,103,0.25); border: 1px solid rgba(230,0,103,0.5);
+    }
     @media (max-width: 720px) {
       .ach-cmp-table thead { display: none; }
       .ach-cmp-table, .ach-cmp-table tbody, .ach-cmp-table tr, .ach-cmp-table td { display: block; width: 100%; }
-      .ach-cmp-table tr { padding: 0.85rem; border-bottom: 1px solid rgba(139,92,246,0.22); }
-      .ach-cmp-table td { padding: 0.35rem 0; border-bottom: none; display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; font-size: 0.86rem; }
-      .ach-cmp-table td::before { content: attr(data-label); font-weight: 800; color: #C4B5FD; flex-shrink: 0; }
-      .ach-cmp-table td:last-child { padding-top: 0.6rem; }
-      .ach-cmp-table td:last-child::before { display: none; }
+      .ach-cmp-table tr { padding: 1rem; border-bottom: 1px solid rgba(139,92,246,0.22); }
+      .ach-cmp-table tbody tr:last-child { border-bottom: none; }
+      .ach-cmp-table td { padding: 0; border-bottom: none; background: none !important; font-size: 0.9rem; min-width: 0; white-space: normal; }
+      .ach-cmp-table td + td { margin-top: 0.7rem; }
+      .ach-cmp-table td::before {
+        content: attr(data-label); display: block; margin-bottom: 0.2rem;
+        font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #C4B5FD;
+      }
+      /* Nome: título do cartão, sem rótulo; o selo "Principal" desce para baixo do nome */
+      .ach-cmp-table .ach-cmp-name::before { display: none; }
+      .ach-cmp-name .ach-cmp-val { font-size: 1rem; font-weight: 700; line-height: 1.35; color: #F8FAFC; }
+      .ach-cmp-name strong { display: block; }
+      .ach-cmp-name .ach-cmp-tag { margin: 0.45rem 0 0; }
+      /* Preço: rótulo e valor na mesma linha */
+      .ach-cmp-table .ach-cmp-price { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+      .ach-cmp-table .ach-cmp-price::before { margin: 0; }
+      .ach-cmp-price .ach-cmp-val { font-size: 1.15rem; }
+      .ach-cmp-table .ach-cmp-pro::before { color: #6EE7B7; }
+      .ach-cmp-table .ach-cmp-con::before { color: #FCD34D; }
+      .ach-cmp-pro .ach-cmp-val, .ach-cmp-con .ach-cmp-val { display: block; color: #E2E8F0; }
+      .ach-cmp-table .ach-cmp-cta { margin-top: 0.9rem; }
+      .ach-cmp-table .ach-cmp-cta::before { display: none; }
+      .ach-cmp-cta .ach-btn-secondary { display: flex; width: 100%; min-height: 44px; }
     }
 
     .ach-share-hook {
@@ -1089,22 +1117,22 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td data-label="Produto"><strong>${escapeHtml(post.name)}</strong> (Principal)</td>
-                <td data-label="Preço">${escapeHtml(formatPriceBr(post.currentPrice))}</td>
-                <td data-label="Ponto forte">${escapeHtml(post.pros?.[0] || 'Melhor equilíbrio geral')}</td>
-                <td data-label="Atenção">${escapeHtml(post.cons?.[0] || 'Conferir variação na loja')}</td>
-                <td><a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver oferta</a></td>
+              <tr class="is-main">
+                <td class="ach-cmp-name" data-label="Produto"><span class="ach-cmp-val"><strong>${escapeHtml(post.name)}</strong> <span class="ach-cmp-tag">Principal</span></span></td>
+                <td class="ach-cmp-price" data-label="Preço"><span class="ach-cmp-val">${escapeHtml(formatPriceBr(post.currentPrice))}</span></td>
+                <td class="ach-cmp-pro" data-label="Ponto forte"><span class="ach-cmp-val">${escapeHtml(post.pros?.[0] || 'Melhor equilíbrio geral')}</span></td>
+                <td class="ach-cmp-con" data-label="Ponto de atenção"><span class="ach-cmp-val">${escapeHtml(post.cons?.[0] || 'Conferir variação na loja')}</span></td>
+                <td class="ach-cmp-cta"><a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver oferta</a></td>
               </tr>
               ${comparisons
                 .map(
                   (c) => `
               <tr>
-                <td data-label="Produto">${escapeHtml(c.name)}</td>
-                <td data-label="Preço">${escapeHtml(formatPriceBr(c.price))}</td>
-                <td data-label="Ponto forte">${escapeHtml(c.highlight)}</td>
-                <td data-label="Atenção">${escapeHtml(c.drawback)}</td>
-                <td><a href="/go/achado/cmp-${c.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver opção</a></td>
+                <td class="ach-cmp-name" data-label="Produto"><span class="ach-cmp-val">${escapeHtml(c.name)}</span></td>
+                <td class="ach-cmp-price" data-label="Preço"><span class="ach-cmp-val">${escapeHtml(formatPriceBr(c.price))}</span></td>
+                <td class="ach-cmp-pro" data-label="Ponto forte"><span class="ach-cmp-val">${escapeHtml(c.highlight)}</span></td>
+                <td class="ach-cmp-con" data-label="Ponto de atenção"><span class="ach-cmp-val">${escapeHtml(c.drawback)}</span></td>
+                <td class="ach-cmp-cta"><a href="/go/achado/cmp-${c.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver opção</a></td>
               </tr>`
                 )
                 .join('')}
