@@ -547,7 +547,7 @@ registerEmbed(emojifySchema({
   previewTitle: '{header} Desafio do Dia',
   previewDesc: 'Uma pergunta por dia, a mesma para todo mundo. Você tem **uma única tentativa**!\n\n### ❓ Qual lua de Júpiter tem a atividade vulcânica mais intensa?\n\n**[A]** Europa\n\n**[B]** Io\n\n**[C]** Calisto\n\n**[D]** Ganimedes',
   previewFields: [
-    { name: '🔥 Sequência', value: '`3` dia(s)', inline: true },
+    { name: '🔥 Sequência', value: '`3` dias', inline: true },
     { name: '🪙 Prêmio se acertar', value: '`5` {coins}', inline: true },
   ],
   slots: [

@@ -51,8 +51,8 @@ console.log('  ✅ 4. Atualização parcial preserva o vitalício.');
 const perk = perks.forGuild(MARY);
 assert.equal(perk.plan, 'premium');
 assert.equal(perk.active, true);
-assert.equal(perk.dailyBonus, 120);
-console.log('  ✅ 5. Benefícios do Premium aplicados (bônus fixo 120, sem multiplicador).');
+assert.ok(!('dailyBonus' in perk), 'Plano não dá moedinhas no diário');
+console.log('  ✅ 5. Benefícios do Premium aplicados (sem bônus de moedinhas, sem multiplicador).');
 
 // 6. Revogar limpa a flag e volta para free
 plans.revokePlan(MARY, 'canceled');

@@ -88,44 +88,60 @@ function buildDailyView(userId, guildOrSource = null, clientId = null, now = Dat
   const reward = [
     t('daily.coins', lang, { amount: fmt(result.amount, lang), coin: coinIcon() }),
     t('daily.streakBonus', lang, { bonus: fmt(result.streakBonus, lang), coin: coinIcon() }),
-    ...(result.planBonus > 0 ? [t('daily.planBonus', lang, { bonus: fmt(result.planBonus, lang), coin: coinIcon() })] : []),
     ...(result.cappedBy > 0 ? [t('daily.capped', lang, { amount: fmt(result.cappedBy, lang), cap: fmt(result.cap, lang), coin: coinIcon() })] : []),
     ...(result.magicBeanBonus ? [t('daily.bean', lang, { total: fmt(result.magicBeans, lang), bean: beanIcon() })] : []),
     t('daily.balance', lang, { balance: fmt(result.balance, lang), coin: coinIcon() }),
   ];
 
-  const parts = [greeting[lang]];
-  if (result.streakBroken) parts.push(t('daily.streakBroken', lang, { previous: result.previousStreak }));
-  if (pyxieDaily.STREAK_MILESTONES.includes(result.streak)) parts.push(t(`daily.milestone.${result.streak}`, lang));
-  parts.push(t('daily.rewardHeader', lang), reward.join('\n\n'), ...energyLines, t('daily.energyAsk', lang));
-
+  // O próximo marco fica junto da recompensa: é informação da sequência, não um rodapé solto.
   const next = pyxieDaily.getNextMilestone(result.streak);
-  if (next) parts.push(t('daily.nextMilestone', lang, { left: next - result.streak, target: next }));
+  if (next) reward.push(t('daily.nextMilestone', lang, { left: next - result.streak, target: next }));
+
+  const isMilestone = pyxieDaily.STREAK_MILESTONES.includes(result.streak);
+  // Parte de cima (saudação e recompensa) e de baixo (energia do dia e a pergunta "acertei?").
+  // A fala da Pyxie entra no meio, para a pergunta ficar por último, colada na resposta dela.
+  const top = [greeting[lang]];
+  if (result.streakBroken) top.push(t('daily.streakBroken', lang, { previous: result.previousStreak }));
+  if (isMilestone) top.push(t(`daily.milestone.${result.streak}`, lang));
+  top.push(t('daily.rewardHeader', lang), reward.join('\n\n'));
   const serverVoteUrl = getServerVoteUrl(guildId);
   if (serverVoteUrl && getUserVoteStatus(userId).canVote) {
-    parts.push(
+    top.push(
       t('vote.dailyReminder', lang, { beans: VOTE_BEANS, voteCmd: `[\`/${VOTE || 'py-vote'}\`](${serverVoteUrl})` }).replace('🌱', beanIcon())
     );
   }
+  const bottom = [...energyLines, t('daily.energyAsk', lang)];
 
+  const title = isMilestone
+    ? t(`daily.milestoneTitle.${result.streak}`, lang)
+    : result.streak > 1
+      ? t('daily.titleStreak', lang, { streak: result.streak })
+      : t('daily.titleFirst', lang);
   const embed = new EmbedBuilder()
     .setColor(result.streak > 1 ? PYXIE_COLORS.gold || '#f59e0b' : PYXIE_COLORS.violet || '#8b5cf6')
-    .setTitle(result.streak > 1 ? t('daily.titleStreak', lang, { streak: result.streak }) : t('daily.titleFirst', lang))
-    .setDescription(parts.join('\n\n'))
+    .setTitle(title)
+    .setDescription([...top, ...bottom].join('\n\n'))
     .setFooter({ text: t('daily.footer', lang) })
     .setTimestamp(now);
 
-  return { embeds: [embed], components: dailyButtons(userId, lang, { bonusUrl: bonusSession.url }), claimed: true, streak: result.streak };
+  return {
+    embeds: [embed],
+    components: dailyButtons(userId, lang, { bonusUrl: bonusSession.url }),
+    claimed: true,
+    streak: result.streak,
+    sections: { top, bottom },
+  };
 }
 
 // Fala da Pyxie (voz com Groq na Cringelândia, falas prontas fora) no fim do embed do diário.
 async function withVoice(view, source) {
   if (!view.claimed) return view;
-  const { claimed, streak, ...rest } = view;
+  const { claimed, streak, sections, ...rest } = view;
   const text = await require('../services/pyxieVoice').lineFor('daily', source, { streak });
-  if (text) {
-    const embed = rest.embeds[0];
-    embed.setDescription(`${embed.data.description}\n\n-# 🧚 ${text}`);
+  if (text && sections) {
+    // Depois da recompensa e antes da energia do dia: assim "Acertei?" fecha o embed e a resposta
+    // ao botão entra logo abaixo dela, em vez de ficar separada por outra fala.
+    rest.embeds[0].setDescription([...sections.top, `-# 🧚 ${text}`, ...sections.bottom].join('\n\n'));
   }
   return rest;
 }
@@ -222,7 +238,11 @@ module.exports = {
       const line = pyxieDaily.pickLine(pool, `${ownerId}:${pyxieDaily.brtDayKey(now)}:${arg}`)[lang];
       const embed = EmbedBuilder.from(interaction.message.embeds[0]);
       const desc = embed.data.description || '';
-      embed.setDescription(`${desc}\n\n${t(arg === 'right' ? 'daily.reactionRight' : 'daily.reactionWrong', lang, { line })}`);
+      const answer = t(arg === 'right' ? 'daily.reactionRight' : 'daily.reactionWrong', lang, { line });
+      // A resposta fica colada na pergunta "Acertei?" (que é a última linha do diário).
+      const ask = t('daily.energyAsk', lang);
+      const at = desc.lastIndexOf(ask);
+      embed.setDescription(at >= 0 ? `${desc.slice(0, at + ask.length)}\n${answer}${desc.slice(at + ask.length)}` : `${desc}\n\n${answer}`);
       return interaction.update({ embeds: [embed], components: rebuildRows(interaction.message, { removeReactions: true }) });
     }
 

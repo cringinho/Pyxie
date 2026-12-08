@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-console.log('🪙 Testes do teto diário de moedinhas e do bônus de plano no /py-daily...');
+console.log('🪙 Testes do teto diário de moedinhas e do /py-daily igual em todo servidor...');
 process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-econ-'));
 
 const economy = require('../src/services/economy');
@@ -35,32 +35,32 @@ console.log('  ✅ 1. Teto de 50 mil/dia, reset em Brasília e transferências f
 // 2. Planos com validade (free por padrão; expira sozinho)
 assert.equal(plans.getPlan(G, day(0)).plan, 'free');
 assert.equal(plans.getPlan(G, day(0)).active, false);
-assert.equal(perks.forGuild(G, day(0)).dailyBonus, 0);
+assert.equal(perks.forGuild(G, day(0)).active, false);
 assert.equal(plans.grantPlan(G, 'basic', { months: 1, source: 'test', now: day(0) }).ok, true);
 const basic = plans.getPlan(G, day(0) + DAY);
 assert.equal(basic.plan, 'basic');
 assert.equal(basic.active, true);
-assert.equal(perks.forGuild(G, day(0) + DAY).dailyBonus, 50);
-assert.equal(perks.forGuild(G, day(0) + 31 * DAY).dailyBonus, 0, 'Plano vencido não dá bônus');
+assert.equal(perks.forGuild(G, day(0) + DAY).active, true);
+assert.equal(perks.forGuild(G, day(0) + 31 * DAY).active, false, 'Plano vencido desliga os recursos');
 assert.equal(plans.getPlan(G, day(0) + 31 * DAY).expired, true);
 plans.grantPlan(G, 'premium', { months: 2, now: day(0) });
-assert.equal(perks.forGuild(G, day(0)).dailyBonus, 120);
+assert.equal(perks.forGuild(G, day(0)).plan, 'premium');
+assert.ok(!('dailyBonus' in perks.forGuild(G, day(0))), 'Plano não dá moedinhas');
 assert.equal(plans.revokePlan(G, 'canceled', day(0)).ok, true);
-assert.equal(perks.forGuild(G, day(0)).dailyBonus, 0);
-console.log('  ✅ 2. Plano com validade, expiração automática e bônus por plano.');
+assert.equal(perks.forGuild(G, day(0)).active, false);
+console.log('  ✅ 2. Plano com validade e expiração automática, sem mexer em moedinhas.');
 
-// 3. /py-daily: cooldown continua 24 h e o bônus do servidor entra no total
+// 3. /py-daily: o mesmo em servidor com e sem plano (a Pyxie é privada; ninguém ganha mais por servidor)
 plans.grantPlan(G, 'premium', { months: 1, now: day(2) });
 const daily = economy.claimDaily(U, day(2), { guildId: G });
 assert.equal(daily.claimed, true);
-assert.equal(daily.planBonus, 120);
-assert.equal(daily.plan, 'premium');
+assert.ok(!('planBonus' in daily), 'Sem bônus de servidor no diário');
 assert.equal(daily.remainingMs, economy.DAILY_COOLDOWN_MS, 'Cooldown do diário não muda');
-assert.equal(daily.totalAmount, Math.min(daily.amount + daily.streakBonus + daily.planBonus, daily.cap));
+assert.equal(daily.totalAmount, Math.min(daily.amount + daily.streakBonus, daily.cap));
 const again = economy.claimDaily(U, day(2) + 60 * 60 * 1000, { guildId: G });
 assert.equal(again.claimed, false, 'Continua uma vez a cada 24 h');
 const freeUser = economy.claimDaily('700000000000000002', day(3), { guildId: '700000000000000009' });
-assert.equal(freeUser.planBonus, 0, 'Servidor sem plano não paga bônus');
-console.log('  ✅ 3. Daily com bônus do plano e cooldown intacto.');
+assert.equal(freeUser.totalAmount, Math.min(freeUser.amount + freeUser.streakBonus, freeUser.cap), 'Servidor sem plano paga igual');
+console.log('  ✅ 3. Daily igual com e sem plano, cooldown intacto.');
 
-console.log('🪙 Teto diário e bônus de plano: tudo certo.');
+console.log('🪙 Teto diário e daily sem bônus de servidor: tudo certo.');

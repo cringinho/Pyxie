@@ -71,8 +71,15 @@ function mockButton(customId, userId, message = null) {
     const milestoneView = daily.buildDailyView(users.b, 'pt', null, now);
     checkEmbed(milestoneView.embeds[0]);
     assert.ok(milestoneView.embeds[0].data.title.includes('7'), 'Título mostra a sequência');
-    assert.ok(milestoneView.embeds[0].data.description.includes('Uma semana inteira'));
-    assert.ok(milestoneView.embeds[0].data.description.includes('pro marco de **30**'));
+    assert.ok(milestoneView.embeds[0].data.title.includes('Uma semana inteira'), 'No marco, o título é o marco (um título só)');
+    assert.ok(!milestoneView.embeds[0].data.description.includes('###  🏆') && !milestoneView.embeds[0].data.description.includes('### 🏆'), 'Sem segundo título de marco na descrição');
+    assert.ok(milestoneView.embeds[0].data.description.includes('faltam `23` dias pro marco de `30`'), 'Próximo marco junto da recompensa, com plural certo');
+    assert.ok(!/\((s|es)\)/.test(milestoneView.embeds[0].data.description), 'Nada de "dia(s)"');
+    assert.ok(milestoneView.embeds[0].data.description.endsWith(t('daily.energyAsk', 'pt')), '"Acertei?" fecha o diário');
+    assert.ok(!milestoneView.embeds[0].data.description.includes('servidor:'), 'Sem bônus de servidor');
+    assert.equal(t('daily.nextMilestone', 'pt', { left: 1, target: 7 }), '• **Próximo marco:** falta `1` dia pro marco de `7` 🔥');
+    assert.equal(t('daily.cooldownStreak', 'en', { streak: 1 }), '• **Streak:** `1` day 🔥');
+    assert.ok(!milestoneView.components[0].toJSON().components.some((c) => /🪙/.test(c.label || '')), 'Botão sem emoji que vira quadradinho');
     assert.equal(economy.getUserAccount(users.b).dailyStreak, 7);
 
     economy.updateUserAccount(users.c, (acc) => {
@@ -105,6 +112,7 @@ function mockButton(customId, userId, message = null) {
     await daily.handleDailyInteraction(react.interaction, now);
     const updated = react.calls.update[0];
     assert.ok(updated.embeds[0].data.description.includes('-# 💬'));
+    assert.ok(/-# Acertei\?\n-# 💬 /.test(updated.embeds[0].data.description), 'A resposta fica colada na pergunta');
     const left = updated.components[0].toJSON().components.map((c) => c.custom_id).filter(Boolean);
     assert.deepEqual(left, [`daily:cups:${users.b}`]);
     console.log('  ✅ 4. Reação da Pyxie só para a dona do diário.');

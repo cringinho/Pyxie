@@ -41,8 +41,8 @@
       "timedOut": false,
       "checks": [
         "1. Teto de 50 mil/dia, reset em Brasília e transferências fora do teto.",
-        "2. Plano com validade, expiração automática e bônus por plano.",
-        "3. Daily com bônus do plano e cooldown intacto."
+        "2. Plano com validade e expiração automática, sem mexer em moedinhas.",
+        "3. Daily igual com e sem plano, cooldown intacto."
       ],
       "checkCount": 3,
       "failures": [],
@@ -1428,7 +1428,7 @@
         "2. Vitalício continua ativo 10 anos depois.",
         "3. Plano mensal normal expira em 30 dias (vitalício não vazou).",
         "4. Atualização parcial preserva o vitalício.",
-        "5. Benefícios do Premium aplicados (bônus fixo 120, sem multiplicador).",
+        "5. Benefícios do Premium aplicados (sem bônus de moedinhas, sem multiplicador).",
         "6. Revogação volta para free e limpa o vitalício."
       ],
       "checkCount": 6,

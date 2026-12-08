@@ -1022,9 +1022,6 @@ function claimDaily(userId, now = Date.now(), { guildId } = {}) {
   const { minimum, maximum } = getEconomyConfig();
   const amount = Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
   const wonMagicBean = Math.random() < 0.01; // 1% de chance de Feijão Mágico
-  // Bônus fixo do plano do servidor (AGENTS §5: sem multiplicador e sem mexer no cooldown de 24 h).
-  const perk = guildId ? require('./guildPerks').forGuild(guildId, now) : { dailyBonus: 0, plan: 'free' };
-  const planBonus = Math.max(0, Number(perk.dailyBonus) || 0);
 
   // A disponibilidade é conferida de novo dentro da trava: dois cliques ao mesmo tempo pagam uma vez
   let claimed = false;
@@ -1038,7 +1035,7 @@ function claimDaily(userId, now = Date.now(), { guildId } = {}) {
     if (last && now - last < DAILY_COOLDOWN_MS) return;
     streak = last && now - last <= STREAK_GRACE_MS ? previousStreak + 1 : 1;
     streakBonus = Math.min(streak, DAILY_STREAK_BONUS_CAP);
-    paidAmount = capEarnings(acc, amount + streakBonus + planBonus, now);
+    paidAmount = capEarnings(acc, amount + streakBonus, now);
     acc.dailyStreak = streak;
     if (wonMagicBean) acc.magicBeans = (acc.magicBeans || 0) + 1;
     acc.lastDailyAt = new Date(now).toISOString();
@@ -1057,12 +1054,10 @@ function claimDaily(userId, now = Date.now(), { guildId } = {}) {
     // Sequência longa que acabou (voltou a 1 depois de mais de 48h sem diário)
     streakBroken: streak === 1 && previousStreak > 1,
     streakBonus,
-    planBonus,
-    plan: perk.plan || 'free',
     voteBonus: 0,
     hasVoted: false,
     totalAmount: paidAmount,
-    cappedBy: Math.max(0, amount + streakBonus + planBonus - paidAmount),
+    cappedBy: Math.max(0, amount + streakBonus - paidAmount),
     cap: dailyCoinCap(),
     magicBeanBonus: wonMagicBean,
     balance: updated.coins,

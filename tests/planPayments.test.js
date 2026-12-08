@@ -153,7 +153,7 @@ function mock(handler) {
   assert.equal(notices.takeAll().length, 0);
   plans.revokePlan(G, 'canceled');
   plans.grantPlan(G, 'basic', { months: 1 });
-  assert.equal(perks.forGuild(G, Date.now() + 31 * DAY).dailyBonus, 0, 'Plano vencido zera o bônus');
+  assert.equal(perks.forGuild(G, Date.now() + 31 * DAY).active, false, 'Plano vencido desliga os recursos');
   console.log('  ✅ 7. Fila de DMs, dedupe e expiração do plano.');
 
   // 8. Prazo do Pix no horário de Brasília e Pix pendente com o copia-e-cola (Q249)

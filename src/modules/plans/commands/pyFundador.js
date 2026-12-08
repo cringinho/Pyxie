@@ -10,7 +10,7 @@ const TEXT = {
     titleFail: '🎟️  ✦  Essa chave não abriu nada',
     alreadyActive: 'Este servidor já tem acesso vitalício. A chave não foi usada — guarde para outro servidor.',
     granted: (plan, until) =>
-      `O acesso **${plan}** está liberado por aqui, **para sempre**.\n\n### O que muda agora\n- Todos os recursos do painel liberados\n- Bônus fixo no \`/py-daily\`\n- Estúdio de Loja incluso\n\n-# Sem vencimento e sem cobrança. Eu não cobro nada de ninguém.`,
+      `O acesso **${plan}** está liberado por aqui, **para sempre**.\n\n### O que muda agora\n- Todos os recursos do painel liberados\n- Estúdio de Loja incluso\n\n-# Sem vencimento e sem cobrança. Eu não cobro nada de ninguém.`,
     noCode: 'Faltou a chave. Uso: `/py-fundador chave:FUND-XXXX-XXXX` (ou `py!fundador FUND-XXXX-XXXX`).',
     onlyOwner: 'Só quem manda no servidor pode resgatar isso. Chama o dono — não vou negociar com substituto.',
     invalid: 'Chave inválida. Confere as letras e tenta de novo.',
@@ -24,7 +24,7 @@ const TEXT = {
     titleFail: '🎟️  ✦  That key opened nothing',
     alreadyActive: 'This server already has lifetime access. The key was not used — save it for another server.',
     granted: (plan, until) =>
-      `**${plan}** access is unlocked here, **for good**.\n\n### What changes now\n- Every panel feature unlocked\n- Fixed bonus on \`/py-daily\`\n- Store Studio included\n\n-# No expiry and no charges. I do not charge anyone for anything.`,
+      `**${plan}** access is unlocked here, **for good**.\n\n### What changes now\n- Every panel feature unlocked\n- Store Studio included\n\n-# No expiry and no charges. I do not charge anyone for anything.`,
     noCode: 'The key is missing. Use: `/py-founder key:FUND-XXXX-XXXX` (or `py!founder FUND-XXXX-XXXX`).',
     onlyOwner: 'Only the server owner can redeem this. Call the owner — I will not deal with a stand-in.',
     invalid: 'Invalid key. Check the letters and try again.',
