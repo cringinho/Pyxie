@@ -1,5 +1,5 @@
 /**
- * Auxiliares de Lojinha de Robux & Pagamento PIX para o Estúdio da Mary
+ * Auxiliares da lojinha de Robux e do pagamento PIX (Estúdio de Loja)
  */
 
 /**
@@ -124,7 +124,7 @@ async function fetchRobloxGamepass(gamePassIdOrUrl) {
 async function fetchRobloxUser(username) {
   const cleanUsername = String(username || '').trim().replace(/^@/, '');
   if (!cleanUsername) {
-    return { success: false, error: 'Nick do Roblox não informado.' };
+    return { success: false, code: 'missing', error: 'Nick do Roblox não informado.' };
   }
 
   try {
@@ -138,13 +138,13 @@ async function fetchRobloxUser(username) {
     });
 
     if (!postRes.ok) {
-      return { success: false, error: `Falha na API do Roblox (${postRes.status})` };
+      return { success: false, code: 'api', status: postRes.status, error: `Falha na API do Roblox (${postRes.status})` };
     }
 
     const postData = await postRes.json();
     const user = postData?.data?.[0];
     if (!user || !user.id) {
-      return { success: false, error: 'Usuário do Roblox não encontrado.' };
+      return { success: false, code: 'not_found', error: 'Usuário do Roblox não encontrado.' };
     }
 
     let avatarUrl = 'https://tr.rbxcdn.com/30DAY-AvatarHeadshot-placeholder/150/150/AvatarHeadshot/Png/noFilter';
@@ -170,7 +170,7 @@ async function fetchRobloxUser(username) {
       creationsUrl: `https://www.roblox.com/users/${user.id}/inventory#!/places`,
     };
   } catch (err) {
-    return { success: false, error: `Erro de conexão com o Roblox: ${err.message}` };
+    return { success: false, code: 'network', error: `Erro de conexão com o Roblox: ${err.message}` };
   }
 }
 
@@ -201,16 +201,16 @@ function formatEmvField(id, value) {
 /**
  * Monta o payload PIX Copia-e-Cola (BR Code EMV Estático oficial)
  */
-function generatePixPayload({ key, name = 'MARY STORE', city = 'SAO PAULO', amount = 0, txid = '***' } = {}) {
+function generatePixPayload({ key, name = 'LOJA', city = 'SAO PAULO', amount = 0, txid = '***' } = {}) {
   const cleanKey = String(key || '').trim();
   if (!cleanKey) return null;
 
-  const cleanName = String(name || 'MARY STORE')
+  const cleanName = String(name || 'LOJA')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[^A-Z0-9 ]/g, '')
-    .slice(0, 25) || 'MARY STORE';
+    .slice(0, 25) || 'LOJA';
 
   const cleanCity = String(city || 'SAO PAULO')
     .normalize('NFD')

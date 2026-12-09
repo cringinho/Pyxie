@@ -3556,6 +3556,125 @@ const TRANSLATIONS = {
       "left": "👋 Você saiu do sorteio com sucesso.",
       "bonusNotice": "🌟 *Você possui cargo bônus: suas chances são dobradas!*",
       "joined": "🎉 **Inscrição Confirmada!** Você está participando do sorteio **{title}**!"
+    },
+    "lojinha": {
+      "defaultName": "Lojinha",
+      "genericError": "❌ Deu erro ao processar essa ação. Tenta de novo daqui a pouco.",
+      "vars": {
+        "statusOnline": "🟢 Online (entrega rápida)",
+        "statusQueue": "🟡 Atendimento em fila",
+        "statusOffline": "🔴 Lojinha fechada",
+        "noPix": "Chave PIX não informada"
+      },
+      "ticket": {
+        "guildOnly": "Tickets só podem ser abertos dentro do servidor.",
+        "disabled": "💬 Os tickets estão desligados no painel. Chame a equipe da loja direto!",
+        "alreadyOpen": "Você já tem um canal de atendimento aberto: {channel}",
+        "topic": "Ticket de compra de {tag} (ID: {id})",
+        "title": "🎀 Central de pedido • {loja}",
+        "welcome": "Oi, {user}! Esse é o seu canal privado de compra.\n\n### Mande aqui\n- **Quantos Robux** você quer;\n- o link da sua **Gamepass** ou o seu **@nick do Roblox**;\n- o comprovante do PIX assim que pagar.\n\n-# A equipe da loja já foi avisada e vai te atender em breve.",
+        "footer": "{loja} • Pedido seguro",
+        "pixField": "💳 Pagamento por PIX",
+        "pixValue": "🔑 **Chave PIX:** `{key}`\n📋 **Copia e cola:**\n```{payload}```",
+        "btnChecking": "👋 Já estou conferindo",
+        "btnBought": "⏳ Robux comprados",
+        "btnRegional": "📸 Preços regionais",
+        "btnPaid": "✅ Pago",
+        "btnDeliver": "💎 Robux entregues (baixa no estoque)",
+        "btnAskReview": "⭐ Pedir avaliação",
+        "btnClose": "🔒 Fechar ticket",
+        "opened": "✅ Ticket aberto! Clica aqui pra entrar: {channel}",
+        "createFailed": "❌ Não consegui criar a sala de atendimento. Avise a equipe no canal geral!",
+        "staffOnlyMacros": "🔒 Só a equipe da loja pode usar as respostas rápidas.",
+        "macroChecking": "👋 Oi! Bem-vindo(a) à **{loja}**! Já estou conferindo seu pedido, só um momentinho.",
+        "macroBought": "⏳ **Seus Robux já foram comprados na sua Gamepass!**\nConfira em tempo real em https://www.roblox.com/transactions\n-# O Roblox deixa o saldo pendente por 5 dias corridos.",
+        "macroRegional": "📸 **Importante:** desmarque a opção de **Preços regionais** na sua Gamepass no Roblox, senão o valor em Robux muda!",
+        "staffOnlyPay": "🔒 Só a equipe da loja pode confirmar pagamentos.",
+        "paidTitle": "✅ Pagamento confirmado",
+        "paidDesc": "Seu pagamento foi encontrado. Já estamos comprando seus Robux!",
+        "staffOnlyDeliver": "🔒 Só a equipe da loja pode confirmar a entrega.",
+        "deliveredTitle": "🎉 Entrega concluída",
+        "deliveredDesc": "Seus Robux foram enviados! Obrigado pela confiança na **{loja}**.\n\n-# ⭐ Se puder avaliar no canal de avaliações, ajuda muito a loja a crescer.",
+        "reviewPrompt": "🌟 **Gostou do atendimento?** Clica no botão pra dar sua nota de 1 a 5 estrelas:",
+        "btnLeaveReview": "⭐ Deixar minha avaliação",
+        "closing": "🔒 Ticket encerrado. Este canal some em `5` segundos...",
+        "closeReason": "Ticket encerrado pela {loja}"
+      },
+      "review": {
+        "modalTitle": "⭐ Avaliar atendimento",
+        "starsLabel": "De 1 a 5 estrelas, qual sua nota?",
+        "starsPlaceholder": "Digite um número de 1 a 5",
+        "commentLabel": "Conte como foi a compra",
+        "commentPlaceholder": "Ex.: chegou super rápido e fui muito bem atendido!",
+        "proofLabel": "Link do print dos Robux pendentes (opcional)",
+        "proofPlaceholder": "Cole o link da imagem aqui",
+        "cardTitle": "⭐ Avaliação #{n} • {loja}",
+        "cardDesc": "👤 **Cliente:** {user} (`{tag}`)\n🌟 **Nota:** {stars} **(`{score}`/5)**\n\n> {comment}",
+        "cardFooter": "{loja} • {total} avaliações • Média {avg} ⭐",
+        "thanks": "🎉 **Valeu pela avaliação!** Sua nota {stars} foi registrada."
+      },
+      "giveaway": {
+        "title": "🎉 Sorteio de Robux • {loja}",
+        "desc": "🎁 **Prêmio:** **{prize}**\n🏆 **Ganhadores:** `{winners}`\n⏳ **Termina:** {ends}\n\n-# Clica no botão abaixo pra entrar no sorteio.",
+        "footer": "{loja} • Boa sorte!",
+        "enter": "🎉 Participar ({count})",
+        "ended": "❌ Esse sorteio já terminou!",
+        "left": "❌ Você saiu do sorteio.",
+        "joined": "🎉 Pronto, você está participando do sorteio!",
+        "noParticipants": "Ninguém participou.",
+        "resultTitle": "🎊 Resultado do sorteio • {loja}",
+        "resultDesc": "🎁 **Prêmio:** **{prize}**\n👑 **Ganhador(es):** {winners}\n\n-# Abram um ticket pra resgatar o prêmio!"
+      },
+      "calc": {
+        "modalTitle": "🧮 Calculadora da taxa do Roblox (30%)",
+        "amountLabel": "Quantos Robux você quer receber?",
+        "amountPlaceholder": "Ex.: 1000",
+        "couponLabel": "Tem cupom de desconto? (opcional)",
+        "couponPlaceholder": "Digite o cupom ou deixe em branco",
+        "invalid": "❌ Digite uma quantidade de Robux válida (só números).",
+        "coupon": "\n🎟️ **Cupom aplicado:** `{code}` (`{percent}%` de desconto)",
+        "title": "🧮 Resultado da calculadora",
+        "desc": "Pra receber **`{amount}` Robux** limpos na conta:\n\n💎 **Coloque a Gamepass em:** `{gamepass} Robux`\n-# O Roblox fica com 30% e você recebe os `{amount}` inteiros.\n\n💵 **Valor no PIX:** `{price}`{coupon}\n\n> 📌 Desative os *Preços regionais* ao criar a Gamepass no site do Roblox!",
+        "footer": "{loja} • Calculadora",
+        "buy": "Fazer este pedido"
+      },
+      "roblox": {
+        "modalTitle": "🔍 Conferir conta do Roblox",
+        "userLabel": "Qual o seu @nick no Roblox?",
+        "userPlaceholder": "Ex.: Builderman",
+        "title": "👤 Conta do Roblox: {display} (@{name})",
+        "desc": "✅ **Achei a conta!**\n🆔 **ID:** `{id}`\n🔗 [Abrir perfil]({profile})\n🎮 [Ver criações e passes]({creations})\n\n-# Confira se o avatar é o seu antes de criar a Gamepass.",
+        "err": {
+          "missing": "❌ Me fala o seu @nick do Roblox.",
+          "api": "❌ A API do Roblox respondeu com erro (`{status}`). Tenta de novo daqui a pouco.",
+          "not_found": "❌ Não achei esse usuário no Roblox. Confere o @nick.",
+          "network": "❌ Não consegui falar com o Roblox agora. Tenta de novo daqui a pouco."
+        },
+        "footer": "{loja} • Conferência de conta"
+      },
+      "antiLink": {
+        "invite": "⚠️ {user}, convite de outro servidor não pode aqui!"
+      },
+      "receipt": {
+        "title": "🎀 Entrega concluída",
+        "intro": "Mais uma encomenda de Robux entregue com segurança na **{loja}**!",
+        "client": "👤 **Cliente:** `{nick}`",
+        "amount": "💎 **Quantidade:** `{robux} Robux`",
+        "price": "💰 **Valor:** `{price}`",
+        "status": "⏳ **Status:** comprado (o Roblox deixa pendente por 5 dias)",
+        "thanks": "💖 Obrigada pela confiança! Deixe sua avaliação no botão abaixo.",
+        "footer": "{loja} • Entregas e comprovantes",
+        "congrats": "🎉 Parabéns pela compra, **{nick}**!",
+        "review": "Avaliar atendimento"
+      },
+      "button": {
+        "ticketFallback": "🎫 Pra fazer seu pedido, fale com a equipe da loja.",
+        "roleFail": "Não consegui mexer nos seus cargos.",
+        "roleRemoved": "🏷️ Cargo removido!",
+        "roleAdded": "🏷️ Cargo adicionado!",
+        "guideFooter": "{loja} • Guia",
+        "fallback": "✨ Essa ação da lojinha não tem resposta configurada."
+      }
     }
   },
   "en": {
@@ -6901,6 +7020,125 @@ const TRANSLATIONS = {
       "left": "👋 You left the giveaway.",
       "bonusNotice": "🌟 *You have a bonus role: your chances are doubled!*",
       "joined": "🎉 **Entry Confirmed!** You are now in the giveaway **{title}**!"
+    },
+    "lojinha": {
+      "defaultName": "Shop",
+      "genericError": "❌ Something went wrong with that action. Try again in a bit.",
+      "vars": {
+        "statusOnline": "🟢 Online (fast delivery)",
+        "statusQueue": "🟡 Queue service",
+        "statusOffline": "🔴 Shop closed",
+        "noPix": "PIX key not set"
+      },
+      "ticket": {
+        "guildOnly": "Tickets can only be opened inside the server.",
+        "disabled": "💬 Tickets are turned off in the dashboard. Call the shop team directly!",
+        "alreadyOpen": "You already have an open support channel: {channel}",
+        "topic": "Purchase ticket from {tag} (ID: {id})",
+        "title": "🎀 Order desk • {loja}",
+        "welcome": "Hi, {user}! This is your private purchase channel.\n\n### Send here\n- **How many Robux** you want;\n- your **Gamepass** link or your **Roblox @username**;\n- the PIX receipt as soon as you pay.\n\n-# The shop team has been notified and will help you soon.",
+        "footer": "{loja} • Safe order",
+        "pixField": "💳 PIX payment",
+        "pixValue": "🔑 **PIX key:** `{key}`\n📋 **Copy and paste:**\n```{payload}```",
+        "btnChecking": "👋 Checking now",
+        "btnBought": "⏳ Robux bought",
+        "btnRegional": "📸 Regional pricing",
+        "btnPaid": "✅ Paid",
+        "btnDeliver": "💎 Robux delivered (update stock)",
+        "btnAskReview": "⭐ Ask for a review",
+        "btnClose": "🔒 Close ticket",
+        "opened": "✅ Ticket opened! Click here to join: {channel}",
+        "createFailed": "❌ I couldn't create the support room. Tell the team in the main channel!",
+        "staffOnlyMacros": "🔒 Only the shop team can use quick replies.",
+        "macroChecking": "👋 Hi! Welcome to **{loja}**! I'm already checking your order, just a moment.",
+        "macroBought": "⏳ **Your Robux were bought through your Gamepass!**\nTrack it live at https://www.roblox.com/transactions\n-# Roblox keeps the balance pending for 5 days.",
+        "macroRegional": "📸 **Important:** untick **Regional pricing** on your Gamepass in Roblox, or the Robux amount will change!",
+        "staffOnlyPay": "🔒 Only the shop team can confirm payments.",
+        "paidTitle": "✅ Payment confirmed",
+        "paidDesc": "Your payment was found. We're buying your Robux right now!",
+        "staffOnlyDeliver": "🔒 Only the shop team can confirm delivery.",
+        "deliveredTitle": "🎉 Delivery complete",
+        "deliveredDesc": "Your Robux were sent! Thanks for trusting **{loja}**.\n\n-# ⭐ A review in the reviews channel helps the shop grow a lot.",
+        "reviewPrompt": "🌟 **Liked the service?** Click the button to rate it from 1 to 5 stars:",
+        "btnLeaveReview": "⭐ Leave my review",
+        "closing": "🔒 Ticket closed. This channel goes away in `5` seconds...",
+        "closeReason": "Ticket closed by {loja}"
+      },
+      "review": {
+        "modalTitle": "⭐ Rate the service",
+        "starsLabel": "From 1 to 5 stars, what's your rating?",
+        "starsPlaceholder": "Type a number from 1 to 5",
+        "commentLabel": "Tell us how the purchase went",
+        "commentPlaceholder": "E.g.: it arrived super fast and I was treated really well!",
+        "proofLabel": "Pending Robux screenshot link (optional)",
+        "proofPlaceholder": "Paste the image link here",
+        "cardTitle": "⭐ Review #{n} • {loja}",
+        "cardDesc": "👤 **Customer:** {user} (`{tag}`)\n🌟 **Rating:** {stars} **(`{score}`/5)**\n\n> {comment}",
+        "cardFooter": "{loja} • {total} reviews • Average {avg} ⭐",
+        "thanks": "🎉 **Thanks for the review!** Your rating {stars} was saved."
+      },
+      "giveaway": {
+        "title": "🎉 Robux giveaway • {loja}",
+        "desc": "🎁 **Prize:** **{prize}**\n🏆 **Winners:** `{winners}`\n⏳ **Ends:** {ends}\n\n-# Click the button below to enter.",
+        "footer": "{loja} • Good luck!",
+        "enter": "🎉 Enter ({count})",
+        "ended": "❌ This giveaway has already ended!",
+        "left": "❌ You left the giveaway.",
+        "joined": "🎉 Done, you're in the giveaway!",
+        "noParticipants": "Nobody entered.",
+        "resultTitle": "🎊 Giveaway results • {loja}",
+        "resultDesc": "🎁 **Prize:** **{prize}**\n👑 **Winner(s):** {winners}\n\n-# Open a ticket to claim the prize!"
+      },
+      "calc": {
+        "modalTitle": "🧮 Roblox fee calculator (30%)",
+        "amountLabel": "How many Robux do you want to receive?",
+        "amountPlaceholder": "E.g.: 1000",
+        "couponLabel": "Got a discount coupon? (optional)",
+        "couponPlaceholder": "Type the coupon or leave it blank",
+        "invalid": "❌ Type a valid Robux amount (numbers only).",
+        "coupon": "\n🎟️ **Coupon applied:** `{code}` (`{percent}%` off)",
+        "title": "🧮 Calculator result",
+        "desc": "To receive **`{amount}` Robux** clean in your account:\n\n💎 **Set the Gamepass to:** `{gamepass} Robux`\n-# Roblox keeps 30% and you get the full `{amount}`.\n\n💵 **PIX amount:** `{price}`{coupon}\n\n> 📌 Turn off *Regional pricing* when you create the Gamepass on the Roblox site!",
+        "footer": "{loja} • Calculator",
+        "buy": "Place this order"
+      },
+      "roblox": {
+        "modalTitle": "🔍 Check Roblox account",
+        "userLabel": "What's your Roblox @username?",
+        "userPlaceholder": "E.g.: Builderman",
+        "title": "👤 Roblox account: {display} (@{name})",
+        "desc": "✅ **Found the account!**\n🆔 **ID:** `{id}`\n🔗 [Open profile]({profile})\n🎮 [See creations and passes]({creations})\n\n-# Check that the avatar is yours before creating the Gamepass.",
+        "err": {
+          "missing": "❌ Tell me your Roblox @username.",
+          "api": "❌ The Roblox API returned an error (`{status}`). Try again in a bit.",
+          "not_found": "❌ I couldn't find that Roblox user. Check the @username.",
+          "network": "❌ I couldn't reach Roblox right now. Try again in a bit."
+        },
+        "footer": "{loja} • Account check"
+      },
+      "antiLink": {
+        "invite": "⚠️ {user}, invites to other servers aren't allowed here!"
+      },
+      "receipt": {
+        "title": "🎀 Delivery complete",
+        "intro": "Another Robux order safely delivered by **{loja}**!",
+        "client": "👤 **Customer:** `{nick}`",
+        "amount": "💎 **Amount:** `{robux} Robux`",
+        "price": "💰 **Price:** `{price}`",
+        "status": "⏳ **Status:** bought (Roblox keeps it pending for 5 days)",
+        "thanks": "💖 Thanks for trusting us! Leave your review with the button below.",
+        "footer": "{loja} • Deliveries and receipts",
+        "congrats": "🎉 Congrats on your purchase, **{nick}**!",
+        "review": "Rate the service"
+      },
+      "button": {
+        "ticketFallback": "🎫 To place your order, talk to the shop team.",
+        "roleFail": "I couldn't change your roles.",
+        "roleRemoved": "🏷️ Role removed!",
+        "roleAdded": "🏷️ Role added!",
+        "guideFooter": "{loja} • Guide",
+        "fallback": "✨ This shop action has no reply set up."
+      }
     }
   }
 };

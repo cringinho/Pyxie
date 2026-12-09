@@ -1,6 +1,7 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
 const securityGuard = require('../utils/securityGuard');
 const { canUseStore } = require('../storeAccess');
+const { tl } = require('../utils/storeText');
 
 class StickyAndFaqHandler {
   constructor() {
@@ -22,7 +23,7 @@ class StickyAndFaqHandler {
     if (!message || message.author?.bot || !message.guild) return;
 
     // Este listener roda em TODOS os servidores onde a Pyxie está. Sem esta guarda ele
-    // lia a configuração da Mary e, com anti-link ligado, apagaria convites em qualquer
+    // lia a configuração legada e, com anti-link ligado, apagaria convites em qualquer
     // servidor — além de gravar sticky na loja errada.
     if (!canUseStore(message.guild.id)) return;
 
@@ -42,7 +43,8 @@ class StickyAndFaqHandler {
         if (hasInvite) {
           await message.delete().catch(() => {});
           const warning = await message.channel.send({
-            content: `⚠️ <@${message.author.id}>, o envio de convites de outros servidores não é permitido aqui!`,
+            content: tl('antiLink.invite', message.guild.id, { user: `<@${message.author.id}>` }),
+            allowedMentions: { users: [message.author.id] },
           }).catch(() => null);
 
           if (warning) {
@@ -72,14 +74,14 @@ class StickyAndFaqHandler {
               if (oldMsg) await oldMsg.delete().catch(() => {});
             }
 
-            const embeds = sticky.embed ? [this.manager.buildEmbed(sticky.embed, config)] : [];
+            const embeds = sticky.embed ? [this.manager.buildEmbed(sticky.embed, config, message.guild.id)] : [];
             const newMsg = await message.channel.send({
-              content: sticky.text ? this.manager.resolveVariables(sticky.text, config) : undefined,
+              content: sticky.text ? this.manager.resolveVariables(sticky.text, config, message.guild.id) : undefined,
               embeds: embeds.length > 0 ? embeds : undefined,
             });
 
             sticky.lastMessageId = newMsg.id;
-            this.manager.saveStoreData(storeData);
+            this.manager.saveStoreData(storeData, message.guild.id);
           } catch (err) {
             console.warn('[StickyHandler] Erro ao postar sticky message:', err.message);
           }

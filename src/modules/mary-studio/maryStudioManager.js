@@ -8,6 +8,7 @@ const {
   ButtonStyle,
   REST,
 } = require('discord.js');
+const { tl } = require('./utils/storeText');
 
 const DATA_DIR = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', '..', 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads', 'mary');
@@ -161,7 +162,7 @@ class MaryStudioManager {
       estoqueRobux: 25000,
       preco1k: 37.0,
       pixKey: '',
-      pixName: 'MARY STORE',
+      pixName: '',
       pixCity: 'SAO PAULO',
       channelTickets: null,
       channelReviews: null,
@@ -181,12 +182,12 @@ class MaryStudioManager {
         giveawayModule: false,
       },
       macros: [
-        { id: 'm1', label: '👋 Saudação', text: 'Olá! Seja muito bem-vindo(a) à Mary Store! 🎀 Já estou atendendo você. Qual a quantidade de Robux que deseja comprar hoje?' },
+        { id: 'm1', label: '👋 Saudação', text: 'Olá! Seja muito bem-vindo(a) à nossa loja! 🎀 Já estou atendendo você. Qual a quantidade de Robux que deseja comprar hoje?' },
         { id: 'm2', label: '⏳ Robux Pendentes', text: 'Prontinho! Seus Robux já foram comprados na sua Gamepass. Você pode acompanhar em: https://www.roblox.com/transactions (ficam pendentes por 5 dias pelo Roblox antes de cair no seu saldo).' },
         { id: 'm3', label: '⚠️ Preços Regionais', text: 'Atenção: no painel da sua Gamepass no Creator Hub do Roblox, certifique-se de DESATIVAR a caixinha de "Preços Regionais", pois ela altera o valor final em Robux!' },
         { id: 'm4', label: '📘 Como Criar Gamepass', text: 'Passo a passo:\n1. Acesse https://create.roblox.com/dashboard/creations\n2. Clique em sua experiência padrão (SeuNome\'s Place)\n3. No menu lateral, vá em "Passes" (Passes)\n4. Clique em "Criar Passe", coloque um nome e salve.\n5. Clique no passe criado, vá na aba "Vendas", ative "Item à Venda" e coloque o valor exato combinado!\n6. Copie e envie o link aqui no chat.' },
         { id: 'm5', label: '💳 Chave PIX', text: 'Aqui está nossa Chave PIX para pagamento:\nChave: {pix_key}\nNome: {pix_name}\nPor favor, envie o comprovante assim que realizar a transferência!' },
-        { id: 'm6', label: '⭐ Pedir Avaliação', text: 'Muito obrigada por confiar na Mary Store! 💖 Poderia deixar uma avaliação com ⭐ no nosso canal de avaliações? Isso ajuda muito a lojinha a crescer!' },
+        { id: 'm6', label: '⭐ Pedir Avaliação', text: 'Muito obrigada por confiar na nossa loja! 💖 Poderia deixar uma avaliação com ⭐ no nosso canal de avaliações? Isso ajuda muito a lojinha a crescer!' },
       ],
     };
   }
@@ -255,6 +256,16 @@ class MaryStudioManager {
     return this.writeAtomic(this.storeFileFor(guildId), data);
   }
 
+  /** Servidores que já têm dados de loja gravados (data/guilds/<id>/store/data.json). */
+  listStoreGuildIds() {
+    const root = path.join(DATA_DIR, 'guilds');
+    try {
+      return fs.readdirSync(root).filter((id) => /^\d{17,20}$/.test(id) && fs.existsSync(this.storeFileFor(id)));
+    } catch (_) {
+      return [];
+    }
+  }
+
   // --- SERVIDOR DO ARQUIVO LEGADO ---
   discoverGuild() {
     if (!this.client?.guilds?.cache) return null;
@@ -288,13 +299,15 @@ class MaryStudioManager {
 
   // --- RESOLUÇÃO DE VARIÁVEIS DINÂMICAS ---
   // Também usadas pelo estúdio do painel (messageStudio.guildVars) nos servidores com a lojinha.
+  // Os textos ({status_loja}, PIX não informado) seguem o idioma do servidor; o real fica em R$ 0,00.
   getVariables(config = null, guildId = null) {
     const cfg = config || this.loadConfig(guildId);
     const store = this.loadStoreData(guildId);
+    const lang = guildId ? String(guildId) : 'pt';
 
-    let statusStr = '🟢 Online (Entrega Rápida)';
-    if (cfg.statusLoja === 'fila') statusStr = '🟡 Atendimento em Fila';
-    if (cfg.statusLoja === 'offline') statusStr = '🔴 Lojinha Fechada';
+    let statusStr = tl('vars.statusOnline', lang);
+    if (cfg.statusLoja === 'fila') statusStr = tl('vars.statusQueue', lang);
+    if (cfg.statusLoja === 'offline') statusStr = tl('vars.statusOffline', lang);
 
     const reviews = Array.isArray(store.reviews) ? store.reviews : [];
     let avgScore = '5.0';
@@ -310,29 +323,30 @@ class MaryStudioManager {
       status_loja: statusStr,
       total_avaliacoes: String(reviews.length),
       nota_media: `${avgScore} ⭐`,
-      pix_key: cfg.pixKey || 'Chave PIX não informada',
+      pix_key: cfg.pixKey || tl('vars.noPix', lang),
       pix_name: cfg.pixName || '',
       bio,
       descricao: bio,
+      loja: String(cfg.storeName || '').trim().slice(0, 60) || tl('defaultName', lang),
     };
   }
 
-  resolveVariables(text, config = null) {
+  resolveVariables(text, config = null, guildId = null) {
     if (!text || typeof text !== 'string') return '';
-    const vars = this.getVariables(config);
+    const vars = this.getVariables(config, guildId);
     return text.replace(/\{([a-z0-9_]+)\}/gi, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k.toLowerCase()) ? vars[k.toLowerCase()] : m));
   }
 
   // --- CONSTRUÇÃO DE EMBEDS E COMPONENTES DISCORD ---
-  buildEmbed(embedData, config = null) {
+  buildEmbed(embedData, config = null, guildId = null) {
     if (!embedData) return null;
     const embed = new EmbedBuilder();
 
     if (embedData.title) {
-      embed.setTitle(this.resolveVariables(embedData.title, config));
+      embed.setTitle(this.resolveVariables(embedData.title, config, guildId));
     }
     if (embedData.description) {
-      embed.setDescription(this.resolveVariables(embedData.description, config));
+      embed.setDescription(this.resolveVariables(embedData.description, config, guildId));
     }
     if (embedData.color) {
       try {
@@ -353,7 +367,7 @@ class MaryStudioManager {
 
     if (embedData.footerText) {
       embed.setFooter({
-        text: this.resolveVariables(embedData.footerText, config),
+        text: this.resolveVariables(embedData.footerText, config, guildId),
         iconURL: embedData.footerIconUrl || undefined,
       });
     }
@@ -366,8 +380,8 @@ class MaryStudioManager {
       for (const field of embedData.fields) {
         if (field.name && field.value) {
           embed.addFields({
-            name: this.resolveVariables(field.name, config),
-            value: this.resolveVariables(field.value, config),
+            name: this.resolveVariables(field.name, config, guildId),
+            value: this.resolveVariables(field.value, config, guildId),
             inline: Boolean(field.inline),
           });
         }

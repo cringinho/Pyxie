@@ -642,7 +642,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     });
 
   router.get('/api/dashboard/guilds/:guildId/mary/store', requireSession, requireGuild, requireMaryOrAddon, (req, res) => {
-    return res.json({ success: true, store: mary().getStore(req.params.guildId), templates: mary().listTemplates() });
+    return res.json({ success: true, store: mary().getStore(req.params.guildId), templates: mary().listTemplates(req.params.guildId) });
   });
 
   router.put('/api/dashboard/guilds/:guildId/mary/store', requireSession, requireGuild, requireMaryOrAddon, async (req, res) => {

@@ -459,6 +459,92 @@ const { TRANSLATIONS } = require('../src/utils/i18n');
 
     console.log('  ✅ 11. Persistência atômica, reaplicação de ações e ciclo de avaliação validados com sucesso.');
 
+    // =========================================================================
+    // 12. LOJA DE CADA SERVIDOR: DADOS NO LUGAR CERTO E TEXTOS EM PT/EN
+    // =========================================================================
+    console.log('  🌍 12. Testando loja por servidor, sorteios e textos PT/EN...');
+    const giveawayHandler = require('../src/modules/mary-studio/handlers/giveawayHandler');
+    const G_EN = '445566778899001133'; // servidor sem idioma salvo: inglês
+    const G_PT = '1453890868980482090'; // Cringelândia: português
+    maryStudioManager.saveConfig({ ...maryStudioManager.defaultConfigFor(G_EN), storeName: 'Robux Corner' }, G_EN);
+
+    // 12.1 Avaliação grava na loja do servidor (antes ia para o arquivo legado) e o card sai em inglês
+    const legacyReviewCount = maryStudioManager.loadStoreData().reviews.length;
+    let enCard = null;
+    let enReply = null;
+    const enChannel = { send: async (p) => { enCard = p; } };
+    await reviewHandler.handleReviewSubmit({
+      guildId: G_EN,
+      fields: { getTextInputValue: (f) => ({ review_stars: '4', review_comment: 'Fast\nnice', review_proof: '' }[f] || '') },
+      user: { id: 'buyer_9', tag: 'B#9' },
+      guild: { id: G_EN, channels: { cache: new Map([['1600000000000000300', { id: '1600000000000000300', name: 'reviews', isTextBased: () => true }]]), fetch: async () => enChannel } },
+      reply: async (p) => { enReply = p; },
+    });
+    assert.equal(maryStudioManager.loadStoreData(G_EN).reviews.length, 1, 'Avaliação vai para a loja do servidor');
+    assert.equal(maryStudioManager.loadStoreData().reviews.length, legacyReviewCount, 'O arquivo legado não recebe dados de outro servidor');
+    const cardJson = enCard.embeds[0].toJSON();
+    assert.equal(cardJson.title, '⭐ Review #1 • Robux Corner', 'Card usa o nome da loja e o idioma do servidor');
+    assert.ok(cardJson.description.includes('> Fast\n> nice'), 'Depoimento de várias linhas fica todo na citação');
+    assert.ok(!JSON.stringify(cardJson).includes('Mary'), 'Nada de "Mary Store" no card');
+    assert.ok(enReply.content.startsWith('🎉 **Thanks for the review!**'), 'Resposta no idioma da pessoa');
+
+    // 12.2 Sorteio criado pelo painel fica na loja do servidor e é encerrado pela varredura
+    const postedBodies = [];
+    const gw = await giveawayHandler.createGiveaway(
+      { guildId: G_EN, channelId: '1600000000000000301', prize: '1000 Robux', durationMinutes: 5, winnersCount: 1 },
+      { post: async (_id, body) => { postedBodies.push(body); return { id: '1600000000000000302' }; } }
+    );
+    assert.ok(maryStudioManager.loadStoreData(G_EN).giveaways[gw.giveawayId], 'Sorteio salvo na loja do servidor');
+    assert.equal(postedBodies[0].embeds[0].title, '🎉 Robux giveaway • Robux Corner');
+    assert.equal(postedBodies[0].components[0].components[0].label, '🎉 Enter (0)');
+    await assert.rejects(() => giveawayHandler.createGiveaway({ channelId: '1', prize: 'x' }, { post: async () => ({ id: '1' }) }), /Servidor/, 'Sorteio sem servidor é recusado');
+
+    const gwData = maryStudioManager.loadStoreData(G_EN);
+    gwData.giveaways[gw.giveawayId].endsAt = Date.now() - 1000;
+    gwData.giveaways[gw.giveawayId].participants = ['buyer_9'];
+    maryStudioManager.saveStoreData(gwData, G_EN);
+    assert.ok(maryStudioManager.listStoreGuildIds().includes(G_EN), 'Varredura enxerga os servidores com loja');
+    const resultSends = [];
+    const previousClient = maryStudioManager.client;
+    maryStudioManager.client = {
+      channels: { fetch: async () => ({ send: async (p) => { resultSends.push(p); }, messages: { fetch: async () => ({ edit: async () => {} }) } }) },
+    };
+    giveawayHandler.manager = maryStudioManager;
+    await giveawayHandler.checkExpiredGiveaways();
+    maryStudioManager.client = previousClient;
+    const closedGw = maryStudioManager.loadStoreData(G_EN).giveaways[gw.giveawayId];
+    assert.equal(closedGw.ended, true, 'Sorteio vencido do servidor é encerrado');
+    assert.deepEqual(closedGw.winners, ['buyer_9']);
+    assert.deepEqual(resultSends[0].allowedMentions, { users: ['buyer_9'] }, 'Só o ganhador é marcado');
+    assert.equal(resultSends[0].embeds[0].toJSON().title, '🎊 Giveaway results • Robux Corner');
+
+    // 12.3 Modelos prontos em PT e EN, assinados pela própria loja
+    const tplPt = templatesCatalog.getAllTemplates('pt');
+    const tplEn = templatesCatalog.getAllTemplates('en');
+    assert.deepEqual(tplEn.map((x) => x.id), tplPt.map((x) => x.id), 'Mesmos modelos nos dois idiomas');
+    assert.ok(!JSON.stringify(templatesCatalog.TEMPLATES).includes('Mary'), 'Modelos sem "Mary"');
+    assert.equal(maryDashboard.listTemplates(G_EN)[0].name, '🎀 Main storefront (with 2 image buttons)');
+    assert.equal(maryDashboard.listTemplates(G_PT)[0].name, '🎀 Vitrine principal (com 2 botões de imagem)');
+    const madeTpl = maryDashboard.createFromTemplate(G_EN, 'painel_ticket');
+    assert.equal(madeTpl.ok, true);
+    assert.equal(studioStore.getMessage(G_EN, madeTpl.id).embeds[0].footer.text, '{loja} • Support');
+    assert.equal(maryStudioManager.getVariables(null, G_EN).loja, 'Robux Corner', '{loja} vira o nome salvo no painel');
+    assert.equal(maryStudioManager.getVariables(null, G_PT).loja, 'Lojinha', 'Sem nome salvo, {loja} vira "Lojinha"');
+    assert.equal(maryStudioManager.getVariables(null, G_EN).status_loja, '🔴 Shop closed', 'Status no idioma do servidor');
+
+    // 12.4 Recibo de entrega no idioma do servidor, com o real no formato brasileiro
+    const receiptEn = maryDashboard.buildReceipt({ guildId: G_EN, clientNick: 'kid', clientRobux: 1000, clientPrice: 37 });
+    assert.equal(receiptEn.payload.embeds[0].footer.text, 'Robux Corner • Deliveries and receipts');
+    assert.ok(receiptEn.payload.embeds[0].description.includes('`1,000 Robux`'));
+    assert.ok(receiptEn.payload.embeds[0].description.includes('`R$ 37,00`'));
+    assert.equal(receiptEn.payload.components[0].components[0].label, 'Rate the service');
+
+    // 12.5 Toda chave "lojinha" existe nos dois idiomas com os mesmos placeholders
+    const keysOf = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keysOf(v, `${p}${k}.`) : [[`${p}${k}`, (v.match(/\{\w+\}/g) || []).sort().join()]]));
+    assert.deepEqual(keysOf(TRANSLATIONS.en.lojinha), keysOf(TRANSLATIONS.pt.lojinha), 'Paridade PT/EN da lojinha');
+
+    console.log('  ✅ 12. Loja por servidor, sorteios e textos PT/EN validados.');
+
     // Limpeza de arquivos de teste temporários
     try {
       if (fs.existsSync(testDataDir)) {

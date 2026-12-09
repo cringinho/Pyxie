@@ -1,4 +1,4 @@
-// Converte mensagens do estúdio antigo da Mary (data/marySavedMessages.json), os modelos prontos
+// Converte mensagens do estúdio antigo da lojinha (data/marySavedMessages.json), os modelos prontos
 // e mensagens já postadas no Discord para o formato do estúdio do painel (src/services/messageStudio.js).
 const MARY_KINDS = ['calculator', 'roblox_check', 'ticket', 'review'];
 const STYLE = { Primary: 'primary', Secondary: 'secondary', Success: 'success', Danger: 'danger', Link: 'link' };
@@ -48,7 +48,7 @@ function fromLegacyButtons(buttons = []) {
           color: MARY_PINK,
           description: btn.responseText || base.label || '✨',
           imageUrl: btn.responseImageUrl || '',
-          footer: { text: '🎀 Mary Store • Guia Exclusivo' },
+          footer: { text: '🎀 {loja}' },
         },
       ],
     });

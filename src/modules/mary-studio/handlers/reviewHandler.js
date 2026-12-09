@@ -5,6 +5,7 @@ const {
   ActionRowBuilder,
   EmbedBuilder,
 } = require('discord.js');
+const { tl, storeName } = require('../utils/storeText');
 
 class ReviewHandler {
   constructor() {
@@ -31,12 +32,12 @@ class ReviewHandler {
   async openReviewModal(interaction) {
     const modal = new ModalBuilder()
       .setCustomId('mary_modal:review')
-      .setTitle('⭐ Avaliar Atendimento • Mary Store');
+      .setTitle(tl('review.modalTitle', interaction));
 
     const starsInput = new TextInputBuilder()
       .setCustomId('review_stars')
-      .setLabel('De 1 a 5 estrelas, qual nota você dá?')
-      .setPlaceholder('Digite um número de 1 a 5')
+      .setLabel(tl('review.starsLabel', interaction))
+      .setPlaceholder(tl('review.starsPlaceholder', interaction))
       .setStyle(TextInputStyle.Short)
       .setRequired(true)
       .setMinLength(1)
@@ -44,16 +45,16 @@ class ReviewHandler {
 
     const commentInput = new TextInputBuilder()
       .setCustomId('review_comment')
-      .setLabel('Deixe seu depoimento sobre a compra:')
-      .setPlaceholder('Ex: Chegou super rápido e fui muito bem atendido!')
+      .setLabel(tl('review.commentLabel', interaction))
+      .setPlaceholder(tl('review.commentPlaceholder', interaction))
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(true)
       .setMaxLength(500);
 
     const proofInput = new TextInputBuilder()
       .setCustomId('review_proof')
-      .setLabel('Link do print dos Robux pendentes (Opcional):')
-      .setPlaceholder('Cole o link da imagem aqui')
+      .setLabel(tl('review.proofLabel', interaction))
+      .setPlaceholder(tl('review.proofPlaceholder', interaction))
       .setStyle(TextInputStyle.Short)
       .setRequired(false);
 
@@ -90,7 +91,7 @@ class ReviewHandler {
     };
 
     storeData.reviews.push(reviewRecord);
-    this.manager.saveStoreData(storeData);
+    this.manager.saveStoreData(storeData, interaction.guildId);
 
     const config = this.manager.loadConfig(interaction.guildId);
 
@@ -115,19 +116,20 @@ class ReviewHandler {
           const sum = storeData.reviews.reduce((acc, r) => acc + (Number(r.stars) || 5), 0);
           const avg = (sum / storeData.reviews.length).toFixed(1);
 
+          const g = interaction.guildId;
+          const loja = storeName(this.manager, g);
           const embed = new EmbedBuilder()
             .setColor('#f59e0b')
-            .setTitle(`⭐・Avaliação #${reviewIndex} da Mary Store`)
-            .setDescription([
-              `👤 **Cliente:** <@${interaction.user.id}> (\`${interaction.user.tag}\`)`,
-              `🌟 **Nota:** ${starString} **(${starsNum}/5)**`,
-              '',
-              `💬 **Depoimento:**`,
-              `> "${comment}"`,
-            ].join('\n'))
-            .setFooter({
-              text: `Mary Store • Total: ${storeData.reviews.length} avaliações • Média Geral: ${avg} ⭐`,
-            })
+            .setTitle(tl('review.cardTitle', g, { n: String(reviewIndex), loja }))
+            .setDescription(tl('review.cardDesc', g, {
+              user: `<@${interaction.user.id}>`,
+              tag: interaction.user.tag,
+              stars: starString,
+              score: starsNum,
+              // Depoimento em citação: cada linha ganha o seu ">".
+              comment: String(comment).split('\n').join('\n> '),
+            }))
+            .setFooter({ text: tl('review.cardFooter', g, { loja, total: storeData.reviews.length, avg }) })
             .setTimestamp();
 
           if (proofUrl && proofUrl.startsWith('http')) {
@@ -140,7 +142,7 @@ class ReviewHandler {
     }
 
     return interaction.reply({
-      content: `🎉 **Muito obrigado pela sua avaliação!** Sua nota ${starString} foi registrada com sucesso!`,
+      content: tl('review.thanks', interaction, { stars: starString }),
       ephemeral: true,
     });
   }

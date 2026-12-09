@@ -1,10 +1,12 @@
-// Regras das telas da Mary no /dashboard (Lojinha, Ferramentas Robux, Aparência da Pyxie).
-// As rotas ficam em src/routes/dashboardRoutes.js e só aceitam a zona "mary" (a Mary e o dono).
+// Regras das telas da lojinha no /dashboard (Lojinha, Ferramentas Robux, Aparência da Pyxie).
+// As rotas ficam em src/routes/dashboardRoutes.js e só aceitam servidores com o extra `lojinha`.
 const manager = require('./maryStudioManager');
 const robloxHelper = require('./utils/robloxHelper');
 const templatesCatalog = require('./utils/templatesCatalog');
 const convert = require('./studioConvert');
 const studioStore = require('../../services/messageStudioStore');
+const { getLanguage } = require('../../utils/i18n');
+const { tl, fmtNum, fmtBRL } = require('./utils/storeText');
 
 const SNOWFLAKE_RE = /^\d{17,20}$/;
 const STATUS = ['online', 'fila', 'offline'];
@@ -50,7 +52,7 @@ function getStore(guildId = null) {
     requiresTerms,
     termsAcceptedAt,
     termsVersion,
-    variables: manager.getVariables(cfg),
+    variables: manager.getVariables(cfg, guildId),
   };
 }
 
@@ -140,32 +142,33 @@ function buildReceipt({ guildId = null, clientNick, clientRobux, clientPrice, pr
   const cfg = manager.loadConfig(guildId);
   // BUG corrigido: loadConfig() sem guildId usava o preço de 1k da Mary em TODOS os servidores.
   const price = Number(clientPrice) > 0 ? money(clientPrice, 0, 1000000) : robloxHelper.calcPriceBRL(robux, Number(cfg.preco1k) || 37);
-  const storeName = String(cfg.storeName || 'Loja').slice(0, 60);
+  const g = guildId ? String(guildId) : 'pt';
+  const storeName = String(cfg.storeName || '').trim().slice(0, 60) || tl('defaultName', g);
   const image = str(proofImageUrl, 500);
   const note = str(notes, 300);
   const embed = {
     color: 0x10b981,
-    title: '🎀 Entrega concluída',
+    title: tl('receipt.title', g),
     description: [
-      `Mais uma encomenda de Robux entregue com segurança na **${storeName}**!`,
+      tl('receipt.intro', g, { loja: storeName }),
       '',
-      `- 👤 **Cliente:** \`${nick}\``,
-      `- 💎 **Quantidade:** \`${robux.toLocaleString('pt-BR')} Robux\``,
-      `- 💰 **Valor:** \`R$ ${price.toFixed(2).replace('.', ',')}\``,
-      '- ⏳ **Status:** comprado (o Roblox deixa pendente por 5 dias)',
+      `- ${tl('receipt.client', g, { nick })}`,
+      `- ${tl('receipt.amount', g, { robux: fmtNum(robux, g) })}`,
+      `- ${tl('receipt.price', g, { price: fmtBRL(price) })}`,
+      `- ${tl('receipt.status', g)}`,
       ...(note ? ['', `> ${note}`] : []),
       '',
-      '-# 💖 Obrigada pela confiança! Deixe sua avaliação no botão abaixo.',
+      `-# ${tl('receipt.thanks', g)}`,
     ].join('\n'),
-    footer: { text: `${storeName} • Entregas e comprovantes` },
+    footer: { text: tl('receipt.footer', g, { loja: storeName }) },
   };
   if (/^https:\/\//.test(image)) embed.image = { url: image };
   return {
     ok: true,
     payload: {
-      content: `🎉 Parabéns pela compra, **${nick}**!`,
+      content: tl('receipt.congrats', g, { nick }),
       embeds: [embed],
-      components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Avaliar atendimento', emoji: { name: '⭐' }, custom_id: 'mary_btn:review:vouch' }] }],
+      components: [{ type: 1, components: [{ type: 2, style: 3, label: tl('receipt.review', g), emoji: { name: '⭐' }, custom_id: 'mary_btn:review:vouch' }] }],
       allowed_mentions: { parse: [] },
     },
   };
@@ -193,6 +196,7 @@ async function createGiveaway(guildId, body = {}, { fetchImpl } = {}) {
   if (!giveawayHandler.manager) giveawayHandler.manager = manager;
   const result = await giveawayHandler.createGiveaway(
     {
+      guildId,
       channelId,
       prize,
       durationMinutes: Math.min(10080, Math.max(5, Math.floor(Number(body.durationMinutes) || 60))),
@@ -228,12 +232,13 @@ async function saveProfile(guildId, body = {}) {
 
 // ---------- Mensagens: modelos, mensagens antigas e "✏️ Editar na Pyxie" ----------
 
-function listTemplates() {
-  return templatesCatalog.getAllTemplates().map((tpl) => ({ id: tpl.id, name: tpl.name, description: tpl.description, category: tpl.category }));
+// Os modelos saem no idioma do servidor, que é o idioma das mensagens que vão nascer deles.
+function listTemplates(guildId = null) {
+  return templatesCatalog.getAllTemplates(getLanguage(guildId ? String(guildId) : 'pt')).map((tpl) => ({ id: tpl.id, name: tpl.name, description: tpl.description, category: tpl.category }));
 }
 
 function createFromTemplate(guildId, templateId, { by = null } = {}) {
-  const tpl = templatesCatalog.getTemplateById(String(templateId || ''));
+  const tpl = templatesCatalog.getTemplateById(String(templateId || ''), getLanguage(String(guildId)));
   if (!tpl) return { ok: false, error: 'template_not_found' };
   const base = `mary-${tpl.id.replace(/_/g, '-')}`.slice(0, 34);
   let id = base;
