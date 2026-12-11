@@ -43,6 +43,7 @@
     "node tests/dungeonCrawler.test.js",
     "node tests/growthFunnel.test.js",
     "node tests/tarotCardPages.test.js",
+    "node tests/seoPlanoFases.test.js",
     "node tests/homeAndAchievements.test.js",
     "node tests/serverSetup.test.js",
     "node tests/dailyRevamp.test.js",

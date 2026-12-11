@@ -6,35 +6,10 @@
  * 4. /hyperfokus/ferramentas/foco-tdah           — Timer Foco TDAH + Ruído Marrom/Rosa + Destravador em 3 Passos
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
-const { getContextualProducts } = require('./shopeeContext');
+const { renderPracticalPicks } = require('./affiliatePolicy');
+const { contextualInviteHref } = require('../../utils/contextualInvite');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
-
-function renderSensoryShopeeBlock(tags, campaign) {
-  const items = getContextualProducts({
-    tags,
-    title: 'Kit de foco e conforto sensorial TDAH autismo',
-    limit: 3,
-    campaign,
-  });
-  if (!items || items.length === 0) return '';
-  const cards = items.map((p) => `
-    <a href="${escapeHtml(p.link)}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:#0b0518;border:1px solid rgba(168,85,247,0.28);text-decoration:none;color:#f8fafc;">
-      ${p.imagem ? `<img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" width="56" height="56" loading="lazy" style="border-radius:10px;object-fit:cover;flex:none;" />` : ''}
-      <span style="min-width:0;display:block;">
-        <strong style="display:block;font-size:0.88rem;line-height:1.3;color:#fff;">${escapeHtml(p.titulo)}</strong>
-        <span style="display:inline-block;margin-top:4px;font-size:0.84rem;font-weight:800;color:#4ade80;">${escapeHtml(p.preco || '')}</span>
-      </span>
-    </a>`).join('');
-  return `
-    <section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 style="margin:0;font-size:1.12rem;">🛍️ Kit de foco e conforto sensorial</h2>
-        <span style="font-size:0.76rem;color:#94a3b8;">Achados selecionados · Links afiliados Shopee</span>
-      </div>
-      <div class="grid-3">${cards}</div>
-    </section>`;
-}
 
 const TOOLS_CATALOG = [
   {
@@ -46,6 +21,8 @@ const TOOLS_CATALOG = [
     seoTitlePt: 'Gerador de Cartão de Crise (TEA/TDAH) Grátis em PNG • Pyxie',
     seoDescPt: 'Crie gratuitamente um Cartão de Crise e Sobrecarga Sensorial em PNG para salvar na tela de bloqueio do celular. Ideal para autistas, TDAH e ansiedade.',
     shortPt: 'Monte um cartão visual para salvar na tela de bloqueio e mostrar sem precisar falar durante uma crise sensorial.',
+    forWhoPt: 'Para autistas e quem tem sobrecarga, shutdown ou crise de ansiedade e perde a fala.',
+    howPt: 'Escolha o modelo, toque em Baixar PNG e salve como tela de bloqueio.',
   },
   {
     slug: 'bateria-social',
@@ -56,6 +33,8 @@ const TOOLS_CATALOG = [
     seoTitlePt: 'Termômetro de Bateria Social: Teste + Card PNG • Pyxie',
     seoDescPt: 'Descubra em 30 segundos como está sua bateria social hoje e gere um Card PNG pronto para compartilhar nos Stories, WhatsApp ou Discord.',
     shortPt: '5 perguntas rápidas para medir sua energia social hoje e gerar um Card PNG estiloso pro Story ou Status.',
+    forWhoPt: 'Para quem precisa avisar amigos e família que está sem energia para conversar.',
+    howPt: 'Responda 5 perguntas de toque único e baixe o card pro Story ou status.',
   },
   {
     slug: 'foco-tdah',
@@ -66,6 +45,8 @@ const TOOLS_CATALOG = [
     seoTitlePt: 'Timer de Foco TDAH com Ruído Marrom Online Grátis • Pyxie',
     seoDescPt: 'Timer visual gentil para TDAH com gerador de ruído marrom e rosa no navegador + checklist de 3 micro-passos para vencer a paralisia de tarefas.',
     shortPt: 'Cronômetro sem pressão, ruído marrom/rosa nativo no navegador e checklist de 3 micro-passos para sair da paralisia.',
+    forWhoPt: 'Para quem tem TDAH e trava para começar ou manter uma tarefa.',
+    howPt: 'Escolha 15 min, toque em Iniciar e ligue o ruído marrom.',
   },
 ];
 
@@ -181,10 +162,14 @@ function renderToolsLayout({ title, description, canonical, schema, bodyHtml, ex
 </html>`;
 }
 
+// Ordem do hub: a ferramenta mais procurada primeiro.
+const HUB_ORDER = ['foco-tdah', 'cartao-crise', 'bateria-social'];
+
 function renderToolsHubPage() {
   const canonical = `${SITE_URL}/hyperfokus/ferramentas`;
-  const title = 'Ferramentas Gratuitas para TEA e TDAH Online • Pyxie Hyperfokus';
-  const description = 'Ferramentas gratuitas sem cadastro para mentes neurodivergentes: Cartão de Crise em PNG, Termômetro de Bateria Social e Timer de Foco TDAH com ruído marrom.';
+  const title = 'Ferramentas Grátis para TDAH e Autismo (Sem Cadastro)';
+  const description = 'Timer de foco TDAH com ruído marrom, Cartão de Crise em PNG e Termômetro de Bateria Social. Grátis, sem cadastro e prontos em 10 segundos no celular.';
+  const tools = HUB_ORDER.map((slug) => TOOLS_CATALOG.find((t) => t.slug === slug)).filter(Boolean);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -192,13 +177,26 @@ function renderToolsHubPage() {
     description,
     url: canonical,
     inLanguage: 'pt-BR',
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: tools.length,
+      itemListElement: tools.map((t, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: t.titlePt,
+        url: `${canonical}/${t.slug}`,
+      })),
+    },
   };
-  const cards = TOOLS_CATALOG.map((t) => `
-    <article class="card" style="display:flex; flex-direction:column;">
-      <span class="badge">${t.icon} ${escapeHtml(t.badge)}</span>
-      <h2 style="margin:0 0 8px; font-size:1.22rem;">${escapeHtml(t.titlePt)}</h2>
-      <p style="color:#cbd5e1; margin:0 0 16px; flex:1;">${escapeHtml(t.shortPt)}</p>
-      <a class="btn" href="/hyperfokus/ferramentas/${t.slug}">Abrir ferramenta grátis →</a>
+  const cards = tools.map((t) => `
+    <article class="card tool-card" data-tool="${t.slug}">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+        <span aria-hidden="true" style="font-size:1.9rem; line-height:1;">${t.icon}</span>
+        <h2 style="margin:0; font-size:1.16rem; line-height:1.25;"><a href="/hyperfokus/ferramentas/${t.slug}" style="color:#fff; text-decoration:none;">${escapeHtml(t.titlePt)}</a></h2>
+      </div>
+      <p class="tool-line"><strong>Para quem:</strong> ${escapeHtml(t.forWhoPt)}</p>
+      <p class="tool-line"><strong>Em 10 segundos:</strong> ${escapeHtml(t.howPt)}</p>
+      <a class="btn" href="/hyperfokus/ferramentas/${t.slug}" style="margin-top:auto;">Abrir agora, grátis →</a>
     </article>
   `).join('');
 
@@ -208,17 +206,27 @@ function renderToolsHubPage() {
     canonical,
     schema,
     bodyHtml: `
+      <style>
+        .tool-card { display:flex; flex-direction:column; gap:6px; margin:0; }
+        .tool-line { margin:0; color:#cbd5e1; font-size:0.95rem; }
+        .tool-line strong { color:#fde047; }
+      </style>
       <nav class="crumbs"><a href="/">Pyxie</a> › <a href="/hyperfokus">Hyperfokus</a> › <span>Ferramentas</span></nav>
-      <h1>Ferramentas Gratuitas para Mentes Neurodivergentes</h1>
-      <p class="lead">Utilitários práticos que rodam direto no seu navegador, sem login e sem rastrear seus dados pessoais. Baixe cards em PNG ou use no dia a dia.</p>
+      <h1>Ferramentas grátis para TDAH e autismo</h1>
+      <p class="lead">Três ferramentas que abrem direto no celular, sem login e sem guardar seus dados. Escolha pela necessidade de agora:</p>
       <div class="grid-3">${cards}</div>
       <section class="card" style="margin-top:22px;">
-        <h2 style="margin:0 0 8px;">Quer trocar ideia sobre TEA, TDAH e hiperfocos?</h2>
-        <p style="color:#cbd5e1; margin:0 0 14px;">Explore também nosso <a href="/hyperfokus/glossario">Glossário Neurodivergente</a> com 30+ termos explicados sem enrolação, ou entre na <a href="/cringelandia">Cringelândia no Discord</a>.</p>
+        <h2 style="margin:0 0 8px;">Quer entender o que está sentindo?</h2>
+        <p style="color:#cbd5e1; margin:0 0 14px;">O <a href="/hyperfokus/glossario">Glossário Neurodivergente</a> explica termos como <a href="/hyperfokus/glossario/hipersensibilidade-auditiva">ouvido sensível</a>, <a href="/hyperfokus/glossario/meltdown">meltdown</a>, <a href="/hyperfokus/glossario/stimming">stimming</a> e <a href="/hyperfokus/glossario/bateria-social">bateria social</a>, e o <a href="/hyperfokus/guia-ciptea-laudo-tea-tdah">guia da CIPTEA</a> mostra como tirar a carteira.</p>
         <div class="btn-row">
-          <a class="btn" href="/hyperfokus/glossario">📚 Explorar Glossário ND</a>
-          <a class="btn btn-ghost" href="/cringelandia">💜 Conhecer a Cringelândia</a>
+          <a class="btn btn-ghost" href="/hyperfokus/glossario">📚 Explorar o Glossário ND</a>
+          <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">🪪 Guia CIPTEA &amp; laudo</a>
         </div>
+      </section>
+      <section class="card">
+        <h2 style="margin:0 0 6px; font-size:1.08rem;">Prefere usar acompanhado?</h2>
+        <p style="color:#cbd5e1; margin:0 0 12px;">Na Cringelândia tem sala de foco em call muda (body doubling) e gente que entende sobrecarga sem julgamento.</p>
+        <a class="btn btn-ghost" href="${escapeHtml(contextualInviteHref('ferramentas_nd'))}" target="_blank" rel="noopener noreferrer">💜 Entrar na Cringelândia (Discord 13+)</a>
       </section>
     `,
   });
@@ -309,10 +317,9 @@ function renderCrisisCardTool() {
         <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia Completo CIPTEA &amp; Laudo</a>
         <a class="btn btn-ghost" href="/cringelandia#ciptea">🗺️ Portais CIPTEA (27 Estados)</a>
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/foco-tdah">🎧 Timer Foco TDAH</a>
-        <a class="btn btn-ghost" href="/discord?ref=cartao_crise" target="_blank" rel="noopener noreferrer">💜 Comunidade Cringelândia (Discord)</a>
+        <a class="btn btn-ghost" href="${escapeHtml(contextualInviteHref('ferramentas_nd'))}" target="_blank" rel="noopener noreferrer">💜 Comunidade Cringelândia (Discord)</a>
       </div>
     </section>
-    ${renderSensoryShopeeBlock(['Sensorial', 'Autismo', 'Abafador', 'Fones'], 'cartao_crise')}
   `;
 
   const extraScript = `
@@ -695,7 +702,7 @@ function renderAdhdFocusTool() {
         <h2 style="margin:0 0 4px; font-size:1.12rem;">Quer focar em grupo / body doubling?</h2>
         <p style="margin:0; color:#cbd5e1; font-size:0.92rem;">Entre na sala de foco da Cringelândia no Discord para estudar ou trabalhar em companhia gentil, sem pressão.</p>
       </div>
-      <a class="btn" href="/discord?ref=foco-tdah" target="_blank" rel="noopener noreferrer">💜 Entrar na sala de foco no Discord</a>
+      <a class="btn" href="${escapeHtml(contextualInviteHref('ferramentas_nd'))}" target="_blank" rel="noopener noreferrer">💜 Entrar na sala de foco no Discord</a>
     </section>
 
     <section class="card">
@@ -712,7 +719,7 @@ function renderAdhdFocusTool() {
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
       </div>
     </section>
-    ${renderSensoryShopeeBlock(['TDAH', 'Foco', 'Sensorial'], 'foco_tdah')}
+    ${renderPracticalPicks('ferramentas/foco-tdah')}
   `;
 
   const extraScript = `

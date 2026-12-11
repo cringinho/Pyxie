@@ -35,7 +35,7 @@ export function langFromPath(pathname) {
 
 /**
  * Link de uma página no idioma pedido. Recebe o caminho em PT (ex.: '/museu', '/#pilares').
- * Páginas sem versão por URL (ex.: /hyperfokus, /meu-perfil) seguem com `?lang=`.
+ * Páginas sem versão por URL (ex.: /meu-perfil) seguem com `?lang=`.
  */
 export function localeHref(ptHref, lang) {
   const raw = String(ptHref || '/');
@@ -46,6 +46,11 @@ export function localeHref(ptHref, lang) {
     if (lang !== 'en') return `${base}${hash}`;
     const en = LOCALIZED[base];
     return `${en === '/' ? '/en/' : `/en${en}`}${hash}`;
+  }
+  // Hyperfokus também tem URL por idioma (/en/hyperfokus/...), menos as páginas só em PT.
+  if (base === '/hyperfokus' || base.startsWith('/hyperfokus/')) {
+    const ptOnly = /^\/hyperfokus\/(ferramentas|glossario|guia-ciptea-laudo-tea-tdah)(\/|$)/.test(base);
+    return `${lang === 'en' && !ptOnly ? `/en${base}` : base}${hash}`;
   }
   return `${base}?lang=${lang === 'en' ? 'en' : 'pt'}${hash}`;
 }

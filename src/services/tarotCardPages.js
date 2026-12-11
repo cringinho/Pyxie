@@ -6,6 +6,7 @@ const {
   localizeCard,
 } = require('../data/tarotCardsCatalog');
 const { buildCardGuide } = require('./tarotCardGuides');
+const { contextualInviteHref } = require('../utils/contextualInvite');
 
 /**
  * Páginas públicas de significado das 78 cartas (SEO de cauda longa: "significado carta o louco",
@@ -34,16 +35,20 @@ const SEO_OVERRIDES = {
     description: "What does the Judgement Arcana mean in Tarot? Explore upright and reversed interpretations for love, career, and awakening with Pyxie's clear guide.",
   },
   'en:pajem-de-ouros': {
-    title: 'Page of Pentacles: Upright, Reversed (Rx) & Yes/No',
-    description: "Is the Page of Pentacles Yes or No? Explore upright and reversed (Rx) meanings, love outcome, commitment signs, and career advice on Pyxie's guide.",
+    title: 'Page of Pentacles: Love, Reversed (Rx) & Yes or No',
+    description: "Is the Page of Pentacles Yes or No? Quick answers for love, reversed (Rx) meaning, commitment signs, and career advice in Pyxie's Tarot guide.",
   },
   'pt:o-sol': {
-    title: 'Carta O Sol no Tarot: Significado no Amor e Trabalho',
-    description: 'Qual o significado da carta O Sol no Tarot (Arcano XIX)? Veja a interpretação no amor, carreira, conselho do dia e posição invertida no guia Pyxie.',
+    title: 'O Sol no Tarot: Amor, Invertida e Sim ou Não',
+    description: 'O Sol no Tarot (Arcano XIX): o que significa no amor, o que muda quando sai invertida e se é sim ou não. Respostas rápidas e guia completo da Pyxie.',
+  },
+  'pt:o-julgamento': {
+    title: 'O Julgamento no Tarot: Amor, Invertida e Sim ou Não',
+    description: 'O Julgamento no Tarot (Arcano XX): significado no amor, a carta invertida e se ela é sim ou não. Respostas rápidas e conselho prático no guia da Pyxie.',
   },
   'en:o-sol': {
-    title: 'The Sun Tarot: Upright, Reversed (Rx) & Yes or No',
-    description: "What does The Sun Tarot card (Arcana XIX) mean? Upright, reversed (Rx), Yes or No answer, love, joy, and career insights in Pyxie's clear guide.",
+    title: 'The Sun Tarot: Love, Reversed (Rx) & Yes or No',
+    description: "What does The Sun Tarot card (Arcana XIX) mean in love, reversed (Rx), and as a Yes or No answer? Quick answers plus joy and career insights from Pyxie.",
   },
   'en:dez-de-ouros': {
     title: 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love',
@@ -58,12 +63,12 @@ const SEO_OVERRIDES = {
     description: 'Entenda a carta O Hierofante (Arcano V) no Tarot: significado no amor, tradição, conselho prático e carta invertida no guia completo da Pyxie.',
   },
   'en:rei-de-ouros': {
-    title: 'King of Pentacles Tarot Meaning: Stability, Love & Work',
-    description: "Learn the King of Pentacles Tarot card meaning: abundance, loyal love, leadership, and reversed warnings in Pyxie's clear upright and reversed guide.",
+    title: 'King of Pentacles: Love, Reversed (Rx) & Yes or No',
+    description: "King of Pentacles Tarot meaning in love, reversed (Rx), and as a Yes or No card: stability, loyal love, and leadership. Quick answers in Pyxie's guide.",
   },
   'en:o-mago': {
-    title: 'The Magician: Upright, Reversed (Rx) & Yes or No',
-    description: "The Magician Tarot card upright, reversed (Rx), and Yes or No: willpower, manifestation, manipulation warnings, love, and career advice in Pyxie's guide.",
+    title: 'The Magician: Love, Reversed (Rx) & Yes or No',
+    description: "The Magician Tarot card in love, reversed (Rx), and as a Yes or No answer: willpower, manifestation, and manipulation warnings. Quick answers from Pyxie.",
   },
   'en:rainha-de-espadas': {
     title: 'Queen of Swords: Upright, Reversed (Rx) & Yes/No',
@@ -115,6 +120,12 @@ const COPY = {
     next: 'Próxima carta',
     allCards: 'Ver as 78 cartas',
     switchLang: 'English',
+    quickTitle: '⚡ Respostas rápidas',
+    qLove: '{name} no amor: o que significa?',
+    qReversed: 'O que significa a carta {name} invertida?',
+    qYesNo: '{name} é sim ou não?',
+    loveCore: 'Mensagem central: {upright}',
+    reversedNote: 'Invertida (Rx) não é azar: pede pausa e ajuste antes de agir.',
     hubTitle: 'Significado das 78 cartas do Tarot: Guia Completo • Pyxie',
     hubDescription: 'Guia completo das 78 cartas do Tarot: significado em pé e invertido (Rx), amor, trabalho, Sim ou Não, elementos e conselhos nos Arcanos Maiores e Menores.',
     hubH1: 'Significado das 78 cartas do Tarot',
@@ -167,6 +178,12 @@ const COPY = {
     next: 'Next card',
     allCards: 'See all 78 cards',
     switchLang: 'Português',
+    quickTitle: '⚡ Quick answers',
+    qLove: 'What does {name} mean in love?',
+    qReversed: 'What does {name} reversed mean?',
+    qYesNo: 'Is {name} a yes or no card?',
+    loveCore: 'Core message: {upright}',
+    reversedNote: 'Reversed (Rx) is not bad luck: it asks you to pause and adjust before acting.',
     hubTitle: 'All 78 Tarot Card Meanings: Love, Career & Yes/No • Pyxie',
     hubDescription: 'Complete guide to all 78 Tarot cards: upright and reversed (Rx) meanings, love, career, Yes or No answers, elements, and advice for Major and Minor Arcana.',
     hubH1: 'All 78 Tarot card meanings',
@@ -278,6 +295,11 @@ const STYLES = `
   .badge-maybe { color: #fde68a; }
   .reflect-list { margin: 12px 0 0; padding-left: 20px; color: var(--muted); }
   .reflect-list li { margin-bottom: 6px; }
+  .quick-answers { border-color: rgba(250, 204, 21, 0.45); }
+  .quick-answers .qa { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .quick-answers .qa:first-of-type { border-top: none; margin-top: 4px; padding-top: 0; }
+  .quick-answers h3 { margin: 0 0 4px; font-size: 1rem; color: var(--gold); font-family: 'Outfit', system-ui, sans-serif; }
+  .quick-answers p { margin: 0; color: var(--muted); }
   .faq-list details { border-top: 1px solid var(--line); padding: 10px 0; }
   .faq-list details:first-of-type { border-top: none; padding-top: 4px; }
   .faq-list summary { cursor: pointer; font-weight: 700; color: var(--text); }
@@ -351,6 +373,27 @@ function renderFooter(lang) {
     </footer>`;
 }
 
+function firstSentence(text) {
+  const clean = String(text || '').trim();
+  const match = clean.match(/^.*?[.!?](?=\s|$)/);
+  return match ? match[0] : clean;
+}
+
+// Perguntas de amor, invertida e sim/não já respondidas no quadro do topo.
+const QUICK_TOPIC_RE = /amor|love|sim ou n[ãa]o|yes or no|invertid|reversed/i;
+
+/**
+ * Quadro fixo do topo (plano de SEO, Fase 1): Amor, Invertida e Sim ou Não.
+ * O mesmo texto vai para o quadro visível e para o JSON-LD FAQPage.
+ */
+function buildQuickAnswers({ copy, name, card, guide }) {
+  return [
+    { id: 'love', q: fill(copy.qLove, { name }), a: `${firstSentence(guide.love)} ${fill(copy.loveCore, { upright: card.upright })}` },
+    { id: 'reversed', q: fill(copy.qReversed, { name }), a: `${card.reversed} ${copy.reversedNote}` },
+    { id: 'yesno', q: fill(copy.qYesNo, { name }), a: `${guide.yesNo.badge}. ${guide.yesNo.summary}` },
+  ];
+}
+
 function breadcrumbSchema(lang, items) {
   return {
     '@context': 'https://schema.org',
@@ -390,6 +433,9 @@ function renderCardPage(baseCard, lang = 'pt') {
   const q = langPrefix(lang);
   const otherLang = lang === 'en' ? 'pt' : 'en';
   const guide = buildCardGuide(baseCard, card, name, lang);
+  const quickAnswers = buildQuickAnswers({ copy, name, card, guide });
+  const otherFaqs = guide.faqs.filter((f) => !QUICK_TOPIC_RE.test(f.q));
+  const inviteHref = escapeHtml(contextualInviteHref('tarot_cta'));
   const currentSuitLabel = suitName(baseCard.suit, lang);
 
   // 6 cartas relacionadas do mesmo naipe/arcano para malha interna de SEO
@@ -425,7 +471,7 @@ function renderCardPage(baseCard, lang = 'pt') {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: guide.faqs.map((item) => ({
+      mainEntity: [...quickAnswers, ...otherFaqs].map((item) => ({
         '@type': 'Question',
         name: item.q,
         acceptedAnswer: {
@@ -462,30 +508,25 @@ function renderCardPage(baseCard, lang = 'pt') {
       <img src="${escapeHtml(image)}" alt="${escapeHtml(imageAlt)}" width="${CARD_IMAGE_WIDTH}" height="${CARD_IMAGE_HEIGHT}" />
       <article>
         <h1>${escapeHtml(fill(copy.cardH1, { name }))}</h1>
+        <section id="${lang === 'en' ? 'summary' : 'resumo'}" class="panel quick-answers" aria-label="${escapeHtml(copy.quickTitle)}">
+          <h2>${escapeHtml(copy.quickTitle)}</h2>
+          ${quickAnswers.map((qa) => `<div class="qa qa-${qa.id}">
+            <h3>${escapeHtml(qa.q)}</h3>
+            <p>${qa.id === 'yesno' ? `<strong class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}.</strong> ${escapeHtml(guide.yesNo.summary)}` : escapeHtml(qa.a)}</p>
+          </div>`).join('\n          ')}
+          <div class="actions" style="margin-top:12px;">
+            <a class="btn btn-primary" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>
+            <a class="btn btn-ghost" href="${inviteHref}" rel="nofollow">${lang === 'en' ? '💜 Join Discord' : '💜 Comunidade Discord'}</a>
+          </div>
+        </section>
         <nav aria-label="${lang === 'en' ? 'Quick sections' : 'Salto rápido'}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:rgba(139,92,246,0.12);border:1px solid var(--line);font-size:0.86rem;">
           <strong style="color:#fde68a;">${lang === 'en' ? 'In this guide:' : 'Neste guia:'}</strong>
-          <a href="#${lang === 'en' ? 'summary' : 'resumo'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Summary' : 'Resumo'}</a> ·
           <a href="#${lang === 'en' ? 'love' : 'amor'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Love Outcome' : 'Amor'}</a> ·
           <a href="#${lang === 'en' ? 'career' : 'trabalho'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Career' : 'Trabalho'}</a> ·
           <a href="#${lang === 'en' ? 'reversed' : 'invertida'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Reversed (Rx)' : 'Invertida'}</a> ·
           <a href="#${lang === 'en' ? 'advice' : 'conselho'}" style="text-decoration:none;font-weight:700;">${lang === 'en' ? 'Advice' : 'Conselho'}</a>
         </nav>
         <p class="intro">${escapeHtml(intro)}</p>
-
-        <section id="${lang === 'en' ? 'summary' : 'resumo'}" class="panel" aria-label="${lang === 'en' ? 'Quick answer: Yes or No, Love Outcome & Reversed' : 'Resumo rápido: Sim ou Não, Amor e Invertida'}">
-          <h2>${lang === 'en' ? '⚡ Quick Answer: Yes or No, Love & Reversed (Rx)' : '⚡ Resumo Direto: Sim ou Não, Amor e Invertida (Rx)'}</h2>
-          <ul class="reflect-list" style="margin-top:6px;">
-            <li><strong>${lang === 'en' ? 'Yes or No:' : 'Sim ou Não:'}</strong> <span class="badge-${escapeHtml(guide.yesNo.code)}">${escapeHtml(guide.yesNo.badge)}</span> — ${escapeHtml(truncate(guide.yesNo.summary, 95))}</li>
-            <li><strong>${lang === 'en' ? 'Love Outcome:' : 'No Amor:'}</strong> ${escapeHtml(truncate(guide.love, 130))}</li>
-            <li><strong>${lang === 'en' ? 'Reversed (Rx):' : 'Invertida (Rx):'}</strong> ${escapeHtml(truncate(card.reversed, 125))}</li>
-            <li><strong>${lang === 'en' ? 'Upright:' : 'Em pé:'}</strong> ${escapeHtml(truncate(card.upright, 115))}</li>
-          </ul>
-          <div class="actions" style="margin-top:12px;">
-            <a class="btn btn-primary" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>
-            <a class="btn btn-ghost" href="/hyperfokus">${escapeHtml(copy.hyperfokusCta)}</a>
-            <a class="btn btn-ghost" href="${q}/cringelandia">${lang === 'en' ? '💜 Join Discord' : '💜 Comunidade Discord'}</a>
-          </div>
-        </section>
 
         <section class="panel">
           <h2>${escapeHtml(copy.quickFacts)}</h2>
@@ -532,7 +573,7 @@ function renderCardPage(baseCard, lang = 'pt') {
           </p>
           <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(139,92,246,0.14);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
             <span style="font-size:0.9rem;color:var(--muted);">${lang === 'en' ? 'Want to pull a free follow-up card or discuss this reading?' : 'Quer tirar uma carta de clarificação ou conversar sobre essa leitura?'}</span>
-            <a class="btn btn-primary" style="padding:7px 14px;font-size:0.86rem;" href="/invite?ref=tarot-love-cta" rel="nofollow">${lang === 'en' ? '💜 Draw on Discord' : '💜 Tirar no Discord'}</a>
+            <a class="btn btn-primary" style="padding:7px 14px;font-size:0.86rem;" href="${inviteHref}" rel="nofollow">${lang === 'en' ? '💜 Draw on Discord' : '💜 Tirar no Discord'}</a>
           </div>
         </section>
 
@@ -554,14 +595,14 @@ function renderCardPage(baseCard, lang = 'pt') {
 
         <section class="panel faq-list">
           <h2>${escapeHtml(fill(copy.faqTitle, { name }))}</h2>
-          ${guide.faqs.map((f) => `<details><summary>${escapeHtml(f.q)}</summary><p>${escapeHtml(f.a)}</p></details>`).join('\n          ')}
+          ${otherFaqs.map((f) => `<details><summary>${escapeHtml(f.q)}</summary><p>${escapeHtml(f.a)}</p></details>`).join('\n          ')}
         </section>
 
         <section class="panel">
           <h2>${escapeHtml(copy.ctaTitle)}</h2>
           <p>${escapeHtml(copy.ctaBody)}</p>
           <div class="actions">
-            <a class="btn btn-primary" href="/invite?ref=tarot-card" rel="nofollow">${escapeHtml(copy.ctaInvite)}</a>
+            <a class="btn btn-primary" href="${inviteHref}" rel="nofollow">${escapeHtml(copy.ctaInvite)}</a>
             <a class="btn btn-ghost" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>
             <a class="btn btn-pin" href="${escapeHtml(pinUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.pinButton)}</a>
             <a class="btn btn-ghost" href="/hyperfokus">${escapeHtml(copy.hyperfokusCta)}</a>
@@ -676,7 +717,7 @@ function renderHubPage(lang = 'pt') {
     <h1>${escapeHtml(copy.hubH1)}</h1>
     <p class="intro">${escapeHtml(copy.hubIntro)}</p>
     <div class="actions" style="margin-bottom: 20px;">
-      <a class="btn btn-primary" href="/invite?ref=tarot-hub" rel="nofollow">${escapeHtml(copy.ctaInvite)}</a>
+      <a class="btn btn-primary" href="${escapeHtml(contextualInviteHref('tarot_cta'))}" rel="nofollow">${escapeHtml(copy.ctaInvite)}</a>
       <a class="btn btn-ghost" href="${q}/tarot">${escapeHtml(copy.ctaOnline)}</a>
       <a class="btn btn-ghost" href="/hyperfokus">${escapeHtml(copy.hyperfokusCta)}</a>
     </div>

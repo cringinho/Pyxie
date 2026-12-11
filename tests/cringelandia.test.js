@@ -58,12 +58,14 @@ assert.ok(!html.includes('ca-pub-'), 'cringelandia.html NÃO pode conter tag de 
 assert.ok(!html.includes('portalframe98'), 'cringelandia.html NÃO pode conter emoji portalframe98');
 
 // Elementos obrigatórios
-assert.ok(html.includes('shopee-slider-track'), 'Deve conter slider de produtos Shopee');
+// Fase 4 do SEO: afiliado só em página de dor prática; o hub não tem vitrine Shopee.
+assert.ok(!html.includes('shopee-slider-track') && !html.includes('/api/showcase'), 'Hub da Cringelândia sem vitrine Shopee');
 // Q078/Q077: clique de compra não é "pessoa ajudada" e não há cards de produto fixos.
 assert.ok(!/class="shopee-product-card"[^>]*trackClick|trackClick[^>]*class="shopee-product-card"/.test(html), 'Card da Shopee não pode somar no contador de ajuda');
 assert.ok(!/class="join-btn"[^>]*trackClick/.test(html), 'Botão do Discord não pode somar no contador de ajuda');
 assert.ok(!/R\$ 54,90|R\$ 68,00/.test(html), 'Sem preços de produto escritos à mão');
-assert.ok(html.includes('shopee.affiliate'), 'Vitrine deve avisar que são links de afiliado (PT/EN)');
+assert.ok(html.includes('id="guias"') && html.includes('/hyperfokus/glossario/ciptea'), 'Seção Guias e Glossário essenciais no hub');
+assert.ok(!/href="\/discord\?ref=cringelandia-links"/.test(html) && html.includes('utm_source=cringelandia_hub'), 'Convites do hub com UTM de origem cringelandia_hub');
 assert.ok(!html.includes('100% gratuito do bot') && !html.includes('100% free bot'), 'Sem a promessa de bot 100% gratuito');
 assert.ok(html.includes('mascot-avatar'), 'Deve conter mascote Pyxie com balão de fala');
 assert.ok(html.includes('tenorioadvogados.com/laudo-de-autista'), 'Deve conter link de referência jurídica de Tenório Advogados');

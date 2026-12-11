@@ -28,6 +28,7 @@ const { renderToolsHubPage, renderToolBySlug } = require('../modules/hyperfokus/
 const { renderGlossaryHubPage, renderGlossaryTermPage } = require('../modules/hyperfokus/glossaryPages');
 const { ANCHOR_GUIDE_PATH, renderCipteaLaudoAnchorGuide } = require('../modules/hyperfokus/anchorGuides');
 const { readJson, writeJsonAtomic } = require('../utils/atomicJson');
+const { hyperfokusLangMiddleware } = require('../modules/hyperfokus/langPaths');
 
 const OWNER_ID = '214153735281180673';
 
@@ -56,6 +57,9 @@ function cacheFor(req, seconds) {
 function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
   const router = express.Router();
   const fallback404 = publicDir ? path.join(publicDir, '404.html') : null;
+
+  // Idioma pela URL: /en/hyperfokus/... servido aqui; `?lang=` antigo vira 301 (AGENTS.md §8).
+  router.use(hyperfokusLangMiddleware);
 
   // 1. RSS / Atom Feed do Blog
   router.get('/hyperfokus/rss.xml', (req, res) => {

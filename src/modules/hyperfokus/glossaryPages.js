@@ -3,35 +3,80 @@
  * 32 termos de alta busca no Brasil com Schema DefinedTerm + FAQPage + malha de links internos.
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
-const { getContextualProducts } = require('./shopeeContext');
+const { renderPracticalPicks } = require('./affiliatePolicy');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
 
-function renderGlossarySensoryShopeeBlock(titleHint = 'Kit de foco e conforto sensorial') {
-  const items = getContextualProducts({
-    tags: ['Neurodivergência', 'TDAH', 'Sensorial'],
-    title: titleHint,
-    limit: 3,
-    campaign: 'glossario_nd',
-  });
-  if (!items || items.length === 0) return '';
-  return `
-    <section class="card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <h2 style="margin:0;font-size:1.12rem;">🛍️ Kit de foco e conforto sensorial</h2>
-        <span style="font-size:0.76rem;color:#94a3b8;">Achados selecionados · Links afiliados Shopee</span>
-      </div>
-      <div class="grid">
-        ${items.map((p) => `
-          <a class="term-card" href="${escapeHtml(p.link)}" target="_blank" rel="sponsored nofollow noopener noreferrer" style="display:flex;gap:12px;align-items:center;">
-            ${p.imagem ? `<img src="${escapeHtml(p.imagem)}" alt="${escapeHtml(p.titulo)}" width="56" height="56" loading="lazy" style="border-radius:10px;object-fit:cover;flex:none;" />` : ''}
-            <span style="min-width:0;display:block;">
-              <strong style="display:block;font-size:0.9rem;color:#fff;margin-bottom:4px;">${escapeHtml(p.titulo)}</strong>
-              <span style="font-size:0.84rem;font-weight:800;color:#4ade80;">${escapeHtml(p.preco || '')}</span>
-            </span>
-          </a>`).join('')}
-      </div>
-    </section>`;
+// Malha de links de cada verbete (plano de SEO, Fase 3): 2 termos irmãos + 1 artigo-âncora do
+// Hyperfokus + 1 ferramenta. O artigo só aparece se estiver publicado (sem link quebrado).
+const ANCHOR_ARTICLES = {
+  executive: { slug: 'funcionamento-e-mecanica-do-cortex-pre-frontal-c-p-f', label: '🧠 Artigo: como funciona o córtex pré-frontal' },
+  dopamine: { slug: 'brain-rot-ou-tdah-adolescentes-videos-curtos', label: '📱 Artigo: brain rot ou TDAH?' },
+  masking: { slug: 'adaptacao-camuflagem-autismo-adulto-diagnostico-tardio', label: '🧩 Artigo: adaptação ou camuflagem no autismo adulto' },
+  burnout: { slug: 'burnout-autista-vs-estresse-trabalho-ferias-nao-curam', label: '🔥 Artigo: burnout autista não é estresse comum' },
+  social: { slug: 'amizades-discord-vs-solidao-escola-comunidade-segura', label: '💬 Artigo: amizades, solidão e comunidade segura' },
+  rights: { slug: 'guia-ciptea-laudo-tea-tdah', label: '📖 Guia: CIPTEA e laudo TEA/TDAH' },
+};
+
+const TOOLS = {
+  crisis: { href: '/hyperfokus/ferramentas/cartao-crise', label: '🪪 Ferramenta: Cartão de Crise PNG' },
+  focus: { href: '/hyperfokus/ferramentas/foco-tdah', label: '🎧 Ferramenta: Timer Foco TDAH' },
+  battery: { href: '/hyperfokus/ferramentas/bateria-social', label: '🔋 Ferramenta: Termômetro de Bateria Social' },
+};
+
+const TERM_MESH = {
+  'masking-camuflagem': ['masking', 'battery'],
+  'burnout-autista': ['burnout', 'battery'],
+  'body-doubling': ['executive', 'focus'],
+  'disfuncao-executiva': ['executive', 'focus'],
+  stimming: ['masking', 'crisis'],
+  shutdown: ['burnout', 'crisis'],
+  meltdown: ['burnout', 'crisis'],
+  'rsd-disforia-sensivel-rejeicao': ['social', 'battery'],
+  hiperfoco: ['executive', 'focus'],
+  ecolalia: ['masking', 'crisis'],
+  'paralisia-tdah': ['executive', 'focus'],
+  'dupla-excepcionalidade': ['masking', 'focus'],
+  'sobrecarga-sensorial': ['burnout', 'crisis'],
+  'bateria-social': ['social', 'battery'],
+  audhd: ['executive', 'focus'],
+  'alexithymia-alexitimia': ['masking', 'crisis'],
+  'cegueira-temporal': ['executive', 'focus'],
+  'inercia-autista': ['executive', 'focus'],
+  'mutismo-situacional': ['burnout', 'crisis'],
+  ciptea: ['rights', 'crisis'],
+  'laudo-permanente-autismo': ['rights', 'crisis'],
+  'hipersensibilidade-auditiva': ['burnout', 'crisis'],
+  hipossensibilidade: ['burnout', 'crisis'],
+  'planejamento-visual': ['executive', 'focus'],
+  'rotina-flexivel': ['executive', 'focus'],
+  infodumping: ['social', 'battery'],
+  'fading-social': ['social', 'battery'],
+  'fadiga-decisoria': ['executive', 'focus'],
+  'procrastinacao-tdah': ['dopamine', 'focus'],
+  'dopamina-tdah': ['dopamine', 'focus'],
+  'camuflagem-feminina': ['masking', 'battery'],
+  'diagnostico-tardio': ['masking', 'crisis'],
+};
+
+function isPublishedArticle(slug) {
+  try {
+    const article = require('./articleStore').getArticleBySlug(slug);
+    return Boolean(article && article.status === 'PUBLISHED');
+  } catch (_) {
+    return false;
+  }
+}
+
+/** Links da malha de um verbete: { siblings, article, tool }. */
+function getTermMesh(item) {
+  const [articleKey, toolKey] = TERM_MESH[item.slug] || ['executive', 'focus'];
+  const siblings = (item.related || []).map((s) => TERMS_BY_SLUG.get(s)).filter(Boolean).slice(0, 2);
+  const anchor = ANCHOR_ARTICLES[articleKey];
+  const article = anchor && (articleKey === 'rights' || isPublishedArticle(anchor.slug))
+    ? { href: `/hyperfokus/${anchor.slug}`, label: anchor.label }
+    : null;
+  return { siblings, article, tool: TOOLS[toolKey] };
 }
 
 const GLOSSARY_TERMS = [
@@ -187,7 +232,7 @@ const GLOSSARY_TERMS = [
     example: 'Curtir muito um encontro com amigos no sábado e precisar do domingo inteiro sozinho(a) para se recuperar.',
     faqQ: 'Como avisar amigos que minha bateria social acabou?',
     faqA: 'Combinados prévios curtos (como "tô no modo economia hoje, respondo amanhã") evitam culpa e mal-entendidos.',
-    related: ['masking-camuflagem', 'burnout-autista', 'fading-social'],
+    related: ['fading-social', 'masking-camuflagem', 'burnout-autista'],
   },
   {
     slug: 'audhd',
@@ -253,7 +298,20 @@ const GLOSSARY_TERMS = [
     example: 'Apresentar a CIPTEA digital ou física em aeroportos, bancos, clínicas ou eventos culturais.',
     faqQ: 'A CIPTEA custa alguma coisa?',
     faqA: 'Não, a emissão é gratuita pelos portais estaduais ou municipais de saúde/assistência social mediante laudo médico com CID.',
-    related: ['laudo-permanente-autismo', 'sobrecarga-sensorial', 'diagnostico-tardio'],
+    related: ['laudo-permanente-autismo', 'diagnostico-tardio', 'sobrecarga-sensorial'],
+    seoTitle: 'CIPTEA: Como Tirar a Carteira do Autista (Passo a Passo)',
+    seoDescription: 'Como tirar a CIPTEA, a carteira gratuita da pessoa autista: documentos, laudo válido (sem prazo de validade) e onde pedir no seu estado ou município.',
+    steps: {
+      title: '🪪 Como tirar a CIPTEA: passo a passo',
+      intro: 'A emissão é gratuita e feita pelo órgão do seu estado ou município que cuida dos direitos da pessoa com deficiência. Os detalhes mudam de lugar para lugar, mas o caminho costuma ser este:',
+      items: [
+        { h: '1. Separe o laudo válido', p: 'Laudo ou relatório médico com o diagnóstico de TEA e o código CID (F84 na CID-10 ou 6A02 na CID-11), com nome completo, assinatura e CRM do médico. Pela Lei 14.624/2023, o laudo de TEA não tem prazo de validade: ninguém pode exigir um laudo "recente".' },
+        { h: '2. Junte os documentos pessoais', p: 'Documento com foto (RG ou CNH) e CPF da pessoa autista, ou certidão de nascimento no caso de criança; comprovante de residência; e, em muitos estados, uma foto 3x4 ou digital. Se a pessoa for menor de idade ou tiver responsável legal, leve também os documentos do responsável.' },
+        { h: '3. Encontre onde pedir', p: 'Procure o portal ou a secretaria estadual ou municipal da pessoa com deficiência (às vezes ligada à assistência social ou à saúde). Muitos estados aceitam o pedido online; nos outros, o atendimento é presencial. A lista com os portais dos 27 estados está na Cringelândia.' },
+        { h: '4. Faça o pedido e acompanhe', p: 'Preencha o requerimento, envie os arquivos legíveis e guarde o número do protocolo. A carteira vale por 5 anos, sai de graça e pode ser digital ou impressa, conforme o órgão emissor.' },
+      ],
+      note: 'Quem tem só TDAH não emite a CIPTEA (ela é específica do TEA). Se o órgão pedir laudo atualizado ou cobrar taxa, vale citar a Lei 13.977/2020 e a Lei 14.624/2023.',
+    },
   },
   {
     slug: 'laudo-permanente-autismo',
@@ -275,7 +333,26 @@ const GLOSSARY_TERMS = [
     example: 'Escutar o zumbido da geladeira ou das lâmpadas enquanto ninguém mais na sala percebe.',
     faqQ: 'Usar abafador de ruído piora a sensibilidade?',
     faqA: 'Usado de forma equilibrada em ambientes ruidosos, ele previne sobrecarga e preserva sua energia para o resto do dia.',
-    related: ['sobrecarga-sensorial', 'stimming', 'hipossensibilidade'],
+    related: ['sobrecarga-sensorial', 'hipossensibilidade', 'stimming'],
+    seoTitle: 'Ouvido Sensível a Barulho? Hiperacusia no Autismo e TDAH',
+    seoDescription: 'Ouvido sensível a barulhos? Entenda a hiperacusia no autismo e no TDAH: o que causa, sintomas mais comuns e o que alivia na hora, sem enrolação.',
+    directQ: 'O que causa ouvido sensível a barulhos no autismo e TDAH?',
+    directA: 'No autismo e no TDAH, o ouvido fica sensível a barulhos porque o cérebro filtra menos os sons de fundo: o sistema nervoso trata ruídos comuns, como mastigação, sirenes e conversas sobrepostas, como alerta. O resultado é desconforto, irritação ou até dor, que piora com cansaço, estresse e ambientes cheios.',
+    symptoms: [
+      'Ouvir sons que quase ninguém nota, como geladeira, lâmpada ou ar-condicionado.',
+      'Dor, pressão ou zumbido depois de festa, escola, shopping ou transporte cheio.',
+      'Reação forte a sons repetitivos, como mastigação, caneta clicando ou talheres.',
+      'Dificuldade de entender o que alguém fala quando há ruído de fundo.',
+      'Cansaço extremo, irritação ou vontade urgente de sair ou tapar os ouvidos.',
+    ],
+    relief: [
+      { t: 'Saia da fonte do som', d: 'Vá para um canto mais quieto por alguns minutos. Banheiro, corredor ou carro já ajudam.' },
+      { t: 'Abafe o ruído', d: 'Abafador, protetor auricular ou fone com cancelamento de ruído cortam o excesso na hora.' },
+      { t: 'Troque caos por som constante', d: 'Um ruído marrom baixinho cobre conversas e barulhos soltos.', href: '/hyperfokus/ferramentas/foco-tdah', cta: 'Ruído marrom grátis' },
+      { t: 'Avise sem precisar falar', d: 'Mostre um cartão na tela do celular explicando o que está acontecendo.', href: '/hyperfokus/ferramentas/cartao-crise', cta: 'Criar Cartão de Crise' },
+      { t: 'Faça pausas antes do limite', d: 'Planeje intervalos curtos em lugares barulhentos, antes de a bateria zerar.' },
+    ],
+    careNote: 'Se houver dor persistente, zumbido que não passa ou perda de audição, procure um otorrinolaringologista ou fonoaudiólogo para avaliar o ouvido.',
   },
   {
     slug: 'hipossensibilidade',
@@ -517,7 +594,6 @@ function renderGlossaryHubPage() {
           <a class="btn btn-ghost" href="/cringelandia#autoajuda">🆘 Rede de Autoajuda</a>
         </div>
       </section>
-      ${renderGlossarySensoryShopeeBlock('Kit de foco e conforto sensorial TEA TDAH')}
       <script>
         (function(){
           var inp = document.getElementById('g-search');
@@ -666,15 +742,20 @@ function renderGlossaryTermPage(slug) {
   if (!item) return null;
 
   const canonical = `${SITE_URL}/hyperfokus/glossario/${item.slug}`;
-  const title = buildGlossarySeoTitle(item);
+  const title = item.seoTitle || buildGlossarySeoTitle(item);
   const directSnippet = buildDirectSnippet(item);
-  const description = `${item.short} Sintomas, exemplos práticos, dúvidas frequentes e ferramentas gratuitas na Pyxie.`.slice(0, 155);
-  const relatedItems = (item.related || []).map((s) => TERMS_BY_SLUG.get(s)).filter(Boolean);
+  const description = item.seoDescription || `${item.short} Sintomas, exemplos práticos, dúvidas frequentes e ferramentas gratuitas na Pyxie.`.slice(0, 155);
+  const mesh = getTermMesh(item);
   const extraFaq = TERM_EXTRA_FAQ[item.slug] || {
     q: `Como lidar com ${item.term.replace(/\s*\([^)]*\)/g, '').trim()} no dia a dia?`,
     a: `${item.detail} Um exemplo prático comum é: ${item.example}`,
   };
   const nextStep = getClusterNextStep(item);
+  const faqEntries = [
+    ...(item.directQ && item.directA ? [{ q: item.directQ, a: item.directA }] : []),
+    { q: item.faqQ, a: item.faqA },
+    { q: extraFaq.q, a: extraFaq.a },
+  ];
 
   const schemas = [
     {
@@ -688,18 +769,11 @@ function renderGlossaryTermPage(slug) {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: item.faqQ,
-          acceptedAnswer: { '@type': 'Answer', text: item.faqA },
-        },
-        {
-          '@type': 'Question',
-          name: extraFaq.q,
-          acceptedAnswer: { '@type': 'Answer', text: extraFaq.a },
-        },
-      ],
+      mainEntity: faqEntries.map((f) => ({
+        '@type': 'Question',
+        name: f.q,
+        acceptedAnswer: { '@type': 'Answer', text: f.a },
+      })),
     },
     {
       '@context': 'https://schema.org',
@@ -712,11 +786,46 @@ function renderGlossaryTermPage(slug) {
     },
   ];
 
-  const relatedHtml = relatedItems.length > 0
-    ? `<section class="card">
-        <h2 style="margin:0 0 12px; font-size:1.15rem;">Termos relacionados</h2>
+  const meshHtml = `<section class="card" data-mesh="glossario">
+        <h2 style="margin:0 0 12px; font-size:1.15rem;">🧭 Continue por aqui</h2>
         <div class="grid">
-          ${relatedItems.map((r) => `<a class="term-card" href="/hyperfokus/glossario/${r.slug}"><span class="badge">${escapeHtml(r.category)}</span><h2>${escapeHtml(r.term)}</h2><p>${escapeHtml(r.short)}</p></a>`).join('')}
+          ${mesh.siblings.map((r) => `<a class="term-card" href="/hyperfokus/glossario/${r.slug}" data-mesh-kind="termo"><span class="badge">${escapeHtml(r.category)}</span><h2>${escapeHtml(r.term)}</h2><p>${escapeHtml(r.short)}</p></a>`).join('')}
+          ${mesh.article ? `<a class="term-card" href="${escapeHtml(mesh.article.href)}" data-mesh-kind="artigo"><span class="badge">Hyperfokus</span><h2>${escapeHtml(mesh.article.label)}</h2><p>Leitura completa no blog da comunidade.</p></a>` : ''}
+          <a class="term-card" href="${escapeHtml(mesh.tool.href)}" data-mesh-kind="ferramenta"><span class="badge">Grátis, sem cadastro</span><h2>${escapeHtml(mesh.tool.label)}</h2><p>Use agora no navegador do celular.</p></a>
+        </div>
+      </section>`;
+
+  const directHtml = item.directQ && item.directA
+    ? `<section class="card" data-answer="direct" style="border-color:rgba(253,224,71,0.45);">
+        <h2 style="margin:0 0 8px; font-size:1.12rem; color:#fde047;">${escapeHtml(item.directQ)}</h2>
+        <p style="margin:0; color:#f8fafc;">${escapeHtml(item.directA)}</p>
+      </section>`
+    : '';
+
+  const symptomsHtml = Array.isArray(item.symptoms) && item.symptoms.length > 0
+    ? `<section class="card" id="sintomas">
+        <h2 style="margin:0 0 10px; font-size:1.15rem;">🔎 Sintomas mais comuns</h2>
+        <ul style="margin:0; padding-left:20px; color:#e2e8f0;">${item.symptoms.map((s) => `<li style="margin-bottom:6px;">${escapeHtml(s)}</li>`).join('')}</ul>
+      </section>`
+    : '';
+
+  const reliefHtml = Array.isArray(item.relief) && item.relief.length > 0
+    ? `<section class="card" id="alivio" style="border-color:rgba(45,212,191,0.5);">
+        <h2 style="margin:0 0 10px; font-size:1.15rem;">🩹 O que alivia na hora</h2>
+        <ol style="margin:0; padding-left:20px; color:#e2e8f0;">${item.relief.map((r) => `<li style="margin-bottom:8px;"><strong>${escapeHtml(r.t)}.</strong> ${escapeHtml(r.d)}${r.href ? ` <a href="${escapeHtml(r.href)}">${escapeHtml(r.cta)} →</a>` : ''}</li>`).join('')}</ol>
+        ${item.careNote ? `<p style="margin:12px 0 0; font-size:0.9rem; color:#cbd5e1;">${escapeHtml(item.careNote)}</p>` : ''}
+      </section>`
+    : '';
+
+  const stepsHtml = item.steps
+    ? `<section class="card" id="passo-a-passo" style="border-color:rgba(45,212,191,0.5);">
+        <h2 style="margin:0 0 8px; font-size:1.18rem;">${escapeHtml(item.steps.title)}</h2>
+        <p style="margin:0 0 12px; color:#e2e8f0;">${escapeHtml(item.steps.intro)}</p>
+        ${item.steps.items.map((s) => `<div style="margin-bottom:12px;"><h3 style="margin:0 0 4px; font-size:1rem; color:#fde047;">${escapeHtml(s.h)}</h3><p style="margin:0; color:#cbd5e1;">${escapeHtml(s.p)}</p></div>`).join('')}
+        <p style="margin:6px 0 12px; font-size:0.9rem; color:#cbd5e1;">${escapeHtml(item.steps.note)}</p>
+        <div class="btn-row">
+          <a class="btn" href="/cringelandia#ciptea">🗺️ Portais CIPTEA dos 27 estados</a>
+          <a class="btn btn-ghost" href="/hyperfokus/guia-ciptea-laudo-tea-tdah">📖 Guia completo: CIPTEA &amp; laudo</a>
         </div>
       </section>`
     : '';
@@ -730,7 +839,11 @@ function renderGlossaryTermPage(slug) {
       <nav class="crumbs"><a href="/hyperfokus">Hyperfokus</a> › <a href="/hyperfokus/glossario">Glossário</a> › <span>${escapeHtml(item.term)}</span></nav>
       <span class="badge">${escapeHtml(item.category)}</span>
       <h1>${escapeHtml(item.term)}</h1>
+      ${directHtml}
       <p class="lead" data-snippet="direct">${escapeHtml(directSnippet)}</p>
+      ${symptomsHtml}
+      ${reliefHtml}
+      ${stepsHtml}
 
       <section class="card">
         <h2 style="margin:0 0 8px; font-size:1.15rem;">⚡ Como funciona na prática</h2>
@@ -762,14 +875,15 @@ function renderGlossaryTermPage(slug) {
         </div>
       </section>
 
-      ${relatedHtml}
-      ${renderGlossarySensoryShopeeBlock(`${item.term} ${item.category} abafador foco sensorial`)}
+      ${meshHtml}
+      ${renderPracticalPicks(`glossario/${item.slug}`)}
     `,
   });
 }
 
 module.exports = {
   GLOSSARY_TERMS,
+  getTermMesh,
   renderGlossaryHubPage,
   renderGlossaryTermPage,
 };

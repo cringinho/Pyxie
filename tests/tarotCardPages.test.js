@@ -77,7 +77,14 @@ for (const card of TAROT_CATALOG) {
     assert.ok(html.includes(`hreflang="en" href="${pages.cardUrl(card, 'en')}"`));
     const localized = localizeCard(card, lang);
     assert.ok(html.includes(localized.upright.replace(/'/g, '&#39;')), `${label}: significado em pé no idioma certo.`);
-    assert.ok(html.includes('/invite?ref=tarot-card'), `${label}: CTA de convite com origem.`);
+    assert.ok(html.includes('/discord?ref=tarot_cta&amp;utm_source=tarot_cta&amp;utm_medium=convite_contextual'), `${label}: CTA de convite com origem e UTM.`);
+    assert.ok(!html.includes('/invite?ref='), `${label}: sem /invite (redireciona para a Home).`);
+    const quickAt = html.indexOf('class="panel quick-answers"');
+    assert.ok(quickAt > html.indexOf('<h1') && quickAt < html.indexOf('class="intro"'), `${label}: quadro de respostas rápidas logo abaixo do H1.`);
+    const faqLd = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1])).find((x) => x['@type'] === 'FAQPage');
+    const quickQs = faqLd.mainEntity.slice(0, 3).map((e) => e.name);
+    assert.ok(/amor|love/i.test(quickQs[0]) && /invertid|reversed/i.test(quickQs[1]) && /sim ou n|yes or no/i.test(quickQs[2]), `${label}: FAQPage abre com Amor, Invertida e Sim ou Não.`);
+    for (const qn of quickQs) assert.ok(html.includes(`<h3>${qn}</h3>`), `${label}: pergunta do FAQPage visível no quadro (${qn}).`);
     assert.ok(html.includes('"@type":"FAQPage"'), `${label}: schema FAQPage presente.`);
     assert.ok(html.includes('pinterest.com/pin/create/button/'), `${label}: botão Pinterest presente.`);
     const plainWords = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').trim().split(/\s+/).length;
@@ -158,14 +165,16 @@ console.log('  ✅ 6. /py-tarot em inglês nos servidores EN e botão para o sig
 
 // 7. Overrides CTR do Pulso SEO 04/12, ausência de ?lang=en em tarot.html, VideoObject e guias públicos limpos
 const ctrChecks = [
-  ['o-sol', 'en', 'The Sun Tarot: Upright, Reversed (Rx) & Yes or No'],
+  ['o-sol', 'en', 'The Sun Tarot: Love, Reversed (Rx) & Yes or No'],
+  ['o-sol', 'pt', 'O Sol no Tarot: Amor, Invertida e Sim ou Não'],
+  ['o-julgamento', 'pt', 'O Julgamento no Tarot: Amor, Invertida e Sim ou Não'],
   ['a-forca', 'en', 'Strength Tarot: Upright, Reversed (Rx) & Yes or No'],
   ['dez-de-ouros', 'en', 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love'],
   ['oito-de-paus', 'en', 'Eight of Wands: Upright, Reversed (Rx) & Yes or No'],
   ['o-hierofante', 'pt', 'O Hierofante no Tarot: Significado no Amor e Trabalho'],
-  ['rei-de-ouros', 'en', 'King of Pentacles Tarot Meaning: Stability, Love & Work'],
-  ['o-mago', 'en', 'The Magician: Upright, Reversed (Rx) & Yes or No'],
-  ['pajem-de-ouros', 'en', 'Page of Pentacles: Upright, Reversed (Rx) & Yes/No'],
+  ['rei-de-ouros', 'en', 'King of Pentacles: Love, Reversed (Rx) & Yes or No'],
+  ['o-mago', 'en', 'The Magician: Love, Reversed (Rx) & Yes or No'],
+  ['pajem-de-ouros', 'en', 'Page of Pentacles: Love, Reversed (Rx) & Yes or No'],
   ['rainha-de-espadas', 'en', 'Queen of Swords: Upright, Reversed (Rx) & Yes/No'],
   ['rei-de-paus', 'en', 'King of Wands Reversed & Upright Tarot Card Meaning'],
 ];
@@ -178,12 +187,12 @@ for (const [slug, lang, expectedTitle] of ctrChecks) {
 const foolTemplateHtml = pages.renderCardPage(getCardBySlug('o-louco'), 'en');
 assert.ok(foolTemplateHtml.includes('Reversed (Rx) &amp; Yes/No</title>'), 'Template EN padrão deve destacar Reversed (Rx) & Yes/No');
 assert.ok(
-  foolTemplateHtml.includes('Yes or No:') && foolTemplateHtml.includes('Love Outcome:') && foolTemplateHtml.includes('Reversed (Rx):'),
+  foolTemplateHtml.includes('<h3>Is The Fool a yes or no card?</h3>') && foolTemplateHtml.includes('<h3>What does The Fool mean in love?</h3>') && foolTemplateHtml.includes('<h3>What does The Fool reversed mean?</h3>'),
   'Bloco acima da dobra EN deve responder Yes or No, Love Outcome e Reversed (Rx)'
 );
 const foolPtHtml = pages.renderCardPage(getCardBySlug('o-louco'), 'pt');
 assert.ok(
-  foolPtHtml.includes('Sim ou Não:') && foolPtHtml.includes('No Amor:') && foolPtHtml.includes('Invertida (Rx):'),
+  foolPtHtml.includes('<h3>O Louco é sim ou não?</h3>') && foolPtHtml.includes('<h3>O Louco no amor: o que significa?</h3>') && foolPtHtml.includes('<h3>O que significa a carta O Louco invertida?</h3>'),
   'Bloco acima da dobra PT deve responder Sim ou Não, No Amor e Invertida (Rx)'
 );
 

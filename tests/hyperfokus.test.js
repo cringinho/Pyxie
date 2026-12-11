@@ -1508,12 +1508,17 @@ console.log('  🧲 24. Validando prévia acima da dobra em /cartao-crise, Disco
   assert.ok(crisisHtml.includes('/cringelandia#ciptea'), 'cartao-crise deve ligar para /cringelandia#ciptea');
 
   const focusHtml = renderToolBySlug('foco-tdah');
-  assert.ok(focusHtml.includes('/discord?ref=foco-tdah'), 'foco-tdah deve exibir CTA de body doubling no Discord');
+  assert.ok(focusHtml.includes('/discord?ref=ferramentas_nd') && focusHtml.includes('utm_source=ferramentas_nd'), 'foco-tdah deve exibir CTA de body doubling no Discord com UTM de origem');
+  assert.equal(focusHtml.includes('/discord?ref=foco-tdah'), false, 'foco-tdah sem o ref antigo');
   assert.ok(focusHtml.includes('/cringelandia#ciptea') && focusHtml.includes('/hyperfokus/glossario'), 'foco-tdah deve ligar para CIPTEA e Glossário');
-  assert.ok(focusHtml.includes('Kit de foco e conforto sensorial') && focusHtml.includes('sponsored nofollow'), 'foco-tdah deve exibir bloco leve Shopee contextual');
+  // Fase 4: afiliado só com produto do catálogo que case com a dor da página (timer); sem casamento, sem bloco.
+  const { getPracticalPicks } = require('../src/modules/hyperfokus/affiliatePolicy');
+  const timerPicks = getPracticalPicks('ferramentas/foco-tdah');
+  assert.equal(focusHtml.includes('data-affiliate-slot'), timerPicks.length > 0, 'foco-tdah: bloco Shopee só quando há timer no catálogo');
+  assert.equal(focusHtml.includes('Kit de foco e conforto sensorial'), false, 'foco-tdah sem a vitrine genérica antiga');
 
   const glossaryHtml = renderGlossaryHubPage();
-  assert.ok(glossaryHtml.includes('Kit de foco e conforto sensorial') && glossaryHtml.includes('sponsored nofollow'), 'glossario deve exibir bloco leve Shopee contextual');
+  assert.equal(glossaryHtml.includes('sponsored nofollow'), false, 'hub do glossário sem afiliado (não é página de dor prática)');
   assert.ok(glossaryHtml.includes('/hyperfokus/ferramentas/foco-tdah') && glossaryHtml.includes('/cringelandia#ciptea'), 'glossario deve ligar para foco-tdah e CIPTEA');
 
   const portalHtml = renderer.renderHomePage({ articles: [sampleArt], total: 1, page: 1, totalPages: 1, lang: 'en', museumTotal: 0, museumArts: [] });

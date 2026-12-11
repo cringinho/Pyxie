@@ -4,7 +4,6 @@ const SITE_CHROME_ASSETS = '<link rel="stylesheet" href="/css/fonts.css" /><link
 const { SUPPORT_EMAIL } = require('../../config/support');
 const articleStore = require('./articleStore');
 const { buildArticleSeo, buildHomeSeo, buildAuthorSeo, applyInternalLinks, resolveArticleDiscoverUrl } = require('./seoEngine');
-const { getContextualProducts } = require('./shopeeContext');
 const { markdownToHtml } = require('./markdown');
 
 function relCoverPath(art) {
@@ -1606,11 +1605,8 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   const devsHref = isEn ? '/devs' : '/devs/pt';
   const museumHref = isEn ? '/en/museum' : '/museu';
 
-  const shopeeProducts = getContextualProducts({
-    tags: activeTag ? [activeTag] : ['neurodivergencia', 'tecnologia', 'autismo'],
-    title: searchQuery || activeTag || '',
-    limit: 4,
-  });
+  // Plano de SEO, Fase 4: afiliado só em página de dor prática (ver affiliatePolicy.js); o portal não tem.
+  const shopeeProducts = [];
   const shopeeAngle = getShopeeAngle(activeTag ? [activeTag] : ['neurodivergencia'], isEn);
 
   // Projetos da comunidade: as 3 divulgações aprovadas mais recentes do mural de Parcerias.
@@ -1945,6 +1941,19 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
           </a>
         </div>
 
+        <!-- Guias e Glossário essenciais (malha interna para as páginas de guia) -->
+        <div class="widget" data-widget="essential-guides">
+          <h3 class="widget-title">${ico('sparkles', 16)} ${isEn ? 'Essential guides (PT-BR)' : 'Guias e Glossário essenciais'}</h3>
+          <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.875rem;">
+            <li><a href="/hyperfokus/glossario/ciptea">${isEn ? 'CIPTEA: getting the autism ID card' : 'CIPTEA: como tirar a carteira'}</a></li>
+            <li><a href="/hyperfokus/glossario/hipersensibilidade-auditiva">${isEn ? 'Sound sensitivity (hyperacusis)' : 'Ouvido sensível a barulho'}</a></li>
+            <li><a href="/hyperfokus/glossario/meltdown">${isEn ? 'Meltdown: what helps' : 'Meltdown: o que ajuda'}</a></li>
+            <li><a href="/hyperfokus/glossario/stimming">${isEn ? 'Stimming explained' : 'Stimming: por que ajuda'}</a></li>
+            <li><a href="/hyperfokus/glossario/bateria-social">${isEn ? 'Social battery' : 'Bateria social'}</a></li>
+            <li><a href="/hyperfokus/ferramentas">${isEn ? 'Free ND tools' : 'Ferramentas ND grátis'}</a></li>
+          </ul>
+        </div>
+
         <!-- Institutional & Public Guides Links -->
         <div class="widget">
           <h3 class="widget-title">${ico('book', 16)} ${isEn ? 'About the Project' : 'Sobre o Projeto'}</h3>
@@ -2054,12 +2063,8 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
   const museumHref = isEn ? '/en/museum' : '/museu';
   const cringelandiaHref = isEn ? '/en/cringelandia' : '/cringelandia';
 
-  const allShopee = getContextualProducts({
-    tags: article.categoryTags || [],
-    title: article.title,
-    content: article.contentMarkdown || '',
-    limit: 6,
-  });
+  // Plano de SEO, Fase 4: artigos não levam afiliado (nem os sensíveis, como o de mascaramento).
+  const allShopee = [];
   const inlineShopee = allShopee.slice(0, 2);
   const railShopee = allShopee.slice(2, 5).length > 0 ? allShopee.slice(2, 5) : allShopee.slice(0, 3);
   const shopeeProducts = allShopee.slice(0, 3);
@@ -2605,16 +2610,6 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
         }
       });
 
-      if (scrolled >= 70) {
-        try {
-          if (!sessionStorage.getItem('pyxie_engagement_wall')) {
-            const wall = document.getElementById('engagement-wall');
-            if (wall && wall.style.display === 'none') {
-              wall.style.display = 'block';
-            }
-          }
-        } catch (_) {}
-      }
     }, { passive: true });
 
     setInterval(function() {
@@ -2932,7 +2927,9 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
     <p>The team is small and human; you can follow the status in My profile.</p>`;
 
   const contentHtml = isRules ? (isEn ? rulesEn : rulesPt) : (isEn ? howEn : howPt);
-  const canonical = `https://pyxie.com.br/hyperfokus/${isRules ? 'termos-e-regras' : 'como-participar'}`;
+  const ptUrl = `https://pyxie.com.br/hyperfokus/${isRules ? 'termos-e-regras' : 'como-participar'}`;
+  const enUrl = ptUrl.replace('/hyperfokus/', '/en/hyperfokus/');
+  const canonical = isEn ? enUrl : ptUrl;
 
   return `<!DOCTYPE html>
 <html lang="${isEn ? 'en' : 'pt-BR'}">
@@ -2945,9 +2942,9 @@ function renderStaticInfoPage({ pageKey = 'como-participar', lang = 'pt', user =
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <link rel="canonical" href="${canonical}">
-  <link rel="alternate" hreflang="pt-BR" href="${canonical}">
-  <link rel="alternate" hreflang="en" href="${canonical}?lang=en">
-  <link rel="alternate" hreflang="x-default" href="${canonical}">
+  <link rel="alternate" hreflang="pt-BR" href="${ptUrl}">
+  <link rel="alternate" hreflang="en" href="${enUrl}">
+  <link rel="alternate" hreflang="x-default" href="${ptUrl}">
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${canonical}">

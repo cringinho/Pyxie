@@ -71,7 +71,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   assert.strictEqual(loc.localeHref('/#pilares', 'en'), '/en/#pilares');
   assert.strictEqual(loc.localeHref('/', 'pt'), '/');
   assert.strictEqual(loc.localeHref('/', 'en'), '/en/');
-  assert.strictEqual(loc.localeHref('/hyperfokus', 'en'), '/hyperfokus?lang=en');
+  assert.strictEqual(loc.localeHref('/hyperfokus', 'en'), '/en/hyperfokus');
+  assert.strictEqual(loc.localeHref('/hyperfokus/glossario', 'en'), '/hyperfokus/glossario');
   assert.strictEqual(loc.switchLangHref({ pathname: '/en/terms', search: '?lang=en&x=1', hash: '#a' }, 'pt'), '/termos?x=1#a');
   console.log('✅ Q010: idioma da Home lido pela URL (/en/) e links direto para o caminho do idioma.');
 

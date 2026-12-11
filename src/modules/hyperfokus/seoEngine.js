@@ -66,6 +66,20 @@ function extractFaqFromHtml(html) {
   return faqList;
 }
 
+/** URL em inglês do Hyperfokus: o mesmo caminho sob /en (nada de `?lang=en`). */
+function enUrlFor(ptUrl) {
+  return String(ptUrl).replace(/^(https?:\/\/[^/]+)?\/hyperfokus/, (m, origin = '') => `${origin || ''}/en/hyperfokus`);
+}
+
+/** Trio hreflang recíproco: pt-BR, en e x-default (este sempre no PT). */
+function languageAlternates(ptUrl) {
+  return [
+    { lang: 'pt-BR', href: ptUrl },
+    { lang: 'en', href: enUrlFor(ptUrl) },
+    { lang: 'x-default', href: ptUrl },
+  ];
+}
+
 /**
  * Gera Metadados e JSON-LD para Artigo do Blog.
  */
@@ -73,9 +87,12 @@ function buildArticleSeo({ article, lang = 'pt' }) {
   const isEn = lang === 'en';
   const hasEnTranslation = Boolean(article.metadata?.hasEnglishTranslation);
   const slug = article.slug || article.id;
-  const canonical = `${SITE_URL}/hyperfokus/${slug}`;
-  const hreflangPt = canonical;
-  const hreflangEn = `${canonical}?lang=en`;
+  const ptUrl = `${SITE_URL}/hyperfokus/${slug}`;
+  const hreflangPt = ptUrl;
+  const hreflangEn = enUrlFor(ptUrl);
+  // Canonical estrito: o EN só é canônico de si mesmo quando o artigo tem tradução; sem ela,
+  // a URL /en/... aponta para o original em PT (sem duplicata no índice).
+  const canonical = isEn && hasEnTranslation ? hreflangEn : ptUrl;
 
   const title = article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
   const description = article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
@@ -217,7 +234,8 @@ function buildArticleSeo({ article, lang = 'pt' }) {
  */
 function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
   const isEn = lang === 'en';
-  const canonical = tag ? `${SITE_URL}/hyperfokus/categoria/${encodeURIComponent(tag)}` : `${SITE_URL}/hyperfokus`;
+  const ptUrl = tag ? `${SITE_URL}/hyperfokus/categoria/${encodeURIComponent(tag)}` : `${SITE_URL}/hyperfokus`;
+  const canonical = isEn ? enUrlFor(ptUrl) : ptUrl;
   const title = tag
     ? (isEn ? `Hyperfokus: #${tag} • Pyxie Portal` : `Hiperfocos sobre #${tag} • Blog da Pyxie`)
     : (isEn ? 'Pyxie Hyperfokus • Community Editorial Portal & Authentic Stories' : 'Pyxie Hyperfokus • Portal Editorial da Comunidade & Hiperfocos Autênticos');
@@ -245,11 +263,7 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
     title,
     description,
     canonical,
-    hreflangs: [
-      { lang: 'pt-BR', href: canonical },
-      { lang: 'en', href: `${canonical}?lang=en` },
-      { lang: 'x-default', href: canonical },
-    ],
+    hreflangs: languageAlternates(ptUrl),
     coverImage: `${SITE_URL}/assets/pyxie/sticker/sticker_smile.png`,
     jsonLd: {
       '@context': 'https://schema.org',
@@ -295,7 +309,8 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
  */
 function buildAuthorSeo({ author, articleCount = 0, lang = 'pt' } = {}) {
   const isEn = lang === 'en';
-  const canonical = `${SITE_URL}/hyperfokus/autor/${author.userId}`;
+  const ptUrl = `${SITE_URL}/hyperfokus/autor/${author.userId}`;
+  const canonical = isEn ? enUrlFor(ptUrl) : ptUrl;
   const name = author.globalName || author.username;
   const title = isEn ? `${name} • Hyperfokus author` : `${name} • Autor(a) no Hyperfokus`;
   const description = isEn
@@ -308,11 +323,7 @@ function buildAuthorSeo({ author, articleCount = 0, lang = 'pt' } = {}) {
     title,
     description,
     canonical,
-    hreflangs: [
-      { lang: 'pt-BR', href: canonical },
-      { lang: 'en', href: `${canonical}?lang=en` },
-      { lang: 'x-default', href: canonical },
-    ],
+    hreflangs: languageAlternates(ptUrl),
     coverImage: image,
     jsonLd: {
       '@context': 'https://schema.org',
@@ -436,10 +447,18 @@ function generateSitemapXml() {
   <url>
     <loc>${SITE_URL}/hyperfokus</loc>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE_URL}/hyperfokus" />
-    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/hyperfokus?lang=en" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/en/hyperfokus" />
     <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/hyperfokus" />
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>${SITE_URL}/en/hyperfokus</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="${SITE_URL}/hyperfokus" />
+    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/en/hyperfokus" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/hyperfokus" />
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>${SITE_URL}/hyperfokus/como-participar</loc>
@@ -462,7 +481,7 @@ function generateSitemapXml() {
     xml += `  <url>
     <loc>${escapeXml(loc)}</loc>
     <xhtml:link rel="alternate" hreflang="pt-BR" href="${escapeXml(loc)}" />
-${hasEn ? `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(loc)}?lang=en" />\n` : ''}    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(loc)}" />
+${hasEn ? `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enUrlFor(loc))}" />\n` : ''}    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(loc)}" />
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -532,12 +551,12 @@ function generateBlogRssXml(lang = 'pt') {
   const feedDesc = isEn
     ? 'In-depth community dossiers, neurodivergent perspectives, and sharp cultural or technical explorations.'
     : 'Dossiês editoriais, ensaios culturais e artigos aprofundados do portal Pyxie Hyperfokus na Cringelândia.';
-  const feedUrl = `${SITE_URL}/hyperfokus/rss.xml${isEn ? '?lang=en' : ''}`;
-  const siteUrl = `${SITE_URL}/hyperfokus${isEn ? '?lang=en' : ''}`;
+  const feedUrl = isEn ? `${SITE_URL}/en/hyperfokus/rss.xml` : `${SITE_URL}/hyperfokus/rss.xml`;
+  const siteUrl = isEn ? `${SITE_URL}/en/hyperfokus` : `${SITE_URL}/hyperfokus`;
 
   let itemsXml = '';
   for (const art of articles || []) {
-    const link = `${SITE_URL}/hyperfokus/${art.slug}${isEn ? '?lang=en' : ''}`;
+    const link = isEn ? `${SITE_URL}/en/hyperfokus/${art.slug}` : `${SITE_URL}/hyperfokus/${art.slug}`;
     const pubDate = new Date(art.publishedAt || art.createdAt || Date.now()).toUTCString();
     const authorName = art.authors && art.authors[0] ? art.authors[0].username : 'Comunidade Pyxie';
     const desc = art.metaDescription || (art.contentMarkdown || '').slice(0, 200).replace(/[#*`\n]/g, ' ').trim();
@@ -639,7 +658,7 @@ function generateHyperfokusPinterestRssXml() {
  * Notifica instantaneamente o Google WebSub / PubSubHubbub sobre atualização no RSS do Hyperfokus,
  * acelerando rastreamento para Google Discover (desativado em ambiente de teste/CI).
  */
-async function pingWebSubHub(feedUrls = [`${SITE_URL}/hyperfokus/rss.xml`, `${SITE_URL}/hyperfokus/rss.xml?lang=en`]) {
+async function pingWebSubHub(feedUrls = [`${SITE_URL}/hyperfokus/rss.xml`, `${SITE_URL}/en/hyperfokus/rss.xml`]) {
   if (process.env.PYXIE_CI_FIXTURES === '1' || process.env.NODE_ENV === 'test') {
     return { skipped: true, reason: 'ci_or_test' };
   }
@@ -666,6 +685,8 @@ module.exports = {
   buildAuthorSeo,
   buildArticleSeo,
   buildHomeSeo,
+  enUrlFor,
+  languageAlternates,
   extractFaqFromHtml,
   applyInternalLinks,
   generateSitemapXml,

@@ -596,29 +596,9 @@
       color: var(--purple-light);
     }
 
-    .shopee-slider-track {
-      display: flex;
-      gap: 18px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      padding-bottom: 15px;
-      scrollbar-width: thin;
-      scrollbar-color: var(--purple-primary) var(--bg-card);
-    }
 
-    .shopee-slider-track::-webkit-scrollbar {
-      height: 6px;
-    }
 
-    .shopee-slider-track::-webkit-scrollbar-track {
-      background: var(--bg-card);
-      border-radius: 3px;
-    }
 
-    .shopee-slider-track::-webkit-scrollbar-thumb {
-      background: var(--purple-primary);
-      border-radius: 3px;
-    }
 
     .shopee-product-card {
       flex: 0 0 220px;
@@ -1625,7 +1605,7 @@
         <a href="#comunidade" class="crg-sec-link" data-i18n="nav.community">Discord & Roblox</a>
         <a href="#links" class="crg-sec-link" data-i18n="nav.links">Links</a>
       </div>
-      <a href="/discord?ref=cringelandia-nav" class="nav-join" target="_blank" rel="noopener noreferrer" data-i18n="nav.join">Entrar no Discord</a>
+      <a href="/discord?ref=cringelandia_hub&amp;utm_source=cringelandia_hub&amp;utm_medium=convite_contextual&amp;utm_campaign=discord_cringelandia&amp;utm_content=nav" class="nav-join" target="_blank" rel="noopener noreferrer" data-i18n="nav.join">Entrar no Discord</a>
     </nav>
 
     <!-- 1. Hero & Institutional Positioning -->
@@ -1657,7 +1637,7 @@
           </div>
         </div>
         <div class="join-actions" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <a href="/discord?ref=cringelandia-hero" id="discordInviteLink" class="join-btn" target="_blank" rel="noopener noreferrer"><span data-i18n="join.cta">Entrar no Discord da Cringelândia</span></a>
+          <a href="/discord?ref=cringelandia_hub&amp;utm_source=cringelandia_hub&amp;utm_medium=convite_contextual&amp;utm_campaign=discord_cringelandia&amp;utm_content=hero" id="discordInviteLink" class="join-btn" target="_blank" rel="noopener noreferrer"><span data-i18n="join.cta">Entrar no Discord da Cringelândia</span></a>
           <a href="#ciptea" data-i18n="join.quickCiptea" style="padding:10px 14px;border-radius:12px;border:1px solid rgba(192,132,252,0.4);color:#f3e8ff;text-decoration:none;font-weight:700;font-size:0.86rem;">🪪 Guia CIPTEA &amp; Laudo</a>
           <a href="/hyperfokus/ferramentas/foco-tdah" data-i18n="join.quickTimer" style="padding:10px 14px;border-radius:12px;border:1px solid rgba(250,204,21,0.4);color:#fef08a;text-decoration:none;font-weight:700;font-size:0.86rem;">⏱️ Timer Foco TDAH</a>
           <a href="#autoajuda" data-i18n="join.quickHelp" style="padding:10px 14px;border-radius:12px;border:1px solid rgba(244,114,182,0.4);color:#fbcfe8;text-decoration:none;font-weight:700;font-size:0.86rem;">🆘 Autoajuda</a>
@@ -1721,32 +1701,24 @@
       </p>
     </section>
 
-    <!-- 3. Ethical Monetization: Single Shopee Slider + Pyxie Speech Bubble -->
-    <section class="shopee-section" id="shopeeSection" aria-label="Vitrine de Achadinhos da Shopee" hidden>
-      <div class="mascot-speech-wrap">
-        <img src="/assets/pyxie/sticker/sticker_smile-256.webp" alt="Mascote Pyxie com balão de fala transparente" class="mascot-avatar" width="72" height="72" />
-        <div class="speech-bubble">
-          <p data-i18n="shopee.speech">
-            <strong>Psiu! 🌸</strong> Aqui na página da Cringelândia nós <em>não colocamos anúncios invasivos nem pop-ups</em>. Este único carrossel de achadinhos da Shopee ajuda a manter o bot e os nossos projetos de acolhimento. Tudo na Pyxie é grátis, sem planos nem cobrança: os links de afiliados e as parcerias ajudam o projeto. E ainda dá para achar itens úteis de regulação sensorial, abafadores e presentes legais!
-          </p>
-        </div>
+    <!-- 3. Guias e Glossário essenciais (malha interna: cada guia recebe link desta página forte) -->
+    <section class="essential-guides" id="guias" aria-labelledby="guidesTitle" style="max-width:1100px;margin:28px auto 0;padding:0 16px;">
+      <div class="section-head">
+        <span class="section-pill" data-i18n="guides.pill">Leitura rápida e prática</span>
+        <h2 id="guidesTitle" data-i18n="guides.title">Guias e Glossário essenciais</h2>
+        <p data-i18n="guides.lead">Explicações diretas, em português, sobre o que mais aparece por aqui. Grátis e sem cadastro.</p>
       </div>
-
-      <div class="slider-header">
-        <h3 class="slider-title">
-          <span>🛍️</span>
-          <span data-i18n="shopee.title">Achadinhos Úteis da Shopee & Regulação Sensorial</span>
-        </h3>
-        <div class="slider-controls">
-          <button class="slider-btn" onclick="scrollShopee(-1)" aria-label="Rolar produtos para a esquerda">❮</button>
-          <button class="slider-btn" onclick="scrollShopee(1)" aria-label="Rolar produtos para a direita">❯</button>
-        </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;">
+        <a href="/hyperfokus/glossario/ciptea" class="link-card"><span class="link-icon" aria-hidden="true">🪪</span><span class="link-body"><strong data-i18n="guides.ciptea.t">CIPTEA: como tirar a carteira</strong><span data-i18n="guides.ciptea.d">Documentos, laudo válido e onde pedir.</span></span></a>
+        <a href="/hyperfokus/glossario/hipersensibilidade-auditiva" class="link-card"><span class="link-icon" aria-hidden="true">🎧</span><span class="link-body"><strong data-i18n="guides.ear.t">Ouvido sensível a barulho</strong><span data-i18n="guides.ear.d">O que causa e o que alivia na hora.</span></span></a>
+        <a href="/hyperfokus/glossario/meltdown" class="link-card"><span class="link-icon" aria-hidden="true">🌋</span><span class="link-body"><strong data-i18n="guides.meltdown.t">Meltdown</strong><span data-i18n="guides.meltdown.d">Crise de sobrecarga: o que fazer e o que evitar.</span></span></a>
+        <a href="/hyperfokus/glossario/stimming" class="link-card"><span class="link-icon" aria-hidden="true">🌀</span><span class="link-body"><strong data-i18n="guides.stimming.t">Stimming</strong><span data-i18n="guides.stimming.d">Por que os stims ajudam a regular.</span></span></a>
+        <a href="/hyperfokus/glossario/bateria-social" class="link-card"><span class="link-icon" aria-hidden="true">🔋</span><span class="link-body"><strong data-i18n="guides.battery.t">Bateria social</strong><span data-i18n="guides.battery.d">Quando a energia para conversar acaba.</span></span></a>
+        <a href="/hyperfokus/guia-ciptea-laudo-tea-tdah" class="link-card"><span class="link-icon" aria-hidden="true">📖</span><span class="link-body"><strong data-i18n="guides.anchor.t">Guia CIPTEA &amp; laudo TEA/TDAH</strong><span data-i18n="guides.anchor.d">Checklist legal do laudo válido.</span></span></a>
+        <a href="/hyperfokus/ferramentas" class="link-card"><span class="link-icon" aria-hidden="true">🛠️</span><span class="link-body"><strong data-i18n="guides.tools.t">Ferramentas ND grátis</strong><span data-i18n="guides.tools.d">Timer TDAH, Cartão de Crise e Bateria Social.</span></span></a>
+        <a href="/hyperfokus/glossario" class="link-card"><span class="link-icon" aria-hidden="true">📚</span><span class="link-body"><strong data-i18n="guides.glossary.t">Glossário ND completo</strong><span data-i18n="guides.glossary.d">32 termos de TEA, TDAH e AH/SD.</span></span></a>
       </div>
-
-      <p class="impact-desc" data-i18n="shopee.affiliate" style="margin:0 0 12px">Publi: são links de afiliado. A Pyxie recebe uma comissão quando você compra, sem custo extra para você. Os preços podem mudar na Shopee.</p>
-      <div class="shopee-slider-track" id="shopeeTrack">
-        <!-- Itens reais vêm só de /api/showcase; sem resposta, a seção fica escondida (sem cards inventados). -->
-      </div>
+      <p style="margin:14px 0 0;color:var(--text-dim, #94a3b8);font-size:0.92rem;"><span data-i18n="guides.invite">Quer conversar sobre isso com quem entende?</span> <a href="/discord?ref=cringelandia_hub&amp;utm_source=cringelandia_hub&amp;utm_medium=convite_contextual&amp;utm_campaign=discord_cringelandia&amp;utm_content=guias" target="_blank" rel="noopener noreferrer" data-i18n="guides.inviteLink">Entre na Cringelândia no Discord →</a></p>
     </section>
 
     <!-- 4. Neurodivergent Encyclopedia -->
@@ -2371,7 +2343,7 @@
             <p class="fun-desc" data-i18n="app.desc">A Pyxie é a fada da casa: ela vive no Discord da Cringelândia, com jogos, economia e acolhimento. Ela não é um bot público e não está à venda — tudo aqui é de graça.</p>
           </div>
           <div class="app-actions">
-            <a href="/discord?ref=cringelandia-pyxie" class="discord-join-btn" target="_blank" rel="noopener noreferrer" data-i18n="app.server">Conhecer a Pyxie no Discord</a>
+            <a href="/discord?ref=cringelandia_hub&amp;utm_source=cringelandia_hub&amp;utm_medium=convite_contextual&amp;utm_campaign=discord_cringelandia&amp;utm_content=pyxie" class="discord-join-btn" target="_blank" rel="noopener noreferrer" data-i18n="app.server">Conhecer a Pyxie no Discord</a>
           </div>
         </article>
 
@@ -2408,7 +2380,7 @@
         <p data-i18n="links.lead">Os endereços oficiais da Cringelândia e da Pyxie. Se alguém te mandar outro link dizendo ser nosso, desconfie.</p>
       </div>
       <div class="links-grid">
-        <a href="/discord?ref=cringelandia-links" target="_blank" rel="noopener noreferrer" class="link-card">
+        <a href="/discord?ref=cringelandia_hub&amp;utm_source=cringelandia_hub&amp;utm_medium=convite_contextual&amp;utm_campaign=discord_cringelandia&amp;utm_content=links" target="_blank" rel="noopener noreferrer" class="link-card">
           <span class="link-icon" aria-hidden="true">💬</span>
           <span class="link-body"><strong data-i18n="links.discord.t">Discord da Cringelândia</strong><span data-i18n="links.discord.d">Entre na comunidade, no seu ritmo.</span></span>
         </a>
@@ -2493,6 +2465,27 @@
         'nav.laudo': 'Laudo Válido',
         'nav.community': 'Discord & Roblox',
         'nav.links': 'Links',
+        'guides.pill': 'Leitura rápida e prática',
+        'guides.title': 'Guias e Glossário essenciais',
+        'guides.lead': 'Explicações diretas, em português, sobre o que mais aparece por aqui. Grátis e sem cadastro.',
+        'guides.ciptea.t': 'CIPTEA: como tirar a carteira',
+        'guides.ciptea.d': 'Documentos, laudo válido e onde pedir.',
+        'guides.ear.t': 'Ouvido sensível a barulho',
+        'guides.ear.d': 'O que causa e o que alivia na hora.',
+        'guides.meltdown.t': 'Meltdown',
+        'guides.meltdown.d': 'Crise de sobrecarga: o que fazer e o que evitar.',
+        'guides.stimming.t': 'Stimming',
+        'guides.stimming.d': 'Por que os stims ajudam a regular.',
+        'guides.battery.t': 'Bateria social',
+        'guides.battery.d': 'Quando a energia para conversar acaba.',
+        'guides.anchor.t': 'Guia CIPTEA &amp; laudo TEA/TDAH',
+        'guides.anchor.d': 'Checklist legal do laudo válido.',
+        'guides.tools.t': 'Ferramentas ND grátis',
+        'guides.tools.d': 'Timer TDAH, Cartão de Crise e Bateria Social.',
+        'guides.glossary.t': 'Glossário ND completo',
+        'guides.glossary.d': '32 termos de TEA, TDAH e AH/SD.',
+        'guides.invite': 'Quer conversar sobre isso com quem entende?',
+        'guides.inviteLink': 'Entre na Cringelândia no Discord →',
         'links.pill': 'Tudo num lugar só',
         'links.title': 'Links importantes',
         'links.lead': 'Os endereços oficiais da Cringelândia e da Pyxie. Se alguém te mandar outro link dizendo ser nosso, desconfie.',
@@ -2537,11 +2530,6 @@
         'pillar3.desc': 'Canais de desabafo seguro, regulação emocional mútua, escuta atenta, compartilhamento de hiperfocos e integração social no ritmo de cada mente.',
         'impact.text': '💜 A Cringelândia já direcionou e ajudou {count} pessoas através de nossos links de autoajuda e ONGs!',
         'impact.desc': 'Cada pessoa que abre um telefone de crise, órgão público, cartilha de direitos ou rede de apoio por aqui conta uma vez por dia no nosso impacto social. Se precisar de ajuda neste instante, os canais abaixo estão sempre abertos.',
-        'shopee.speech': '<strong>Psiu! 🌸</strong> Aqui na página da Cringelândia nós <em>não colocamos anúncios invasivos nem pop-ups</em>. Este único carrossel de achadinhos da Shopee ajuda a manter o bot e os nossos projetos de acolhimento. Tudo na Pyxie é grátis, sem planos nem cobrança: os links de afiliados e as parcerias ajudam o projeto. E ainda dá para achar itens úteis de regulação sensorial, abafadores e presentes legais!',
-        'shopee.title': 'Achadinhos Úteis da Shopee & Regulação Sensorial',
-      'shopee.cta': 'Ver na Shopee',
-        'shopee.affiliate': 'Publi: são links de afiliado. A Pyxie recebe uma comissão quando você compra, sem custo extra para você. Os preços podem mudar na Shopee.',
-        'shopee.view': 'Ver preço na Shopee',
         'br.cvv.desc': "Atendimento 24 horas por dia, 100% gratuito e confidencial para apoio emocional e prevenção ao suicídio por telefone ou chat online.",
         'br.caps.desc': "Encontre atendimento psicológico e psiquiátrico gratuito nos Centros de Atenção Psicossocial (CAPS) mais próximos de sua residência.",
         'br.unicef.desc': "Canal de ajuda em saúde mental voltado especialmente para jovens e adolescentes de 13 a 24 anos com especialistas do UNICEF.",
@@ -2584,7 +2572,6 @@
         'help.us.name': "EUA & Canadá • 988 Lifeline",
         'help.us.phone': "📞 Ligue ou SMS 988",
         'help.uk.name': "Reino Unido • Samaritans & Shout",
-        'shopee.noImage': "Imagem indisponível",
       'help.podeFalar': 'Conversar com Pode Falar',
       'help.mpf': 'Sala de Atendimento MPF',
       'help.dpu': 'Buscar Defensoria Pública',
@@ -2680,6 +2667,27 @@
         'nav.laudo': 'Valid Medical Report',
         'nav.community': 'Discord & Roblox',
         'nav.links': 'Links',
+        'guides.pill': 'Quick, practical reads',
+        'guides.title': 'Essential Guides & Glossary',
+        'guides.lead': 'Straight answers about what comes up most here. The guides are written in Brazilian Portuguese, free and with no sign-up.',
+        'guides.ciptea.t': 'CIPTEA: getting the autism ID card',
+        'guides.ciptea.d': 'Documents, a valid diagnosis report and where to apply.',
+        'guides.ear.t': 'Sound sensitivity',
+        'guides.ear.d': 'What causes it and what helps right away.',
+        'guides.meltdown.t': 'Meltdown',
+        'guides.meltdown.d': 'Overload crisis: what to do and what to avoid.',
+        'guides.stimming.t': 'Stimming',
+        'guides.stimming.d': 'Why stims help you regulate.',
+        'guides.battery.t': 'Social battery',
+        'guides.battery.d': 'When your energy to talk runs out.',
+        'guides.anchor.t': 'CIPTEA &amp; autism/ADHD report guide',
+        'guides.anchor.d': 'Legal checklist for a valid report.',
+        'guides.tools.t': 'Free ND tools',
+        'guides.tools.d': 'ADHD timer, Crisis Card and Social Battery.',
+        'guides.glossary.t': 'Full ND Glossary',
+        'guides.glossary.d': '32 autism, ADHD and giftedness terms.',
+        'guides.invite': 'Want to talk about it with people who get it?',
+        'guides.inviteLink': 'Join Cringelândia on Discord →',
         'links.pill': 'Everything in one place',
         'links.title': 'Important links',
         'links.lead': 'The official addresses of Cringelândia and Pyxie. If someone sends you a different link claiming to be ours, be suspicious.',
@@ -2724,11 +2732,6 @@
         'pillar3.desc': 'Safe venting channels, mutual emotional co-regulation, attentive listening, hyperfocus spaces, and social integration at each person\'s unique pace.',
         'impact.text': '💜 Cringelândia has already guided and helped {count} people through our crisis hotlines and NGOs!',
         'impact.desc': 'Each person who opens a crisis hotline, public agency, rights directory or support network from here counts once per day toward our social impact. If you need help right now, our channels are always open.',
-        'shopee.speech': '<strong>Psst! 🌸</strong> Here on Cringelândia\'s portal, we <em>do not display intrusive ads or pop-ups</em>. This single curated Shopee showcase helps keep the bot and our mental support projects running. Everything in Pyxie is free, with no plans or charges: affiliate links and partnerships help the project. Plus you can find helpful sensory toys, noise-canceling earplugs, and cool items!',
-        'shopee.title': 'Helpful Shopee Finds & Sensory Regulation',
-      'shopee.cta': 'View on Shopee',
-        'shopee.affiliate': 'Ad: these are affiliate links. Pyxie earns a commission when you buy, at no extra cost to you. Prices may change on Shopee.',
-        'shopee.view': 'See price on Shopee',
         'br.cvv.desc': "Free, confidential emotional support and suicide prevention, 24 hours a day, by phone or online chat (Brazil only).",
         'br.caps.desc': "Find free psychological and psychiatric care at the Psychosocial Care Center (CAPS) closest to your home (Brazil's public health system).",
         'br.unicef.desc': "Mental health help channel for young people aged 13 to 24, with UNICEF specialists (Brazil).",
@@ -2771,7 +2774,6 @@
         'help.us.name': "USA & Canada • 988 Lifeline",
         'help.us.phone': "📞 Call or text 988",
         'help.uk.name': "United Kingdom • Samaritans & Shout",
-        'shopee.noImage': "Image unavailable",
       'help.podeFalar': 'Talk to Pode Falar',
       'help.mpf': 'MPF Service Desk',
       'help.dpu': 'Find Public Defender',
@@ -2949,60 +2951,6 @@
       } catch (_) {}
     }
 
-    // Shopee Slider
-    function scrollShopee(direction) {
-      const track = document.getElementById('shopeeTrack');
-      if (track) {
-        track.scrollBy({ left: direction * 240, behavior: 'smooth' });
-      }
-    }
-
-    async function loadShopeeShowcase() {
-      // Só mostra produtos reais da vitrine do servidor. Sem resposta ou vazia: seção escondida.
-      const section = document.getElementById('shopeeSection');
-      const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-      const safeUrl = (u) => (/^https:\/\//i.test(String(u || '')) ? String(u) : '');
-      const localUrl = (u) => (/^\/[^/]/.test(String(u || '')) ? String(u) : '');
-      try {
-        const res = await fetch('/api/showcase');
-        if (!res.ok) return;
-        const data = await res.json();
-        const items = (data && data.success && Array.isArray(data.items) ? data.items : [])
-          .filter((item) => safeUrl(item.link || item.productLink));
-        if (!items.length) return;
-        const track = document.getElementById('shopeeTrack');
-        if (!track) return;
-        track.innerHTML = items.map((item) => {
-          const title = currentLang === 'en' ? (item.titulo_en || item.titulo || item.title || '') : (item.titulo || item.title || '');
-          const price = currentLang === 'en' ? (item.preco_en || item.preco || item.price) : (item.preco || item.price);
-          const tag = currentLang === 'en' ? (item.tag_en || item.tag || '') : (item.tag || '');
-          const rawImg = item.imagem || item.image;
-          const img = safeUrl(rawImg) || localUrl(rawImg);
-          const link = safeUrl(item.link || item.productLink);
-          const imgBox = img
-            ? `<img src="${esc(img)}" alt="${esc(title)}" loading="lazy" />`
-            : `<div class="product-img-missing" role="img" aria-label="${esc(tr('shopee.noImage'))}"><span>${esc(tr('shopee.noImage'))}</span></div>`;
-          return `
-              <a href="${esc(link)}" target="_blank" rel="noopener noreferrer sponsored" class="shopee-product-card">
-                <div class="product-img-box">
-                  ${imgBox}
-                  ${tag ? `<span class="product-tag">${esc(tag)}</span>` : ''}
-                </div>
-                <div class="product-body">
-                  <span class="product-title">${esc(title)}</span>
-                  <div class="product-price-row">
-                    <span class="product-price">${esc(price || tr('shopee.view'))}</span>
-                    <span class="product-btn">${esc(tr('shopee.cta'))}</span>
-                  </div>
-                </div>
-              </a>
-            `;
-        }).join('');
-        if (section) section.hidden = false;
-      } catch (err) {
-        console.warn('Vitrine da Shopee indisponível:', err);
-      }
-    }
 
     // CIPTEA 27 States
     async function loadCipteaStates() {
@@ -3223,7 +3171,6 @@
       const initialLang = detectInitialLang();
       applyLanguage(initialLang);
       fetchImpact();
-      loadShopeeShowcase();
       loadCipteaStates();
       setupMobileAccordions();
       loadDiscordLiveGuild();

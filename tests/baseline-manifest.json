@@ -1690,7 +1690,7 @@
         "5. Cancelamento só para a renovação, do próprio servidor, sem apagar o pago.",
         "6. Rotas do dono exigem a sessão do painel e o cabeçalho anti-CSRF (sem IP nem chave na URL).",
         "7. Cadastro sem o código de verificação na resposta.",
-        "8. Widget embutível e vitrine Shopee escapada.",
+        "8. Widget embutível e /cringelandia sem vitrine de afiliados.",
         "9. Reembolso pelo painel exclusivo do dono."
       ],
       "checkCount": 9,

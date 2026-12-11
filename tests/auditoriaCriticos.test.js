@@ -197,16 +197,9 @@ const { escapeHtml, replaceKeep } = require('../src/utils/htmlEscape');
   const widgetRoute = serverSrc2.slice(serverSrc2.indexOf("app.get('/widget/card'"), serverSrc2.indexOf("app.get('/widget/card'") + 400);
   assert.ok(widgetRoute.includes("removeHeader('X-Frame-Options')") && widgetRoute.includes('frame-ancestors *'), 'Só o widget pode ser embutido');
   const cringe = fs.readFileSync(path.join(__dirname, '..', 'public', 'cringelandia.html'), 'utf8');
-  const shopee = cringe.slice(cringe.indexOf('async function loadShopeeShowcase'), cringe.indexOf('async function loadShopeeShowcase') + 2600);
-  assert.ok(
-    shopee.includes("const safeUrl = (u) => (/^https:\\/\\//i.test(")
-      && shopee.includes('${esc(title)}')
-      && shopee.includes('href="${esc(link)}"')
-      && shopee.includes('const link = safeUrl(')
-      && shopee.includes('const img = safeUrl('),
-    'Cards da Shopee escapam título e aceitam só https'
-  );
-  console.log('  ✅ 8. Widget embutível e vitrine Shopee escapada.');
+  // Plano de SEO, Fase 4: afiliado só em página de dor prática; o hub de acolhimento não tem vitrine.
+  assert.ok(!cringe.includes('id="shopeeSection"') && !cringe.includes('/api/showcase'), '/cringelandia sem vitrine de afiliados');
+  console.log('  ✅ 8. Widget embutível e /cringelandia sem vitrine de afiliados.');
 
   // 9. Reembolso pelo painel só para o dono da Pyxie (Q245)
   const refundRoute = routesSrc.slice(routesSrc.indexOf("'/api/dashboard/global/payments/refund'"), routesSrc.indexOf("'/api/dashboard/global/payments/refund'") + 200);
