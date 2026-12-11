@@ -1,5 +1,5 @@
 /**
- * Validação determinística do Webhook do Muse:
+ * Validação determinística do webhook de publicação dos Achadinhos:
  * - Links Shopee + padrão de afiliado opcional
  * - Gate Anti-AI Slop & Qualidade mínima
  * - Verificação oEmbed gratuita de vídeo relacionado (YouTube / TikTok)

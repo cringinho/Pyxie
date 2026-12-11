@@ -50,6 +50,10 @@ O PM2 sobe `server.js` (o site), e ele sobe `index.js` (o bot) como processo fil
 
 Não há timer do systemd para o deploy nesta máquina: é o cron acima. O histórico fica em `~/kuromi/logs/autodeploy.log`.
 
+**Backup diário:** `data/`, o banco, `.env` e `prefix.json` viram um arquivo criptografado (`age`) que o `rclone` manda para `gdrive:pyxie-backups` (30 dias no Drive, 7 na VPS). O resultado de cada dia fica em `/home/pyxie/backup/backup.log`, e uma falha manda DM ao dono. Como o bot grava em `data/` o tempo todo, o `tar` avisa "file changed as we read it" e sai com código 1. O script trata o 1 como aviso e só o 2 ou mais como falha. Antes desse ajuste, os backups de 09 e 10/12/2026 não foram feitos.
+
+**Fora de uso:** o hub do Muse (`hub.pyxie.com.br`, serviço `muse-hub`, banco `musehub`, usuário `muse`) foi removido em 2026-12-11. O arquivo final ficou em `/root/arquivo-muse-hub-20261211`. O webhook de publicação dos Achadinhos está fechado, sem `ACHADINHOS_WEBHOOK_SECRET` no `.env`.
+
 ## 🔒 Regras que não mudam
 
 - Nunca copie `data/` nem `.env` do computador para a VPS.
