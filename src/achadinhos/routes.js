@@ -1,7 +1,7 @@
 /**
  * Roteador completo do portal autônomo "Achadinhos da Pyxie":
- * - Webhook de publicação protegido por segredo (/api/achadinhos/status, /api/achadinhos/webhook);
- *   sem ACHADINHOS_WEBHOOK_SECRET no .env ele recusa tudo (desligado na VPS em 2026-12-11)
+ * - Webhook de publicação usado pelo Muse, protegido por segredo (/api/achadinhos/status, /api/achadinhos/webhook);
+ *   sem ACHADINHOS_WEBHOOK_SECRET no .env ele recusa tudo
  * - Redirect anti-adblock (/go/achado/:id)
  * - RSS 2.0 público (/achadinhos/rss.xml), Pinterest Anti-Shadowban (/rss/achadinhos-pins.xml), Sitemap (/sitemap-achadinhos.xml)
  * - Web Push VAPID (/api/achadinhos/push-*, /achadinhos-sw.js)
@@ -118,7 +118,7 @@ function createAchadinhosRouter({ publicDir, oembedFetch = global.fetch, imageFe
     return next();
   });
 
-  // 1. Webhook de publicação (fechado quando não há segredo no .env)
+  // 1. Webhook de publicação do Muse (fechado quando não há segredo no .env)
   router.get('/api/achadinhos/status', (req, res) => {
     if (!checkWebhookSecret(req, res)) return;
     const today = seasonalCalendar.getBrazilTodayIso();
