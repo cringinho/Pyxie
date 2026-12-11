@@ -4,6 +4,10 @@ const path = require('node:path');
 
 // Antes de carregar o cliente Groq: a fila espera 20 s entre chamadas fora dos testes.
 process.env.GROQ_MIN_INTERVAL_MS = '20';
+// Pasta de dados só deste teste. No deploy a pasta é compartilhada pela bateria inteira e o
+// voiceBank.json podia chegar cheio (500 falas): aí o agendador não liga e o teste 4 falhava,
+// travando o deploy em produção (2026-12-11).
+process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pyxie-voice-'));
 
 console.log('⚡ Iniciando suíte de testes: Voice Seeder & Personalidade Kuromi Tsundere...');
 

@@ -271,7 +271,8 @@ TEST_DATA_DIR=$(mktemp -d /tmp/pyxie_deploy_test_XXXXXX)
 PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_CI_FIXTURES=1 node scripts/seed_ci_fixtures.js >/dev/null || true
 if ! DISCORD_TOKEN= GROQ_API_KEY= DATABASE_URL= \
   PANEL_SECRET= API_SECRET_TOKEN= MARY_STUDIO_SECRET= \
-  PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_TESTS_EXTERNAL_DATA=1 PYXIE_CI_FIXTURES=1 npm test; then
+  PYXIE_DATA_DIR="${TEST_DATA_DIR}" PYXIE_TESTS_EXTERNAL_DATA=1 PYXIE_CI_FIXTURES=1 npm test > "${LOG_DIR}/autodeploy-tests.log" 2>&1; then
+  # A saída completa da última bateria fica em logs/autodeploy-tests.log (antes ia para o nada).
   rm -rf "${TEST_DATA_DIR}"
   log "❌ ERRO: Testes automatizados falharam no commit ${REMOTE_REV:0:7}!"
   log "Executando rollback imediato para proteger o bot em produção..."

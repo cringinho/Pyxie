@@ -600,6 +600,8 @@ async function main() {
     totalChecks: ordered.reduce((sum, r) => sum + (r.checkCount || 0), 0),
     steps: ordered,
   };
+  // Com PYXIE_TESTS_EXTERNAL_DATA a pasta não é criada no isolateData (clone limpo quebrava aqui).
+  fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(RESULT_PATH, JSON.stringify(current, null, 2), 'utf8');
 
   const failed = ordered.filter((r) => r.exitCode !== 0);
