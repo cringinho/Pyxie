@@ -19,6 +19,8 @@ const mediaProcessor = require('./mediaProcessor');
 const pushService = require('./pushService');
 const maintenance = require('./maintenance');
 const ssrRenderer = require('./ssrRenderer');
+const collections = require('./collections');
+const { renderCollectionPage, getIndexableCollectionUrls } = require('./collectionPages');
 const indexNowService = require('../services/indexNowService');
 const { pingWebSubHub } = require('../modules/hyperfokus/seoEngine');
 
@@ -682,6 +684,22 @@ self.addEventListener('notificationclick', function(event) {
   </url>`;
     }
 
+    // Coleções temáticas: só as que têm item real, com o par PT/EN em hreflang.
+    for (const c of getIndexableCollectionUrls()) {
+      for (const loc of [c.pt, c.en]) {
+        urls += `
+  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="${escapeXml(c.pt)}" />
+    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(c.en)}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(c.pt)}" />
+    <lastmod>${escapeXml(hubLastMod)}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>`;
+      }
+    }
+
     for (const p of posts) {
       urls += `
   <url>
@@ -693,7 +711,7 @@ self.addEventListener('notificationclick', function(event) {
     }
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}
 </urlset>`;
 
     res.setHeader('Content-Type', 'application/xml; charset=UTF-8');
@@ -747,6 +765,26 @@ self.addEventListener('notificationclick', function(event) {
     res.setHeader('Cache-Control', 'public, max-age=300');
     return res.send(html);
   });
+
+  // Coleções temáticas (PT em /achadinhos/colecao, EN em /en/achadinhos/collections).
+  const sendCollection = (req, res, lang) => {
+    const collection = collections.findCollectionBySlug(String(req.params.colSlug || '').trim(), lang);
+    if (!collection) {
+      if (publicDir && fs.existsSync(path.join(publicDir, '404.html'))) {
+        return res.status(404).sendFile(path.join(publicDir, '404.html'));
+      }
+      return res.status(404).send('Coleção não encontrada');
+    }
+    if (req.query.lang) {
+      const target = req.query.lang === 'en' ? 'en' : 'pt';
+      return res.redirect(301, collections.collectionPath(collection, target));
+    }
+    res.setHeader('Content-Type', 'text/html; charset=UTF-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.send(renderCollectionPage(collection, { lang }));
+  };
+  router.get('/achadinhos/colecao/:colSlug', (req, res) => sendCollection(req, res, 'pt'));
+  router.get('/en/achadinhos/collections/:colSlug', (req, res) => sendCollection(req, res, 'en'));
 
   router.get('/achadinhos/:slug', (req, res) => {
     const slug = String(req.params.slug || '').trim();

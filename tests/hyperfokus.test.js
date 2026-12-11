@@ -1511,10 +1511,10 @@ console.log('  🧲 24. Validando prévia acima da dobra em /cartao-crise, Disco
   assert.ok(focusHtml.includes('/discord?ref=ferramentas_nd') && focusHtml.includes('utm_source=ferramentas_nd'), 'foco-tdah deve exibir CTA de body doubling no Discord com UTM de origem');
   assert.equal(focusHtml.includes('/discord?ref=foco-tdah'), false, 'foco-tdah sem o ref antigo');
   assert.ok(focusHtml.includes('/cringelandia#ciptea') && focusHtml.includes('/hyperfokus/glossario'), 'foco-tdah deve ligar para CIPTEA e Glossário');
-  // Fase 4: afiliado só com produto do catálogo que case com a dor da página (timer); sem casamento, sem bloco.
-  const { getPracticalPicks } = require('../src/modules/hyperfokus/affiliatePolicy');
-  const timerPicks = getPracticalPicks('ferramentas/foco-tdah');
-  assert.equal(focusHtml.includes('data-affiliate-slot'), timerPicks.length > 0, 'foco-tdah: bloco Shopee só quando há timer no catálogo');
+  // Fase 4: Achadinhos só com produto real da coleção Foco e Rotina (2 ou mais); sem isso, sem bloco.
+  const { getCollectionItems } = require('../src/achadinhos/collections');
+  const focusItems = getCollectionItems('foco-rotina-stimming', { sub: 'foco' });
+  assert.equal(focusHtml.includes('data-achadinhos-contextuais'), focusItems.length >= 2, 'foco-tdah: bloco Shopee só com itens reais de foco');
   assert.equal(focusHtml.includes('Kit de foco e conforto sensorial'), false, 'foco-tdah sem a vitrine genérica antiga');
 
   const glossaryHtml = renderGlossaryHubPage();

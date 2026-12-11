@@ -6,7 +6,7 @@
  * 4. /hyperfokus/ferramentas/foco-tdah           — Timer Foco TDAH + Ruído Marrom/Rosa + Destravador em 3 Passos
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
-const { renderPracticalPicks } = require('./affiliatePolicy');
+const { renderAchadinhosContextuais } = require('../../achadinhos/contextual');
 const { contextualInviteHref } = require('../../utils/contextualInvite');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
@@ -228,6 +228,7 @@ function renderToolsHubPage() {
         <p style="color:#cbd5e1; margin:0 0 12px;">Na Cringelândia tem sala de foco em call muda (body doubling) e gente que entende sobrecarga sem julgamento.</p>
         <a class="btn btn-ghost" href="${escapeHtml(contextualInviteHref('ferramentas_nd'))}" target="_blank" rel="noopener noreferrer">💜 Entrar na Cringelândia (Discord 13+)</a>
       </section>
+      ${renderAchadinhosContextuais({ page: 'ferramentas', path: '/hyperfokus/ferramentas' })}
     `,
   });
 }
@@ -719,7 +720,7 @@ function renderAdhdFocusTool() {
         <a class="btn btn-ghost" href="/hyperfokus/ferramentas/cartao-crise">🪪 Cartão de Crise PNG</a>
       </div>
     </section>
-    ${renderPracticalPicks('ferramentas/foco-tdah')}
+    ${renderAchadinhosContextuais({ page: 'ferramentas/foco-tdah', path: '/hyperfokus/ferramentas/foco-tdah' })}
   `;
 
   const extraScript = `

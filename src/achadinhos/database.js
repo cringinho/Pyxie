@@ -857,11 +857,26 @@ function getStatusSummary({ now = new Date() } = {}) {
   };
 }
 
+/** Quantos dos mais clicados a sentinela confere em toda varredura, antes do rodízio do resto. */
+const SENTINEL_TOP_CLICKED = 20;
+
 function listActivePostsForSentinel(limit = 200) {
   const db = getDb();
+  // Os mais clicados entram sempre primeiro (link quebrado ali custa mais); o resto segue em rodízio,
+  // do que está há mais tempo sem conferência para o mais recente.
   return db
-    .prepare("SELECT * FROM posts WHERE status = 'active' ORDER BY COALESCE(last_checked_at, '') ASC, id ASC LIMIT ?")
-    .all(limit)
+    .prepare(`
+      SELECT * FROM posts
+      WHERE status = 'active'
+      ORDER BY
+        CASE WHEN id IN (
+          SELECT id FROM posts WHERE status = 'active' AND clicks_count > 0
+          ORDER BY clicks_count DESC, id ASC LIMIT ?
+        ) THEN 0 ELSE 1 END ASC,
+        COALESCE(last_checked_at, '') ASC,
+        id ASC
+      LIMIT ?`)
+    .all(SENTINEL_TOP_CLICKED, limit)
     .map(hydratePost);
 }
 

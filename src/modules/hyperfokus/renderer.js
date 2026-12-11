@@ -1605,7 +1605,7 @@ function renderHomePage({ articles = [], total = 0, page = 1, totalPages = 1, ac
   const devsHref = isEn ? '/devs' : '/devs/pt';
   const museumHref = isEn ? '/en/museum' : '/museu';
 
-  // Plano de SEO, Fase 4: afiliado só em página de dor prática (ver affiliatePolicy.js); o portal não tem.
+  // Plano de SEO, Fase 4: afiliado só em página de dor prática (ver src/achadinhos/contextual.js); o portal não tem.
   const shopeeProducts = [];
   const shopeeAngle = getShopeeAngle(activeTag ? [activeTag] : ['neurodivergencia'], isEn);
 

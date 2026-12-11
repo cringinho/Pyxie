@@ -24,23 +24,69 @@ const root = path.join(__dirname, '..');
     console.log('  ✅ 1. Convites contextuais com UTM por origem.');
   }
 
-  // 2. Afiliados só em página de dor prática, só com produto que case com a dor.
+  // 2. Achadinhos: coleções, bloco contextual com blacklist, micro-review e rastreio GA4.
   {
-    const { isAffiliateAllowed, getPracticalPicks, renderPracticalPicks, AFFILIATE_SLOTS } = require('../src/modules/hyperfokus/affiliatePolicy');
-    assert.deepStrictEqual(Object.keys(AFFILIATE_SLOTS).sort(), [
-      'ferramentas/foco-tdah', 'glossario/hipersensibilidade-auditiva', 'glossario/meltdown', 'glossario/stimming',
+    const collections = require('../src/achadinhos/collections');
+    const { PAGE_SLOTS, isBlockedPath, renderAchadinhosContextuais } = require('../src/achadinhos/contextual');
+    const { renderCollectionPage } = require('../src/achadinhos/collectionPages');
+    assert.deepStrictEqual(Object.keys(PAGE_SLOTS).sort(), [
+      'ferramentas', 'ferramentas/foco-tdah', 'glossario/hipersensibilidade-auditiva', 'glossario/meltdown', 'glossario/stimming', 'tarot/carta',
     ]);
-    for (const banned of ['devs/pt', 'mascaramento-adolescencia-genero-identidade', 'glossario/ciptea', 'ferramentas/cartao-crise', 'cringelandia']) {
-      assert.equal(isAffiliateAllowed(banned), false, `${banned}: sem afiliado`);
-      assert.equal(renderPracticalPicks(banned), '', `${banned}: bloco vazio`);
+    for (const p of ['/devs/pt', '/en/devs', '/privacidade', '/privacy', '/termos', '/hyperfokus/mascaramento-adolescencia-genero-identidade-x']) {
+      assert.equal(isBlockedPath(p), true, `${p}: blacklist`);
     }
-    for (const key of Object.keys(AFFILIATE_SLOTS)) {
-      const picks = getPracticalPicks(key);
-      const html = renderPracticalPicks(key);
-      assert.equal(html === '', picks.length === 0, `${key}: bloco só existe com produto que casa`);
-      if (html) assert.ok(html.includes('rel="sponsored nofollow noopener noreferrer"'), `${key}: link patrocinado marcado`);
+    assert.equal(isBlockedPath('/hyperfokus/glossario/stimming'), false);
+
+    // Posts do formato real do banco (fixture de teste), para exercitar a renderização.
+    const base = (id, slug, name, extra = {}) => ({
+      id, slug, name, status: 'active', linkStatus: 'ok', affiliateUrl: 'https://s.shopee.com.br/x', tags: [],
+      currentPrice: 20 + id, clicksCount: id, thumbPath: `/media/${slug}.webp`, categorySlug: 'casa',
+      whoShouldBuy: 'Quem precisa disso. Mais texto.', verdict: 'Vale pelo preço. Detalhe.', cons: ['Bateria curta'], ...extra,
+    });
+    collections.setPostsProvider(() => [
+      base(1, 'abajur-led-recarregavel-retratil-vale-a-pena', 'Abajur LED'),
+      base(2, 'fio-de-fada-led-2m-branco-quente-vale-a-pena', 'Fio de fada'),
+      base(3, 'vela-led-eletronica-efeito-chama-vale-a-pena', 'Vela LED'),
+      base(4, 'pisca-pisca-natal', 'Pisca Pisca Natal Branco Quente'),
+      base(5, 'timer-visual-60', 'Timer Visual 60 minutos'),
+      base(6, 'fidget-pop-it', 'Fidget Pop It silencioso', { cons: [] }),
+      base(7, 'abafador-quebrado', 'Abafador de ruído', { status: 'broken', linkStatus: 'broken' }),
+    ]);
+    try {
+      const sens = collections.getCollectionItems('alivio-sensorial');
+      assert.deepStrictEqual(sens.map((i) => i.post.id), [3, 2, 1], 'sensorial: só a curadoria, mais clicados primeiro, sem pisca-pisca nem item quebrado');
+      assert.equal(sens[0].reviewLang, 'pt');
+      assert.equal(collections.getCollectionItems('alivio-sensorial', { lang: 'en' })[0].reviewLang, 'en', 'curadoria tem review em EN');
+      const foco = collections.getCollectionItems('foco-rotina-stimming');
+      assert.deepStrictEqual(foco.map((i) => i.post.id), [5], 'fidget sem ponto de atenção não entra (review incompleta)');
+      assert.equal(foco[0].review.forWho, 'Quem precisa disso.');
+
+      const hiper = renderAchadinhosContextuais({ page: 'glossario/hipersensibilidade-auditiva', path: '/hyperfokus/glossario/hipersensibilidade-auditiva' });
+      assert.equal((hiper.match(/class="achc-item"/g) || []).length, 3, 'bloco com 3 itens');
+      for (const must of ['rel="sponsored nofollow noopener"', 'data-achadinho="1"', 'data-categoria="sensorial"', 'data-origem="glossario"', 'Para quem ajuda', 'Por que entrou na curadoria', 'Ponto de atenção', 'Publi:', '/achadinhos/colecao/alivio-sensorial', '/js/achadinhos-track.js']) {
+        assert.ok(hiper.includes(must), `bloco contextual: ${must}`);
+      }
+      assert.equal(renderAchadinhosContextuais({ page: 'glossario/hipersensibilidade-auditiva', path: '/devs/pt' }), '', 'blacklist vence o espaço');
+      assert.equal(renderAchadinhosContextuais({ page: 'ferramentas/foco-tdah' }), '', 'com 1 item só, sem bloco (mínimo 2)');
+      assert.equal(renderAchadinhosContextuais({ page: 'tarot/carta', lang: 'en' }), '', 'tarot: bloco só nas cartas em PT');
+
+      const ptPage = renderCollectionPage(collections.getCollection('alivio-sensorial'), { lang: 'pt' });
+      const enPage = renderCollectionPage(collections.getCollection('alivio-sensorial'), { lang: 'en' });
+      for (const [html, canon] of [[ptPage, '/achadinhos/colecao/alivio-sensorial'], [enPage, '/en/achadinhos/collections/sensory-relief']]) {
+        assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, 'coleção: um H1');
+        assert.ok(html.includes(`rel="canonical" href="https://pyxie.com.br${canon}"`), `coleção: canonical ${canon}`);
+        assert.ok(html.includes('hreflang="pt-BR"') && html.includes('hreflang="en"') && html.includes('hreflang="x-default" href="https://pyxie.com.br/achadinhos/colecao/alivio-sensorial"'), 'coleção: trio hreflang');
+        assert.ok(html.includes('content="index, follow'), 'coleção com item é indexável');
+        assert.ok(html.includes('"CollectionPage"') && html.includes('"ItemList"'), 'coleção: JSON-LD');
+        assert.ok(!/<img(?![^>]*alt="[^"]+")[^>]*>/.test(html), 'coleção: toda imagem com alt');
+      }
+      assert.ok(enPage.includes('Who it helps') && enPage.includes('<html lang="en">'), 'coleção EN traduzida');
+      const tarotPage = renderCollectionPage(collections.getCollection('tarot-bem-estar'), { lang: 'pt' });
+      assert.ok(tarotPage.includes('content="noindex, follow"') && tarotPage.includes('Coleção em curadoria'), 'coleção vazia: noindex e aviso honesto');
+    } finally {
+      collections.setPostsProvider(null);
     }
-    console.log('  ✅ 2. Afiliados restritos a abafador, fidget e timer nas páginas certas.');
+    console.log('  ✅ 2. Achadinhos: coleções PT/EN, bloco contextual com blacklist e rastreio GA4.');
   }
 
   // 3. Glossário: resposta direta, sintomas/alívio, CIPTEA passo a passo e malha de links.

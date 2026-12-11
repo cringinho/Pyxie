@@ -6,6 +6,12 @@
  */
 const { renderFooter } = require('../utils/siteChrome');
 const { markdownToHtml } = require('../modules/hyperfokus/markdown');
+const { COLLECTIONS, collectionPath, categoriaForPost } = require('./collections');
+
+/** Atributos do link de saída lidos pelo evento GA4 click_achadinho_shopee (public/js/achadinhos-track.js). */
+function trackAttrs(post, origem) {
+  return `data-achadinho="1" data-item-name="${escapeHtml(post.name)}" data-categoria="${escapeHtml(categoriaForPost(post))}" data-origem="${escapeHtml(origem)}"`;
+}
 
 const BASE_URL_DEFAULT = 'https://pyxie.com.br';
 
@@ -685,6 +691,10 @@ function renderShell({ title, description, canonicalUrl, ogImage, ogAlt = '', ar
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+  <script src="/js/consent.js"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-T4CBHKWHH6"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-T4CBHKWHH6');</script>
+  <script src="/js/achadinhos-track.js" defer></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -793,7 +803,7 @@ function renderProductCard(post, idx = 4) {
         </div>
       </div>
       <div class="ach-card-actions">
-        <a href="/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary">Ver oferta na Shopee</a>
+        <a href="/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored nofollow noopener" ${trackAttrs(post, 'vitrine')} class="ach-btn-primary">Ver oferta na Shopee</a>
         <a href="/achadinhos/${escapeHtml(post.slug)}" class="ach-btn-secondary">Análise</a>
       </div>
     </div>
@@ -891,6 +901,12 @@ function renderVitrinePage({
           </section>`
         : ''
     }
+
+    <nav class="ach-filters" aria-label="Coleções temáticas">
+      <div class="ach-chip-list">
+        ${COLLECTIONS.map((c) => `<a href="${collectionPath(c, 'pt')}" class="ach-chip" data-collection="${escapeHtml(c.key)}">${c.emoji} ${escapeHtml(c.name.pt)}</a>`).join('')}
+      </div>
+    </nav>
 
     <section class="ach-filters" aria-label="Filtros da vitrine">
       <div class="ach-chip-list">
@@ -1122,7 +1138,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
                 <td class="ach-cmp-price" data-label="Preço"><span class="ach-cmp-val">${escapeHtml(formatPriceBr(post.currentPrice))}</span></td>
                 <td class="ach-cmp-pro" data-label="Ponto forte"><span class="ach-cmp-val">${escapeHtml(post.pros?.[0] || 'Melhor equilíbrio geral')}</span></td>
                 <td class="ach-cmp-con" data-label="Ponto de atenção"><span class="ach-cmp-val">${escapeHtml(post.cons?.[0] || 'Conferir variação na loja')}</span></td>
-                <td class="ach-cmp-cta"><a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver oferta</a></td>
+                <td class="ach-cmp-cta"><a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored nofollow noopener" ${trackAttrs(post, 'review')} class="ach-btn-secondary">Ver oferta</a></td>
               </tr>
               ${comparisons
                 .map(
@@ -1132,7 +1148,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
                 <td class="ach-cmp-price" data-label="Preço"><span class="ach-cmp-val">${escapeHtml(formatPriceBr(c.price))}</span></td>
                 <td class="ach-cmp-pro" data-label="Ponto forte"><span class="ach-cmp-val">${escapeHtml(c.highlight)}</span></td>
                 <td class="ach-cmp-con" data-label="Ponto de atenção"><span class="ach-cmp-val">${escapeHtml(c.drawback)}</span></td>
-                <td class="ach-cmp-cta"><a href="/go/achado/cmp-${c.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-secondary">Ver opção</a></td>
+                <td class="ach-cmp-cta"><a href="/go/achado/cmp-${c.id}?post=${encodeURIComponent(post.slug)}" target="_blank" rel="sponsored nofollow noopener" data-achadinho="1" data-item-name="${escapeHtml(c.name)}" data-categoria="${escapeHtml(categoriaForPost(post))}" data-origem="review" class="ach-btn-secondary">Ver opção</a></td>
               </tr>`
                 )
                 .join('')}
@@ -1204,7 +1220,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
           </div>
           <button type="button" class="ach-icon-btn" style="margin-top:0.4rem;" data-vote-post="${post.id}" data-vote-type="report_broken">Avisar mudança de preço ou link</button>
         </div>
-        <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary">Conferir preço atual na Shopee</a>
+        <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored nofollow noopener" ${trackAttrs(post, 'review')} class="ach-btn-primary">Conferir preço atual na Shopee</a>
       </section>
 
       ${
@@ -1286,7 +1302,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
 
     <div class="ach-floating-cta" id="ach-floating-cta">
       <div class="ach-float-title">${escapeHtml(post.name)} • <span style="color:#F472B6;">${escapeHtml(formatPriceBr(post.currentPrice))}</span></div>
-      <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored noopener noreferrer" class="ach-btn-primary" style="padding:0.45rem 0.9rem; font-size:0.82rem;">Ver na Shopee</a>
+      <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored nofollow noopener" ${trackAttrs(post, 'review')} class="ach-btn-primary" style="padding:0.45rem 0.9rem; font-size:0.82rem;">Ver na Shopee</a>
       <button type="button" class="ach-float-close" id="ach-float-close" aria-label="Fechar barra">&times;</button>
     </div>
   `;

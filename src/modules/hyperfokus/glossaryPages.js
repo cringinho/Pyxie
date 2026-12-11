@@ -3,7 +3,7 @@
  * 32 termos de alta busca no Brasil com Schema DefinedTerm + FAQPage + malha de links internos.
  */
 const { escapeHtml } = require('../../utils/htmlEscape');
-const { renderPracticalPicks } = require('./affiliatePolicy');
+const { renderAchadinhosContextuais } = require('../../achadinhos/contextual');
 
 const SITE_URL = (process.env.PUBLIC_BASE_URL || 'https://pyxie.com.br').replace(/\/+$/, '');
 
@@ -876,7 +876,7 @@ function renderGlossaryTermPage(slug) {
       </section>
 
       ${meshHtml}
-      ${renderPracticalPicks(`glossario/${item.slug}`)}
+      ${renderAchadinhosContextuais({ page: `glossario/${item.slug}`, path: `/hyperfokus/glossario/${item.slug}` })}
     `,
   });
 }

@@ -6,6 +6,7 @@ const {
   localizeCard,
 } = require('../data/tarotCardsCatalog');
 const { buildCardGuide } = require('./tarotCardGuides');
+const { renderAchadinhosContextuais } = require('../achadinhos/contextual');
 const { contextualInviteHref } = require('../utils/contextualInvite');
 
 /**
@@ -592,6 +593,8 @@ function renderCardPage(baseCard, lang = 'pt') {
           <p>${escapeHtml(guide.advice)}</p>
           <ul class="reflect-list">${guide.reflections.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>
         </section>
+
+        ${renderAchadinhosContextuais({ page: 'tarot/carta', lang, path: `${q}${CARD_PATH}/${card.slug}` })}
 
         <section class="panel faq-list">
           <h2>${escapeHtml(fill(copy.faqTitle, { name }))}</h2>
