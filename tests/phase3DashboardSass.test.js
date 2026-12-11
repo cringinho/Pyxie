@@ -95,7 +95,18 @@ console.log('    ✅ 5. Diretório de servidores e snapshot em tempo real valida
 
 // 6. Testando Visual DB (Carreira Polimórfica, Nível Explicado e Sazonal Cringelândia)
 console.log('  🗄️ 6. Testando Visual DB Explorer com Carreira Polimórfica e Nível Explicado...');
+// Dados próprios do teste: antes ele dependia de o dono estar entre os 15 mais ricos do economy.json
+// da máquina, e no deploy (pasta de dados vazia) falhava e travava a publicação.
+const explorerDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pyxie-dbexplorer-'));
+fs.writeFileSync(path.join(explorerDir, 'economy.json'), JSON.stringify({
+  '214153735281180673': { coins: 10, bank: 0, profession: 'programador', professionLevel: 3 },
+}));
+const previousDataDir = process.env.PYXIE_DATA_DIR;
+process.env.PYXIE_DATA_DIR = explorerDir;
+delete require.cache[require.resolve('../src/services/visualDbExplorer')];
 const visualDbExplorer = require('../src/services/visualDbExplorer');
+if (previousDataDir === undefined) delete process.env.PYXIE_DATA_DIR;
+else process.env.PYXIE_DATA_DIR = previousDataDir;
 const usersData = visualDbExplorer.queryPartition({ partition: 'users' });
 const ownerUser = usersData.records.find((u) => u.id === '214153735281180673');
 assert(ownerUser, 'Registro do dono deve constar na partição users');
