@@ -236,6 +236,8 @@ const GLOSSARY_TERMS = [
   },
   {
     slug: 'audhd',
+    seoTitle: 'AuDHD (AuTDAH): O Que É Ter Autismo e TDAH Juntos',
+    seoDescription: 'O que significa AuDHD (AuTDAH)? Entenda como autismo e TDAH coexistem, os conflitos entre rotina e novidade e estratégias práticas para o dia a dia.',
     term: 'AuDHD (Autismo + TDAH)',
     category: 'Autismo & TDAH',
     short: 'Termo comunitário para pessoas que têm autismo (TEA) e TDAH ao mesmo tempo, vivendo necessidades opostas no mesmo cérebro.',
@@ -280,6 +282,8 @@ const GLOSSARY_TERMS = [
   },
   {
     slug: 'mutismo-situacional',
+    seoTitle: 'Mutismo Situacional no Autismo: O Que É e Como Agir',
+    seoDescription: 'Entenda o mutismo situacional (seletivo) no autismo e na ansiedade: por que a fala trava sob sobrecarga e estratégias práticas de comunicação acessível.',
     term: 'Mutismo Situacional (Perda Temporária de Fala)',
     category: 'Comunicação',
     short: 'Incapacidade temporária de produzir fala verbal sob estresse, sobrecarga ou ansiedade, mesmo sabendo falar normalmente em outros momentos.',

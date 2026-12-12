@@ -89,6 +89,21 @@ for dynamic_file in generated_work_minigames.json quiz_questions.json shopee.jso
   fi
 done
 
+# Dump verificável do PostgreSQL ANTES do pull: o snapshot acima cobre só os JSONs.
+# Sem dump legível, não há deploy (banco primeiro; já houve perda de banco no passado).
+DBURL=$(grep -E '^DATABASE_URL=' .env 2>/dev/null | head -1 | cut -d= -f2- || true)
+if [ -z "${DBURL}" ] || ! command -v pg_dump >/dev/null 2>&1; then
+  log "❌ ERRO CRÍTICO: DATABASE_URL/pg_dump indisponível. Deploy abortado sem tocar no banco."
+  exit 1
+fi
+if ! pg_dump --format=custom --no-owner "${DBURL}" -f "${BACKUP_DIR}/pyxie_db.dump" \
+  || ! pg_restore --list "${BACKUP_DIR}/pyxie_db.dump" >/dev/null; then
+  log "❌ ERRO CRÍTICO: pg_dump/verificação falhou. Deploy abortado sem tocar no banco."
+  exit 1
+fi
+sha256sum "${BACKUP_DIR}/pyxie_db.dump" > "${BACKUP_DIR}/pyxie_db.dump.sha256"
+log "✅ Dump PostgreSQL verificado: ${BACKUP_DIR}/pyxie_db.dump"
+
 log "✅ Backup completo criado em: ${BACKUP_DIR}"
 
 # 5. Guarda arquivos gerados pela IA na VM em local temporário para merge

@@ -30,7 +30,7 @@ const root = path.join(__dirname, '..');
     const { PAGE_SLOTS, isBlockedPath, renderAchadinhosContextuais } = require('../src/achadinhos/contextual');
     const { renderCollectionPage } = require('../src/achadinhos/collectionPages');
     assert.deepStrictEqual(Object.keys(PAGE_SLOTS).sort(), [
-      'ferramentas', 'ferramentas/foco-tdah', 'glossario/hipersensibilidade-auditiva', 'glossario/meltdown', 'glossario/stimming', 'tarot/carta',
+      'ferramentas', 'ferramentas/foco-tdah', 'glossario/body-doubling', 'glossario/hipersensibilidade-auditiva', 'glossario/meltdown', 'glossario/mutismo-situacional', 'glossario/stimming', 'tarot/carta',
     ]);
     for (const p of ['/devs/pt', '/en/devs', '/privacidade', '/privacy', '/termos', '/hyperfokus/mascaramento-adolescencia-genero-identidade-x']) {
       assert.equal(isBlockedPath(p), true, `${p}: blacklist`);

@@ -27,6 +27,14 @@ const PAGE_SLOTS = {
     collection: 'foco-rotina-stimming', sub: 'fidgets', origem: 'glossario',
     title: { pt: '🌀 Achadinhos de Regulação e Fidgets', en: '🌀 Regulation and fidget picks' },
   },
+  'glossario/mutismo-situacional': {
+    collection: 'alivio-sensorial', sub: null, origem: 'glossario',
+    title: { pt: '🎧 Achadinhos de Alívio Sensorial', en: '🎧 Sensory relief picks' },
+  },
+  'glossario/body-doubling': {
+    collection: 'foco-rotina-stimming', sub: 'foco', origem: 'glossario',
+    title: { pt: '⏱️ Achadinhos de Foco e Rotina', en: '⏱️ Focus and routine picks' },
+  },
   ferramentas: {
     collection: 'foco-rotina-stimming', sub: 'foco', origem: 'ferramentas',
     title: { pt: '⏱️ Achadinhos de Foco e Rotina', en: '⏱️ Focus and routine picks' },

@@ -1027,7 +1027,6 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     coverSrc,
     ...(Array.isArray(post.galleryPaths) ? post.galleryPaths.map((g) => withMediaVersion(g, post.updatedAt)) : []),
   ].filter(Boolean);
-  const priceValidUntil = new Date(Date.now() + 14 * 86400 * 1000).toISOString().slice(0, 10);
   const sharePitch = `Olha esse achado que eu vi por ${formatPriceBr(post.currentPrice)}: ${post.editorialTitleH1} — ${canonicalUrl}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(sharePitch)}`;
 
@@ -1038,14 +1037,8 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     image: [post.coverPath ? `${baseUrl}${post.coverPath}` : ogImg],
     description: post.metaDescription,
     brand: post.brand ? { '@type': 'Brand', name: post.brand } : undefined,
-    offers: {
-      '@type': 'Offer',
-      url: `${baseUrl}${goUrl}`,
-      priceCurrency: 'BRL',
-      price: Number(post.currentPrice).toFixed(2),
-      priceValidUntil,
-      availability: 'https://schema.org/InStock',
-    },
+    // Sem `offers`: a Pyxie é afiliada, não lojista — não declara frete, devolução,
+    // estoque nem validade de preço que quem controla é a Shopee/vendedor.
     review: {
       '@type': 'Review',
       name: post.editorialTitleH1,
