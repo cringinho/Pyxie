@@ -32,6 +32,35 @@
     };
   }
 
+  // Privacidade GA4: slug de artigo/glossário ND pode revelar condição de saúde de quem visita.
+  // Antes de qualquer config do gtag/GTM, o page_view sai só com a seção, sem slug, query ou título.
+  function redactedAnalyticsPath(pathname) {
+    var parts = String(pathname || '/').split('/').filter(Boolean);
+    var prefix = '';
+    if (parts[0] === 'en') { prefix = '/en'; parts = parts.slice(1); }
+    if (parts[0] !== 'hyperfokus' || parts.length < 2) return null;
+    if (parts[1] === 'glossario') return prefix + '/hyperfokus/glossario/[redigido]';
+    if (parts[1] === 'ferramentas') return prefix + '/hyperfokus/ferramentas/[redigido]';
+    return prefix + '/hyperfokus/[redigido]';
+  }
+  var redactedPath = null;
+  try { redactedPath = redactedAnalyticsPath(window.location.pathname); } catch (_) {}
+  if (redactedPath) {
+    var redactedLocation = window.location.origin + redactedPath;
+    gtag('set', {
+      page_location: redactedLocation,
+      page_path: redactedPath,
+      page_title: 'Hyperfokus | Pyxie',
+      page_referrer: window.location.origin + '/',
+    });
+    window.dataLayer.push({
+      event: 'pyxie_page_redacted',
+      page_location: redactedLocation,
+      page_path: redactedPath,
+      page_title: 'Hyperfokus | Pyxie',
+    });
+  }
+
   var choice = readChoice();
   var initial = signals(choice === 'granted' ? 'granted' : 'denied');
   initial.functionality_storage = 'granted';
