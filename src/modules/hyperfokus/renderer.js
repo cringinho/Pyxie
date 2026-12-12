@@ -2275,6 +2275,7 @@ function renderArticlePage({ article, lang = 'pt', user = null } = {}) {
       <div class="hf-cringelandia-strip-actions">
         <a href="/discord" target="_blank" rel="noopener noreferrer" class="btn btn-pink" onclick="trackClick('article:discord')">${ico('discord', 15)} ${isEn ? 'Join Discord' : 'Entrar no Discord'}</a>
         <a href="${cringelandiaHref}" class="btn btn-outline" onclick="trackClick('article:cringelandia')">${ico('users', 14)} Cringelândia</a>
+        <a href="/hyperfokus/glossario" class="btn btn-outline" onclick="trackClick('article:glossario')">${ico('book', 14)} ${isEn ? 'ND Glossary (PT-BR)' : 'Glossário ND'}</a>
       </div>
     </section>
 

@@ -75,6 +75,10 @@ const SEO_OVERRIDES = {
     title: 'Queen of Swords: Upright, Reversed (Rx) & Yes/No',
     description: "Queen of Swords upright, reversed (Rx), and Yes or No Tarot meaning: clear boundaries, honest love, independence, and career clarity in Pyxie's guide.",
   },
+  'en:a-estrela': {
+    title: 'The Star Tarot: Meaning, Love, Reversed & Yes/No',
+    description: "Discover The Star tarot card meaning upright and reversed: love, healing, hope, career guidance, and Yes or No answers in Pyxie's interactive guide.",
+  },
   'en:rei-de-paus': {
     title: 'King of Wands Reversed & Upright Tarot Card Meaning',
     description: "Uncover the King of Wands reversed and upright Tarot meaning: impulsiveness, bold leadership, love dynamics, and practical advice on Pyxie's guide.",
