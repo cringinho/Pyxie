@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const articleStore = require('../modules/hyperfokus/articleStore');
 const { markdownToHtml } = require('../modules/hyperfokus/markdown');
@@ -113,8 +114,19 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     return res.send(renderCipteaLaudoAnchorGuide());
   });
 
+  function pulseTokenFile() {
+    const baseDir = process.env.PYXIE_DATA_DIR || path.join(__dirname, '..', '..', 'data');
+    return path.join(baseDir, 'hyperfokus', 'pulse_token.txt');
+  }
+  function currentAgentToken() {
+    try {
+      const fromFile = fs.readFileSync(pulseTokenFile(), 'utf8').trim();
+      if (fromFile) return fromFile;
+    } catch (_) {}
+    return String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
+  }
   function checkAgentAuth(req, res) {
-    const expectedToken = String(process.env.HYPERFOKUS_AGENT_TOKEN || process.env.ADMIN_API_TOKEN || '').trim();
+    const expectedToken = currentAgentToken();
     if (!expectedToken) {
       res.status(503).json({ success: false, error: 'agent_token_not_configured' });
       return false;
@@ -150,6 +162,20 @@ function createHyperfokusRouter({ publicDir, bridge = null } = {}) {
     store.pulses = store.pulses.slice(0, 90);
     writeJsonAtomic(pulseFile, store);
     return res.status(201).json({ success: true, stored: store.pulses.length, receivedAt: entry.receivedAt });
+  });
+
+  // Rotação do token do Pulso: autenticado com o token atual, gera um novo e
+  // devolve uma única vez (HTTPS) para o Apps Script guardar em Propriedades.
+  router.post('/api/seo/pulse/rotate', express.json({ limit: '16kb' }), (req, res) => {
+    if (!checkAgentAuth(req, res)) return;
+    const next = crypto.randomBytes(32).toString('hex');
+    const file = pulseTokenFile();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, next + '\n', { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    try { fs.chmodSync(file, 0o600); } catch (_) {}
+    return res.json({ success: true, token: next });
   });
 
   // 2. Sitemap dedicado do Hyperfokus
