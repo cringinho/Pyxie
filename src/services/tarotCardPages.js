@@ -44,8 +44,8 @@ const SEO_OVERRIDES = {
     description: 'O Sol no Tarot (Arcano XIX): o que significa no amor, o que muda quando sai invertida e se é sim ou não. Respostas rápidas e guia completo da Pyxie.',
   },
   'pt:o-julgamento': {
-    title: 'O Julgamento no Tarot: Amor, Invertida e Sim ou Não',
-    description: 'O Julgamento no Tarot (Arcano XX): significado no amor, a carta invertida e se ela é sim ou não. Respostas rápidas e conselho prático no guia da Pyxie.',
+    title: 'O Julgamento no Tarot: Significado, Amor e Sim/Não | Pyxie',
+    description: 'Descubra o significado da carta O Julgamento no Tarot: interpretações no amor, trabalho, posição invertida e leitura de Sim ou Não no guia da Pyxie.',
   },
   'en:o-sol': {
     title: 'The Sun Tarot: Love, Reversed (Rx) & Yes or No',

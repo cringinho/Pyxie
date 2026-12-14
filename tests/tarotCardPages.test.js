@@ -167,7 +167,7 @@ console.log('  ✅ 6. /py-tarot em inglês nos servidores EN e botão para o sig
 const ctrChecks = [
   ['o-sol', 'en', 'The Sun Tarot: Love, Reversed (Rx) & Yes or No'],
   ['o-sol', 'pt', 'O Sol no Tarot: Amor, Invertida e Sim ou Não'],
-  ['o-julgamento', 'pt', 'O Julgamento no Tarot: Amor, Invertida e Sim ou Não'],
+  ['o-julgamento', 'pt', 'O Julgamento no Tarot: Significado, Amor e Sim/Não | Pyxie'],
   ['a-forca', 'en', 'Strength Tarot: Upright, Reversed (Rx) & Yes or No'],
   ['dez-de-ouros', 'en', 'Ten of Pentacles Tarot Meaning: Wealth, Family & Love'],
   ['oito-de-paus', 'en', 'Eight of Wands: Upright, Reversed (Rx) & Yes or No'],

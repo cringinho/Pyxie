@@ -39,6 +39,10 @@ const PAGE_SLOTS = {
     collection: 'foco-rotina-stimming', sub: 'foco', origem: 'ferramentas',
     title: { pt: '⏱️ Achadinhos de Foco e Rotina', en: '⏱️ Focus and routine picks' },
   },
+  'glossario/rotina-flexivel': {
+    collection: 'foco-rotina-stimming', sub: 'foco', origem: 'glossario',
+    title: { pt: '⏱️ Achadinhos de Foco e Rotina', en: '⏱️ Focus and routine picks' },
+  },
   'ferramentas/foco-tdah': {
     collection: 'foco-rotina-stimming', sub: 'foco', origem: 'ferramentas',
     title: { pt: '⏱️ Achadinhos de Foco e Rotina', en: '⏱️ Focus and routine picks' },

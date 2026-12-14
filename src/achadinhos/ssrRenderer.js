@@ -15,6 +15,14 @@ function trackAttrs(post, origem) {
 
 const BASE_URL_DEFAULT = 'https://pyxie.com.br';
 
+// Overrides de snippet (Pulso Diário SEO 14/12/2026): título/meta para reviews em página 1 com CTR 0.
+const REVIEW_SEO_OVERRIDES = {
+  'garrafa-termica-watersy-500ml-vale-a-pena': {
+    title: 'Garrafa Térmica Watersy 500ml Vale a Pena? Review | Pyxie',
+    description: 'A garrafa térmica Watersy 500ml da Shopee conserva mesmo a temperatura? Veja prós, contras, vedação real e link verificado nos Achadinhos da Pyxie.',
+  },
+};
+
 function getBaseUrl() {
   return String(process.env.PUBLIC_BASE_URL || BASE_URL_DEFAULT).replace(/\/+$/, '');
 }
@@ -1017,7 +1025,9 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
 function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpulsePosts = [] }) {
   const baseUrl = getBaseUrl();
   const canonicalUrl = `${baseUrl}/achadinhos/${post.slug}`;
-  const title = `${post.seoTitle} | Achadinhos da Pyxie`;
+  const seoOverride = REVIEW_SEO_OVERRIDES[post.slug];
+  const title = seoOverride?.title || `${post.seoTitle} | Achadinhos da Pyxie`;
+  const description = seoOverride?.description || post.metaDescription;
   const goUrl = `/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}`;
   const ogImg = post.ogPath
     ? `${baseUrl}${withMediaVersion(post.ogPath, post.updatedAt)}`
@@ -1035,7 +1045,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     '@type': 'Product',
     name: post.name,
     image: [post.coverPath ? `${baseUrl}${post.coverPath}` : ogImg],
-    description: post.metaDescription,
+    description: description,
     brand: post.brand ? { '@type': 'Brand', name: post.brand } : undefined,
     // Sem `offers`: a Pyxie é afiliada, não lojista — não declara frete, devolução,
     // estoque nem validade de preço que quem controla é a Shopee/vendedor.
@@ -1068,7 +1078,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: post.editorialTitleH1,
-    description: post.metaDescription,
+    description: description,
     image: [post.coverPath ? `${baseUrl}${post.coverPath}` : ogImg],
     datePublished: post.publishedAt,
     dateModified: post.updatedAt,
@@ -1302,7 +1312,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
 
   return renderShell({
     title,
-    description: post.metaDescription,
+    description: description,
     canonicalUrl,
     ogImage: ogImg,
     ogAlt: post.editorialTitleH1,
