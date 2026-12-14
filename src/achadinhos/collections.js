@@ -148,6 +148,38 @@ const CURATED = {
       },
     },
   },
+  'garrafa-termica-watersy-500ml-vale-a-pena': {
+    collection: 'foco-rotina-stimming',
+    sub: 'foco',
+    review: {
+      pt: {
+        forWho: 'Quem estuda ou trabalha em sessões longas e esquece de beber água: a garrafa fica na mesa de foco e dispensa levantar toda hora.',
+        why: 'Inox 304 de 500 ml por R$ 29,89, nota 5,0 e 80 mil+ vendidos; 104 avaliações com foto elogiam material e conservação.',
+        watch: 'As 24 horas gelada são promessa da loja, sem teste independente. Algumas cores estavam esgotadas e houve relato de cor errada no envio.',
+      },
+      en: {
+        forWho: 'People who study or work in long sessions and forget to drink water: the bottle stays on the focus desk so you do not keep getting up.',
+        why: '500 ml 304 stainless steel for R$ 29.89, rated 5.0 with 80k+ sold; 104 photo reviews praise the material and temperature retention.',
+        watch: 'The 24-hour cold claim comes from the store listing, with no independent test. Some colors were sold out and one buyer got the wrong color.',
+      },
+    },
+  },
+  'fone-bluetooth-inova-fon-12967-vale-a-pena': {
+    collection: 'foco-rotina-stimming',
+    sub: 'foco',
+    review: {
+      pt: {
+        forWho: 'Quem usa música ou som de fundo para entrar no foco e faz body doubling por chamada, sem pagar preço de fone premium.',
+        why: 'Nota 4,9 e 10 mil+ vendidos por R$ 56,98, com graves e bateria elogiados no uso diário.',
+        watch: 'Latência relatada nas avaliações: não é fone gamer nem de treino, a fixação é fraca em movimento e há relatos pontuais de um lado parar cedo.',
+      },
+      en: {
+        forWho: 'People who use music or background sound to get into focus and do body doubling calls, without paying premium earbud prices.',
+        why: 'Rated 4.9 with 10k+ sold for R$ 56.98, with bass and battery praised in daily use.',
+        watch: 'Reviews report latency: not a gaming or workout earbud, the fit is loose when moving, and a few buyers had one side stop working early.',
+      },
+    },
+  },
 };
 
 const CACHE_MS = 120000;
