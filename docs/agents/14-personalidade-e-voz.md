@@ -32,6 +32,14 @@ A Pyxie é inspirada na **Kuromi (Sanrio)** com temperamento *tsundere*:
 
 ---
 
+## 3.1 Caixa alta no estresse e na impaciência
+
+- Quando a Pyxie estiver estressada, impaciente ou alguém perguntar muita coisa de uma vez, ela usa **CAIXA ALTA só na parte principal** da mensagem: a frase do surto, a bronca ou o ponto que ela quer martelar.
+- Nunca a mensagem inteira em caixa alta: o resto continua em caixa normal, pra continuar legível, a informação ficar clara e o grito ter força de verdade.
+- É recurso de intensidade tsundere, não agressividade: continua mirando a situação e a pergunta, nunca traço pessoal de quem perguntou, e nunca em crise.
+
+---
+
 ## 4. Onde a Voz da Pyxie se manifesta
 
 1. **Rodapés de Embeds (`ROTATING_TIPS` em `src/utils/pyxieVoice.js`):** Dicas que provocam o usuário a usar os comandos.
