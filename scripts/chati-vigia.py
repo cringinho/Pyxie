@@ -14,8 +14,9 @@ def token():
 
 def main():
     after = sys.argv[1]
+    channel = sys.argv[2] if len(sys.argv) > 2 else CHANNEL
     req = urllib.request.Request(
-        f"https://discord.com/api/v10/channels/{CHANNEL}/messages?after={after}&limit=100",
+        f"https://discord.com/api/v10/channels/{channel}/messages?after={after}&limit=100",
         headers={"Authorization": f"Bot {token()}", "User-Agent": "PyxieVigia/1.0"},
     )
     msgs = json.load(urllib.request.urlopen(req, timeout=20))
@@ -31,8 +32,8 @@ def main():
         question = ("?" in content and any(k in content for k in KEYWORDS)) or "pyxie" in content
         crisis = any(k in content for k in ["suicid", "me matar", "quero morrer", "autoles"])
         if mentioned or replied_bot or question or crisis:
-            candidates.append({"id": m["id"], "user": author.get("username"), "crisis": crisis})
-    print(json.dumps({"count": len(candidates), "candidates": candidates,
+            candidates.append({"id": m["id"], "user": author.get("username"), "crisis": crisis, "channel": channel})
+    print(json.dumps({"count": len(candidates), "candidates": candidates, "channel": channel,
                       "last_id": msgs[-1]["id"] if msgs else after}))
 
 if __name__ == "__main__":
