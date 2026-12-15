@@ -78,7 +78,8 @@ def ingest(per_channel=200):
         return agg.setdefault(uid, dict(username=username, display=display, messages=0,
             questions=0, mentions=0, emojis=0, total_len=0, channels=Counter(),
             hours=Counter(), words=Counter(), first=None, last=None,
-            interacts=Counter(), reactions=Counter(), replies=0))
+            interacts=Counter(), reactions=Counter(), replies=0,
+            roles=Counter(), links=0, attachments=0, laughs=0, caps=0))
     channels = [ch for ch in api(f"/guilds/{GUILD}/channels", token) if ch.get("type") in (0, 5)]
     fetched = 0
     for ch in channels:
@@ -115,6 +116,14 @@ def ingest(per_channel=200):
                         s["interacts"][u.get("username") or u["id"]] += 1
                 for r in m.get("reactions", []):
                     s["reactions"][(r.get("emoji") or {}).get("name") or "?"] += r.get("count", 1)
+                for role in (m.get("member") or {}).get("roles", []):
+                    s["roles"][role] += 1
+                if "http://" in content or "https://" in content: s["links"] += 1
+                s["attachments"] += len(m.get("attachments", []))
+                if re.search(r"k{3,}|rs{2,}|haha", content.lower()): s["laughs"] += 1
+                letters = [ch for ch in content if ch.isalpha()]
+                if len(letters) >= 8 and sum(ch.isupper() for ch in letters) / len(letters) > 0.7:
+                    s["caps"] += 1
                 iso = ts.isoformat(timespec="seconds")
                 s["first"] = min(s["first"] or iso, iso); s["last"] = max(s["last"] or iso, iso)
             before = msgs[-1]["id"]; got += len(msgs)
@@ -156,6 +165,11 @@ def ingest(per_channel=200):
                    f"{', interage com ' + ', '.join(top_inter) if top_inter else ''}"
                    f"{', respondeu ' + str(s['replies']) + ' vezes' if s['replies'] else ''}"
                    f"{', reacoes recebidas ' + ', '.join(top_react) if top_react else ''}"
+                   f"{', ri nas mensagens ' + str(s['laughs']) + ' vezes' if s['laughs'] else ''}"
+                   f"{', manda link ' + str(s['links']) + ' vezes' if s['links'] else ''}"
+                   f"{', manda anexo ' + str(s['attachments']) + ' vezes' if s['attachments'] else ''}"
+                   f"{', grita em caixa alta ' + str(s['caps']) + ' vezes' if s['caps'] else ''}"
+                   f"{', cargos ' + str(len(s['roles'])) if s['roles'] else ''}"
                    f"{', participa do Natal 2026' if e.get('natal_2026') else ''}.")
         c.execute("""INSERT INTO users(user_id,username,display_name,first_seen,last_seen,messages,
           questions,mentions_bot,emoji_count,avg_len,channels,hours,top_words,economy,events,summary,updated_at)
@@ -175,6 +189,12 @@ def ingest(per_channel=200):
     c.execute("INSERT OR REPLACE INTO meta VALUES('last_ingest',?)", (now(),))
     c.execute("INSERT OR REPLACE INTO meta VALUES('last_fetched',?)", (str(fetched),))
     c.commit()
+    # espaco minimo sem cortar frase nem palavra: otimiza indice de busca e compacta o arquivo
+    try:
+        c.execute("INSERT INTO notes_fts(notes_fts) VALUES('optimize')")
+        c.commit(); c.execute("VACUUM"); c.commit()
+    except Exception:
+        pass
     print(json.dumps({"usuarios": len(agg), "mensagens_analisadas": fetched,
                       "canais": len(channels), "db": str(DB)}, ensure_ascii=False))
 
