@@ -77,7 +77,8 @@ def ingest(per_channel=200):
     def slot(uid, username, display):
         return agg.setdefault(uid, dict(username=username, display=display, messages=0,
             questions=0, mentions=0, emojis=0, total_len=0, channels=Counter(),
-            hours=Counter(), words=Counter(), first=None, last=None))
+            hours=Counter(), words=Counter(), first=None, last=None,
+            interacts=Counter(), reactions=Counter(), replies=0))
     channels = [ch for ch in api(f"/guilds/{GUILD}/channels", token) if ch.get("type") in (0, 5)]
     fetched = 0
     for ch in channels:
@@ -105,6 +106,15 @@ def ingest(per_channel=200):
                 if BOT_ID in content or any(u["id"] == BOT_ID for u in m.get("mentions", [])): s["mentions"] += 1
                 s["emojis"] += len(re.findall(r"<a?:\w+:\d+>", content))
                 s["words"].update(words(content))
+                ref = (m.get("referenced_message") or {}).get("author") or {}
+                if ref.get("id") and ref["id"] != a["id"]:
+                    s["replies"] += 1
+                    s["interacts"][ref.get("username") or ref["id"]] += 1
+                for u in m.get("mentions", []):
+                    if u["id"] != a["id"] and not u.get("bot"):
+                        s["interacts"][u.get("username") or u["id"]] += 1
+                for r in m.get("reactions", []):
+                    s["reactions"][(r.get("emoji") or {}).get("name") or "?"] += r.get("count", 1)
                 iso = ts.isoformat(timespec="seconds")
                 s["first"] = min(s["first"] or iso, iso); s["last"] = max(s["last"] or iso, iso)
             before = msgs[-1]["id"]; got += len(msgs)
@@ -135,12 +145,17 @@ def ingest(per_channel=200):
         top_words = [w for w, _ in s["words"].most_common(12)]
         top_channels = [k for k, _ in s["channels"].most_common(3)]
         top_hours = [k for k, _ in s["hours"].most_common(3)]
+        top_inter = [k for k, _ in s["interacts"].most_common(4)]
+        top_react = [k for k, _ in s["reactions"].most_common(4)]
         e = extra.get(uid, {})
         summary = (f"{s['display']} (@{s['username']}): {s['messages']} mensagens recentes"
                    f"{', canais ' + ', '.join(top_channels) if top_channels else ''}"
                    f"{', horarios ' + '/'.join(top_hours) + 'h' if top_hours else ''}"
                    f"{', palavras ' + ', '.join(top_words[:8]) if top_words else ''}"
                    f"{', profissao ' + str(e['economy'].get('profession')) if e.get('economy', {}).get('profession') else ''}"
+                   f"{', interage com ' + ', '.join(top_inter) if top_inter else ''}"
+                   f"{', respondeu ' + str(s['replies']) + ' vezes' if s['replies'] else ''}"
+                   f"{', reacoes recebidas ' + ', '.join(top_react) if top_react else ''}"
                    f"{', participa do Natal 2026' if e.get('natal_2026') else ''}.")
         c.execute("""INSERT INTO users(user_id,username,display_name,first_seen,last_seen,messages,
           questions,mentions_bot,emoji_count,avg_len,channels,hours,top_words,economy,events,summary,updated_at)
