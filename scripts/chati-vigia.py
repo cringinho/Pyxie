@@ -28,7 +28,7 @@ def main():
         content = (m.get("content") or "").lower()
         mentioned = any(u.get("id") == BOT for u in m.get("mentions", []))
         replied_bot = (m.get("referenced_message") or {}).get("author", {}).get("id") == BOT
-        question = "?" in content and any(k in content for k in KEYWORDS)
+        question = ("?" in content and any(k in content for k in KEYWORDS)) or "pyxie" in content
         crisis = any(k in content for k in ["suicid", "me matar", "quero morrer", "autoles"])
         if mentioned or replied_bot or question or crisis:
             candidates.append({"id": m["id"], "user": author.get("username"), "crisis": crisis})
