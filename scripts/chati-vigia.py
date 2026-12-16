@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Vigia barato do #chati: sem modelo, só detecção. Imprime JSON de candidatos."""
-import json, os, re, sys, urllib.request
+"""Vigia barato: deteccao sem modelo, varios canais numa chamada so.
+Mensagem vaga (so nome/oi/emoji) recebe reacao de olhinho direto aqui,
+sem acordar agente. So candidato concreto ou crise sobe pro plantao."""
+import json, re, sys, urllib.parse, urllib.request
 
 BOT = "1543650200718155897"
-CHANNEL = "1453890870288973825"
-KEYWORDS = ["passaporte", "moedinha", "moedinhas", "natal", "cupom", "bilhete", "sorteio", "pyxie", "comando", "daily", "tarot", "evento"]
+KEYWORDS = ["passaporte", "moedinha", "moedinhas", "natal", "cupom", "bilhete",
+            "sorteio", "pyxie", "comando", "daily", "tarot", "evento"]
+VAGUE = re.compile(r"^[\s@<>\d!pyxieoiolae.,!?👀💜👾✨🥺😭💀🙃]*$", re.I)
 
 def token():
     for line in open("/home/pyxie/kuromi/.env", encoding="utf-8", errors="ignore"):
@@ -12,16 +15,16 @@ def token():
             return line.split("=", 1)[1].strip().strip('"').strip("'")
     raise SystemExit("sem token")
 
-def main():
-    after = sys.argv[1]
-    channel = sys.argv[2] if len(sys.argv) > 2 else CHANNEL
-    req = urllib.request.Request(
-        f"https://discord.com/api/v10/channels/{channel}/messages?after={after}&limit=100",
-        headers={"Authorization": f"Bot {token()}", "User-Agent": "PyxieVigia/1.0"},
-    )
-    msgs = json.load(urllib.request.urlopen(req, timeout=20))
+def api(path, tok, method="GET"):
+    req = urllib.request.Request("https://discord.com/api/v10" + path, method=method,
+        headers={"Authorization": f"Bot {tok}", "User-Agent": "PyxieVigia/2.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r) if method == "GET" else r.status
+
+def check(after, channel, tok):
+    msgs = api(f"/channels/{channel}/messages?after={after}&limit=100", tok)
     msgs.sort(key=lambda m: int(m["id"]))
-    candidates = []
+    candidates, reacted = [], []
     for m in msgs:
         author = m.get("author", {})
         if author.get("bot"):
@@ -31,10 +34,29 @@ def main():
         replied_bot = (m.get("referenced_message") or {}).get("author", {}).get("id") == BOT
         question = ("?" in content and any(k in content for k in KEYWORDS)) or "pyxie" in content
         crisis = any(k in content for k in ["suicid", "me matar", "quero morrer", "autoles"])
-        if mentioned or replied_bot or question or crisis:
-            candidates.append({"id": m["id"], "user": author.get("username"), "crisis": crisis, "channel": channel})
-    print(json.dumps({"count": len(candidates), "candidates": candidates, "channel": channel,
-                      "last_id": msgs[-1]["id"] if msgs else after}))
+        if not (mentioned or replied_bot or question or crisis):
+            continue
+        clean = re.sub(r"<@!?\d+>", "", content).strip()
+        if not crisis and len(clean) <= 12 and VAGUE.match(clean or "pyxie"):
+            try:
+                api(f"/channels/{channel}/messages/{m['id']}/reactions/"
+                    + urllib.parse.quote("👀") + "/@me", tok, method="PUT")
+                reacted.append(m["id"])
+                continue
+            except Exception:
+                pass
+        candidates.append({"id": m["id"], "user": author.get("username"),
+                           "crisis": crisis, "channel": channel})
+    return {"count": len(candidates), "candidates": candidates, "channel": channel,
+            "reacted": reacted, "last_id": msgs[-1]["id"] if msgs else after}
+
+def main():
+    tok = token()
+    out = []
+    for pair in sys.argv[1:]:
+        after, channel = pair.split(":", 1)
+        out.append(check(after, channel, tok))
+    print(json.dumps(out))
 
 if __name__ == "__main__":
     main()
