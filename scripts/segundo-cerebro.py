@@ -6,9 +6,21 @@ do backup diário), quem já interagiu com a Pyxie na Cringelândia: frequência
 canais, horários, comandos/economia/eventos e palavras mais usadas, mais
 notas livres pesquisáveis por índice de texto completo (FTS5/BM25).
 
-Regras: só dados públicos do servidor; nada de DM; nada de inferir atributo
-sensível; qualquer pessoa pode ser apagada com `forget <user_id>`.
+Regras: a repartição pública guarda só dados públicos do servidor; nada de DM
+nela; nada de inferir atributo sensível; qualquer pessoa pode ser apagada com
+`forget <user_id>` (apaga também a repartição privada dela).
+Repartição privada (ordem do Leandro, 17/12/2026): tabelas
+`reparticao_privada`/`reparticao_privada_fts`, dentro do mesmo arquivo, separadas
+da pública. Só entra o que o Leandro autorizar explicitamente (ex.: caderno de
+DM da Yukii, repartição `yukii_dm`). Nenhum caminho público lê a repartição
+privada: `search`, `export-index`, `user`, `top` e o plantão público só leem
+`users`/`notes`/`notes_fts`. Acesso privado só pelos comandos `private-*`.
 Uso: segundo-cerebro.py ingest|stats|top [n]|user <id|nome>|search <termo>|note <user_id> <texto>|forget <user_id>|export-index
+     segundo-cerebro.py private-index <reparticao> <user_id>
+     segundo-cerebro.py private-show <reparticao> <user_id>
+     segundo-cerebro.py private-search <reparticao> <termo>
+     segundo-cerebro.py private-note <reparticao> <user_id> <kind> <texto>
+     segundo-cerebro.py private-forget <reparticao> <user_id>
 """
 import json, os, re, sqlite3, sys, urllib.request
 from collections import Counter
@@ -41,6 +53,11 @@ CREATE TABLE IF NOT EXISTS notes(
   text TEXT, created_at TEXT);
 CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(text, user_id, kind);
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS reparticao_privada(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, reparticao TEXT, user_id TEXT,
+  kind TEXT, text TEXT, created_at TEXT, updated_at TEXT);
+CREATE VIRTUAL TABLE IF NOT EXISTS reparticao_privada_fts
+  USING fts5(text, reparticao, user_id, kind);
 """
 
 def db():
@@ -211,6 +228,8 @@ def main():
             "usuarios": c.execute("SELECT COUNT(*) FROM users").fetchone()[0],
             "com_mensagens": c.execute("SELECT COUNT(*) FROM users WHERE messages>0").fetchone()[0],
             "notas": c.execute("SELECT COUNT(*) FROM notes").fetchone()[0],
+            "reparticoes_privadas": dict(c.execute(
+                "SELECT reparticao, COUNT(*) FROM reparticao_privada GROUP BY reparticao")),
             "meta": dict(c.execute("SELECT key,value FROM meta")),
             "db_kb": round(DB.stat().st_size / 1024) if DB.exists() else 0}, ensure_ascii=False, indent=1))
     elif cmd == "top":
@@ -239,9 +258,41 @@ def main():
         c.commit(); print("nota guardada")
     elif cmd == "forget":
         uid = sys.argv[2]; c = db()
-        for t in ("users", "notes", "notes_fts"):
+        for t in ("users", "notes", "notes_fts", "reparticao_privada", "reparticao_privada_fts"):
             c.execute(f"DELETE FROM {t} WHERE user_id=?", (uid,))
         c.commit(); print("apagado", uid)
+    elif cmd == "private-index":
+        rep, uid = sys.argv[2], sys.argv[3]
+        for r in rows("SELECT kind,text,updated_at FROM reparticao_privada "
+                      "WHERE reparticao=? AND user_id=? AND kind='indice' ORDER BY id", (rep, uid)):
+            print(r["text"])
+    elif cmd == "private-show":
+        rep, uid = sys.argv[2], sys.argv[3]
+        for r in rows("SELECT kind,text,created_at,updated_at FROM reparticao_privada "
+                      "WHERE reparticao=? AND user_id=? ORDER BY id", (rep, uid)):
+            print(f"[{r['kind']}] {r['text']}")
+    elif cmd == "private-search":
+        rep, q = sys.argv[2], " ".join(sys.argv[3:])
+        for r in rows("SELECT text,user_id,kind,bm25(reparticao_privada_fts) AS score "
+                      "FROM reparticao_privada_fts WHERE reparticao_privada_fts MATCH ? "
+                      "AND reparticao=? ORDER BY score LIMIT 20", (q, rep)):
+            print(f"[{r['kind']}] {r['user_id']} {r['text']}")
+    elif cmd == "private-note":
+        rep, uid, kind, text = sys.argv[2], sys.argv[3], sys.argv[4], " ".join(sys.argv[5:])
+        c = db()
+        if kind == "indice":  # indice e unico por reparticao+pessoa: substitui o anterior
+            c.execute("DELETE FROM reparticao_privada WHERE reparticao=? AND user_id=? AND kind='indice'", (rep, uid))
+            c.execute("DELETE FROM reparticao_privada_fts WHERE reparticao=? AND user_id=? AND kind='indice'", (rep, uid))
+        c.execute("INSERT INTO reparticao_privada(reparticao,user_id,kind,text,created_at,updated_at) "
+                  "VALUES(?,?,?,?,?,?)", (rep, uid, kind, text, now(), now()))
+        c.execute("INSERT INTO reparticao_privada_fts(text,reparticao,user_id,kind) VALUES(?,?,?,?)",
+                  (text, rep, uid, kind))
+        c.commit(); print("nota privada guardada", rep, kind)
+    elif cmd == "private-forget":
+        rep, uid = sys.argv[2], sys.argv[3]; c = db()
+        for t in ("reparticao_privada", "reparticao_privada_fts"):
+            c.execute(f"DELETE FROM {t} WHERE reparticao=? AND user_id=?", (rep, uid))
+        c.commit(); print("reparticao privada apagada", rep, uid)
     elif cmd == "export-index":
         out = ["# Segundo cérebro da Pyxie — índice da comunidade", "",
                f"Atualizado: {now()} · busca: `scripts/segundo-cerebro.py search <termo>`", ""]
