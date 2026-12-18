@@ -1832,7 +1832,9 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
   router.get('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
     return res.json({ success: true, nitro: nitroView() });
   });
-  // Mesma fila do bot (processo único): config/limpeza não atropelam operação em curso.
+  // Fila local do painel: duas chamadas do dashboard não se atropelam. O bot é
+  // processo filho e compartilha o arquivo (rename atômico); corrida painel x bot
+  // continua possível numa janela curta — ver auditoria 18/12.
   router.put('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
     await nitroManager.withLock(async () => {
       const state = nitroStore.load();

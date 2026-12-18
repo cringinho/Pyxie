@@ -1252,7 +1252,7 @@ app.get('/api/cringelandia/arte-da-semana', (req, res) => {
 // Letreiro sutil de apoiadores Nitro na página da Cringelândia.
 app.get('/api/cringelandia/nitro-apoiadores', (req, res) => {
   try {
-    const dataPath = path.join(__dirname, 'data', 'cringelandia', 'nitroPerks.json');
+    const dataPath = process.env.NITRO_PERKS_PATH || require('./src/utils/dataDir').dataPath('cringelandia', 'nitroPerks.json');
     let supporters = [];
     if (fs.existsSync(dataPath)) {
       const parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
