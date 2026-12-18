@@ -1363,6 +1363,12 @@
       font-size: 28px;
     }
 
+    .arte-semana { margin-top: 28px; }
+    .arte-semana-card { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; align-items: center; border: 1px solid rgba(230,0,103,.45); border-radius: 18px; padding: 18px; background: rgba(230,0,103,.06); }
+    .arte-semana-card img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 12px; }
+    .arte-semana-card figcaption strong { display: block; font-size: 20px; }
+    .arte-semana-card figcaption span { color: var(--purple-light); font-weight: 700; }
+    @media (max-width: 720px) { .arte-semana-card { grid-template-columns: 1fr; } }
     .fun-title {
       font-size: 19px;
       font-weight: 800;
@@ -2367,6 +2373,20 @@
           </a>
         </article>
       </div>
+      <div id="arteDaSemana" class="arte-semana" hidden>
+        <div class="art-gallery-head">
+          <h3 data-i18n="artweek.title">🎨 Arte da Semana</h3>
+          <a href="/museu" data-i18n="arts.more">Ver tudo no Museu →</a>
+        </div>
+        <figure class="arte-semana-card">
+          <img id="arteSemanaImg" alt="" loading="lazy" />
+          <figcaption>
+            <strong id="arteSemanaAutor"></strong>
+            <span id="arteSemanaVotos"></span>
+            <p data-i18n="artweek.desc">Toda semana a comunidade vota na arte autoral favorita no Discord. A vencedora ganha destaque aqui e 200 Moedinhas. Apuração domingo às 10h.</p>
+          </figcaption>
+        </figure>
+      </div>
       <div id="artGalleryWrap" hidden>
         <div class="art-gallery-head">
           <h3 data-i18n="arts.title">Artes da comunidade</h3>
@@ -2635,6 +2655,8 @@
         'laudo.lead': 'Evite recusas em escolas, concursos ou planos de saúde. Veja o checklist obrigatório e confira o exemplo visual ilustrativo abaixo.',
         'fun.pill': 'Descontração, Amizades & Criatividade',
         'fun.title': 'Diversão Saudável, Discord ao Vivo & Projetos Oficiais',
+        'artweek.title': '🎨 Arte da Semana',
+        'artweek.desc': 'Toda semana a comunidade vota na arte autoral favorita no Discord. A vencedora ganha destaque aqui e 200 Moedinhas. Apuração domingo às 10h.',
         'fun.lead': 'Além de suporte emocional, oferecemos um ambiente leve e acolhedor para fazer amizades, jogar e se divertir com a Pyxie.',
         'nav.join': 'Entrar no Discord',
         'arts.title': 'Artes da comunidade',
@@ -2845,6 +2867,8 @@
         'laudo.lead': 'Prevent rejections in schools, exams, or healthcare plans. Review our mandatory checklist and interactive illustrative report below.',
         'fun.pill': 'Leisure, Friendships & Creativity',
         'fun.title': 'Wholesome Fun, Live Discord & Official Projects',
+        'artweek.title': '🎨 Art of the Week',
+        'artweek.desc': 'Every week the community votes for their favorite original art on Discord. The winner is featured here and earns 200 Moedinhas. Results every Sunday at 10am BRT.',
         'fun.lead': 'Beyond emotional support, we provide an engaging, safe space to build lasting friendships, play minigames, and enjoy life together.',
         'nav.join': 'Join the Discord',
         'arts.title': 'Community art',
@@ -3186,6 +3210,27 @@
       }
     }
 
+
+    // Arte da Semana: destaque da vencedora na página oficial
+    async function loadArteDaSemana() {
+      try {
+        const res = await fetch('/api/cringelandia/arte-da-semana');
+        if (!res.ok) return;
+        const data = await res.json();
+        const w = data && data.success ? data.winner : null;
+        const wrap = document.getElementById('arteDaSemana');
+        if (!w || !w.imageUrl || !wrap) return;
+        const img = document.getElementById('arteSemanaImg');
+        img.src = w.imageUrl;
+        img.alt = 'Arte da Semana de @' + String(w.author || '').replace(/^@+/, '');
+        document.getElementById('arteSemanaAutor').textContent = '@' + String(w.author || '').replace(/^@+/, '');
+        document.getElementById('arteSemanaVotos').textContent = w.votes ? (w.votes + ' votos 🎨') : '';
+        wrap.hidden = false;
+      } catch (err) {
+        console.warn('Arte da Semana indisponível:', err);
+      }
+    }
+
     // Inicialização da Página
     document.addEventListener('DOMContentLoaded', () => {
       const initialLang = detectInitialLang();
@@ -3195,6 +3240,7 @@
       setupMobileAccordions();
       loadDiscordLiveGuild();
       loadCommunityArts();
+      loadArteDaSemana();
     });
   </script>
   <script src="/js/artCredits.js" defer></script>

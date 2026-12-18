@@ -1222,6 +1222,32 @@ app.get('/api/cringelandia/art-samples', (req, res) => {
   }
 });
 
+
+app.get('/api/cringelandia/arte-da-semana', (req, res) => {
+  try {
+    const dataPath = path.join(__dirname, 'data', 'cringelandia', 'seasonalData.json');
+    let winner = null;
+    if (fs.existsSync(dataPath)) {
+      const parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+      const w = parsed?.history?.lastArtWinner || null;
+      if (w) {
+        winner = {
+          author: w.authorName || 'Membro da Cringelândia',
+          votes: w.votes || 0,
+          imageUrl: (w.imageUrl && w.imageUrl.startsWith('/uploads/')) ? w.imageUrl : (w.originalUrl || null),
+          talliedAt: w.talliedAt || null,
+        };
+      }
+    }
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    return res.json({ success: true, winner });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/ranking-sazonal', (req, res) => res.redirect('/cringelandia#arte-da-semana'));
+
 // 3. Painel Administrativo do Proprietário (Restrito ao Snowflake 214153735281180673 e Chave Mestra)
 // O painel antigo mudou para o /dashboard (área global do dono). As APIs /api/admin/* continuam.
 app.get('/admin', (req, res) => res.redirect('/dashboard#/global/health'));

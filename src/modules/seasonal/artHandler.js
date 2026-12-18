@@ -359,6 +359,7 @@ async function handleButtonInteraction(interaction) {
         data.currentWeekArt.push({
           messageId,
           authorId,
+          authorName: interaction.user?.username || pending?.authorName || null,
           channelId: interaction.channelId || interaction.channel?.id || pending?.channelId,
           imageUrl: cachedPublicUrl || `/api/sazonal/art-image/${messageId}`,
           originalUrl: targetImageUrl,
@@ -527,6 +528,7 @@ async function tallyWeeklyArt(client) {
   currentData.history.lastArtWinner = {
     messageId: bestSubmission.messageId,
     authorId: bestSubmission.authorId,
+    authorName: bestSubmission.authorName || null,
     votes: maxVotes,
     imageUrl: bestSubmission.imageUrl,
     originalUrl: bestSubmission.originalUrl,
