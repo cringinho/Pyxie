@@ -62,8 +62,10 @@ console.log('✅ Gestão de saldos atômicos e ranking Top 10 validados com suce
 
 // 3. Teste do Comando /py-infoevento Inativo
 const inactiveView = infoEventoCommand.buildInfoEventoView('some_user', null);
-assert(inactiveView.content && inactiveView.content.includes('Nenhum evento sazonal ativo'), 'Comando /py-infoevento deve responder que está desligado quando active: false');
-console.log('✅ Resposta de evento inativo no /py-infoevento validada.');
+assert(inactiveView.embeds && inactiveView.embeds.length > 0, 'Sem evento sazonal, /py-infoevento deve explicar a Arte da Semana permanente');
+assert(inactiveView.embeds[0].data.title.includes('Arte da Semana'), 'Embed sem evento deve ser o da Arte da Semana');
+assert(inactiveView.embeds[0].data.description.includes('+200'), 'Embed da Arte da Semana deve citar o prêmio de 200');
+console.log('✅ Resposta de evento inativo (Arte da Semana permanente) no /py-infoevento validada.');
 
 // 4. Teste de Ativação (start) e Resposta do /py-infoevento Ativo
 seasonalManager.start();
@@ -182,7 +184,7 @@ artHandler.handleArtSubmission(mockArtMessage, mockClient).then(async (submitted
   assert.equal(tallyResult.votes, 5, 'Deve contar 5 votos excluindo a reação do bot');
 
   const artistBalance = seasonalManager.getSeasonalBalance('artist_user_1');
-  assert.equal(artistBalance, 5, 'Vencedor da arte deve receber +5 moedas sazonais');
+  assert.equal(artistBalance, 200, 'Vencedor da arte deve receber +200 moedas sazonais');
 
   const dataAfterTally = seasonalManager.loadData();
   assert.equal(dataAfterTally.currentWeekArt.length, 0, 'currentWeekArt deve ser esvaziado após apuração');
@@ -240,7 +242,7 @@ artHandler.handleArtSubmission(mockArtMessage, mockClient).then(async (submitted
   // Limpa para os próximos testes
   seasonalManager.saveData({ ...seasonalManager.loadData(), currentWeekArt: [] });
 
-  console.log('✅ Mecânica da Arte da Semana (submissão, votação, prêmio +5, reset e proteção contra artes passadas) validada com sucesso.');
+  console.log('✅ Mecânica da Arte da Semana (submissão, votação, prêmio +200, reset e proteção contra artes passadas) validada com sucesso.');
 
   // 6. Teste de Drop de Baú Anti-Trapaça (dropHandler)
   let dropSentEmbed = null;

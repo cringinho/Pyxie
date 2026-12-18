@@ -210,7 +210,7 @@ async function handleArtSubmission(message, client) {
       `Conta pra mim: **essa arte foi feita por você mesmo(a)?**\n\n` +
       `Se for autoral sua, você gostaria de colocá-la na nossa **Votação de Arte da Semana**?\n\n` +
       `📌 **Como funciona (bem facinho de entender):**\n` +
-      `• Se você clicar em **Sim**, sua arte vai para a nossa galeria no site e o pessoal do servidor poderá votar nela reagindo com 🎨!\n` +
+      `• Se você clicar em **Sim**, sua arte entra na votação e o pessoal do servidor poderá votar nela reagindo com 🎨!\n` +
       `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+${config.artOfWeek?.reward ?? 200} ${config.currencyName || 'moedas'}**!\n` +
       `• Se você clicar em **Não**, tá tudo bem! Sua arte continua aqui no canal pra todo mundo admirar, mas sem entrar na disputa de pontos.\n\n` +
       `O que você prefere fazer?`
@@ -382,17 +382,17 @@ async function handleButtonInteraction(interaction) {
         .setTitle('🎉  ✦  Arte Confirmada na Votação da Semana!')
         .setDescription(
           `Eba, <@${authorId}>! Seu desenho foi registrado com sucesso!\n\n` +
-          `✨ **Sua arte já está concorrendo e aparecendo na nossa [Galeria de Artes no Site](${baseUrl}/ranking-sazonal)!**\n` +
+          `✨ **Sua arte já está concorrendo!** A vencedora da semana aparece no [site da Cringelândia](${baseUrl}/cringelandia#arte-da-semana).\n` +
           `Peça para os seus amigos votarem reagindo com 🎨 na sua publicação acima. Boa sorte! 💜`
         )
         .setFooter({ text: 'A apuração dos votos ocorre todo domingo às 10h BRT!' });
 
       const linkRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-          .setLabel('Ver Galeria no Site')
+          .setLabel('Ver Arte da Semana no Site')
           .setEmoji('🌐')
           .setStyle(ButtonStyle.Link)
-          .setURL(`${baseUrl}/ranking-sazonal`)
+          .setURL(`${baseUrl}/cringelandia#arte-da-semana`)
       );
 
       if (typeof interaction.update === 'function') {
@@ -465,7 +465,7 @@ async function tallyWeeklyArt(client) {
       if (subChannel) {
         const msg = await subChannel.messages.fetch(sub.messageId).catch(() => null);
         if (msg) {
-          const reaction = msg.reactions.cache.find((r) => {
+          const isVoteReaction = (r) => {
             const rName = (r.emoji?.name || '').toLowerCase();
             const rId = String(r.emoji?.id || '');
             if (resolvedArtObj.id && rId === String(resolvedArtObj.id)) return true;
@@ -473,11 +473,14 @@ async function tallyWeeklyArt(client) {
             if (rId === String(artEmojiConfig) || rName === String(artEmojiConfig).toLowerCase()) return true;
             if (rName === '🎨' || rName === '8320_hallowee' || rName === '36577halloween') return true;
             return false;
-          });
-
-          if (reaction) {
-            votes = Math.max(0, reaction.count - (reaction.me ? 1 : 0));
-          }
+          };
+          // Soma todas as reações de voto (🎨 é a oficial; legadas contam junto),
+          // descontando a reação da própria Pyxie em cada uma.
+          const cache = msg.reactions.cache;
+          const reactions = typeof cache.filter === 'function'
+            ? [...cache.filter(isVoteReaction).values()]
+            : [...cache].filter(isVoteReaction);
+          votes = reactions.reduce((sum, r) => sum + Math.max(0, (r.count || 0) - (r.me ? 1 : 0)), 0);
         }
       }
     } catch (err) {
@@ -522,6 +525,13 @@ async function tallyWeeklyArt(client) {
     messageId: bestSubmission.messageId,
   });
 
+  // Se a imagem ainda não está em disco, tenta baixar de novo agora: o destaque do
+  // site não pode depender da URL assinada do Discord, que expira.
+  if (!String(bestSubmission.imageUrl || '').startsWith('/uploads/') && bestSubmission.originalUrl) {
+    const cached = await cacheArtImage(bestSubmission.originalUrl, bestSubmission.messageId).catch(() => null);
+    if (cached) bestSubmission.imageUrl = cached;
+  }
+
   // Salva vencedor histórico para exibição permanente na galeria do site sem sobrescrever o saldo recém-adicionado
   const currentData = loadData();
   currentData.history = currentData.history || {};
@@ -554,7 +564,7 @@ async function tallyWeeklyArt(client) {
       .setTitle('🎨 ARTE DA SEMANA DEFINIDA!')
       .setDescription(
         `${descText}\n\n**Total de Votos:** ${maxVotes} 🗳️\n\n` +
-        `🌐 **Galeria Oficial:** [Confira as obras de destaque da semana no site!](${baseUrl}/ranking-sazonal)`
+        `🌐 **Destaque Oficial:** [Confira a arte vencedora no site!](${baseUrl}/cringelandia#arte-da-semana)`
       )
       .setImage(bestSubmission.originalUrl || bestSubmission.imageUrl)
       .setFooter({ text: config.templates?.dropEmbedFooter || 'Dica: Use /py-infoevento para entender a pontuação e prazos!' })
@@ -562,10 +572,10 @@ async function tallyWeeklyArt(client) {
 
     const winnerRow = new ActionRowBuilder().addComponents(
       new ButtonBuilder()
-        .setLabel('🏆 Ver Galeria & Placar Web')
+        .setLabel('🏆 Ver Arte da Semana no Site')
         .setEmoji('🌐')
         .setStyle(ButtonStyle.Link)
-        .setURL(`${baseUrl}/ranking-sazonal`)
+        .setURL(`${baseUrl}/cringelandia#arte-da-semana`)
     );
 
     await channel.send({

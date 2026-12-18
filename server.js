@@ -1234,7 +1234,9 @@ app.get('/api/cringelandia/arte-da-semana', (req, res) => {
         winner = {
           author: w.authorName || 'Membro da Cringelândia',
           votes: w.votes || 0,
-          imageUrl: (w.imageUrl && w.imageUrl.startsWith('/uploads/')) ? w.imageUrl : (w.originalUrl || null),
+          imageUrl: (w.imageUrl && (w.imageUrl.startsWith('/uploads/') || w.imageUrl.startsWith('/api/')))
+            ? w.imageUrl
+            : (w.messageId ? `/api/sazonal/art-image/${w.messageId}` : (w.originalUrl || null)),
           talliedAt: w.talliedAt || null,
         };
       }

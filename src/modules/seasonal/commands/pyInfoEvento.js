@@ -8,6 +8,7 @@ const {
 } = require('discord.js');
 const {
   isSeasonalActive,
+  isArtOfWeekActive,
   loadConfig,
   getSeasonalBalance,
   resolveSeasonalEmoji,
@@ -15,6 +16,34 @@ const {
 
 function buildInfoEventoView(userId, client) {
   if (!isSeasonalActive()) {
+    // A Arte da Semana é permanente: sem evento sazonal, o comando explica ela
+    // em vez de fingir que não está acontecendo nada.
+    if (isArtOfWeekActive()) {
+      const config = loadConfig();
+      const artChannelMention = config.channels?.artChannelId ? `<#${config.channels.artChannelId}>` : '`#canal-de-artes`';
+      const reward = Number(config.artOfWeek?.reward ?? 200);
+      const currencyName = config.currencyName || 'Moedinhas';
+      const baseUrl = process.env.PANEL_PUBLIC_URL || 'https://pyxie.com.br';
+      const embed = new EmbedBuilder()
+        .setColor('#a855f7')
+        .setTitle('🎨  ✦  Arte da Semana na Cringelândia')
+        .setDescription(
+          'Nenhum evento sazonal ativo no momento, mas a **Arte da Semana** é permanente e segue valendo.\n\n' +
+          `• Poste **1 arte autoral por mensagem** em ${artChannelMention} e confirme no botão que a Pyxie manda.\n` +
+          '• O pessoal vota reagindo com 🎨 na sua publicação.\n' +
+          `• Todo **domingo às 10h BRT** a arte mais votada vence e ganha **+${reward} ${currencyName}**.`
+        )
+        .setFooter({ text: 'A vencedora da semana aparece em pyxie.com.br/cringelandia#arte-da-semana' })
+        .setTimestamp();
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel('🏆 Ver Arte da Semana no Site')
+          .setEmoji('🌐')
+          .setStyle(ButtonStyle.Link)
+          .setURL(`${baseUrl}/cringelandia#arte-da-semana`)
+      );
+      return { embeds: [embed], components: [row] };
+    }
     return {
       content: 'Nenhum evento sazonal ativo no momento na Cringelândia. Volte mais tarde, desocupado.',
       embeds: [],
