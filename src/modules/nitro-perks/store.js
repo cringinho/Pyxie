@@ -1,0 +1,245 @@
+// Vantagens Nitro: estado e regras puras (testáveis sem Discord).
+// Estado em data/cringelandia/nitroPerks.json (PYXIE_DATA_DIR respeitado).
+const fs = require('node:fs');
+const path = require('node:path');
+const { dataPath } = require('../../utils/dataDir');
+
+const MAX_FRIENDS = 3;
+const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_ICON_BYTES = 256 * 1024;
+
+const DEFAULT_DM_TEXT = [
+  'oi! tu deu boost na Cringelândia, então ganhou um cargo só teu. 💜',
+  '',
+  '**Como criar:** usa `/py-nitro cargo` e escolhe o nome, a cor (código tipo `#E60067`) e um ícone. Pronto, o cargo aparece no teu nome, acima das cores, e libera GIF, imagem e mensagem de voz nos canais públicos.',
+  '',
+  '**Compartilhar:** teu cargo vale pra até 3 amigos. No canal de comandos, usa `/py-nitro convidar` marcando a pessoa; ela clica em Aceitar e ganha o mesmo cargo.',
+  '',
+  '**Uma regra só:** cada pessoa usa um cargo desses por vez — ou o próprio, ou o de um amigo.',
+  '',
+  'Se o boost sair do servidor, o cargo é apagado sozinho (do teu nome e do dos amigos). Obrigada por manter a casa de pé, não acostuma comigo agradecendo.',
+].join('\n');
+
+const DEFAULT_WARNING_TEXT = [
+  'passando pra avisar, sem drama: faz quase um mês do teu boost na Cringelândia.',
+  'O Discord não me conta a data exata em que ele renova, então o aviso é pelo aniversário mensal. Se o boost não continuar, teu cargo personalizado sai sozinho — do teu nome e do nome dos amigos que tu convidou.',
+  'Se continuar, não precisa fazer nada. 💜',
+].join('\n');
+
+const DEFAULT_CONFIG = {
+  enabled: true,
+  // chati, mídia, memes, artes
+  channelIds: ['1453890870288973825', '1453890870288973826', '1455034955011854477', '1461922359349870815'],
+  commandsChannelId: '1461937135421489373', // 🤖┃cmds
+  dmText: DEFAULT_DM_TEXT,
+  warningText: DEFAULT_WARNING_TEXT,
+};
+
+function stateFile() {
+  return process.env.NITRO_PERKS_PATH || dataPath('cringelandia', 'nitroPerks.json');
+}
+
+function emptyState() {
+  return { config: { ...DEFAULT_CONFIG }, roles: {}, invites: {}, boosts: {}, log: [] };
+}
+
+function normalize(raw) {
+  const s = emptyState();
+  if (!raw || typeof raw !== 'object') return s;
+  if (raw.config && typeof raw.config === 'object') {
+    s.config = {
+      enabled: raw.config.enabled !== false,
+      channelIds: Array.isArray(raw.config.channelIds) ? raw.config.channelIds.map(String).filter((id) => /^\d{17,20}$/.test(id)) : [...DEFAULT_CONFIG.channelIds],
+      commandsChannelId: /^\d{17,20}$/.test(String(raw.config.commandsChannelId || '')) ? String(raw.config.commandsChannelId) : DEFAULT_CONFIG.commandsChannelId,
+      dmText: typeof raw.config.dmText === 'string' && raw.config.dmText.trim() ? raw.config.dmText.slice(0, 1900) : DEFAULT_DM_TEXT,
+      warningText: typeof raw.config.warningText === 'string' && raw.config.warningText.trim() ? raw.config.warningText.slice(0, 1900) : DEFAULT_WARNING_TEXT,
+    };
+  }
+  if (raw.roles && typeof raw.roles === 'object') {
+    for (const [ownerId, r] of Object.entries(raw.roles)) {
+      if (!r || !r.roleId) continue;
+      s.roles[ownerId] = {
+        roleId: String(r.roleId),
+        name: String(r.name || '').slice(0, 32),
+        color: parseHex(r.color) || '#E60067',
+        icon: r.icon ? String(r.icon).slice(0, 100) : null,
+        ownerName: String(r.ownerName || '').slice(0, 60),
+        friends: Array.isArray(r.friends) ? [...new Set(r.friends.map(String))].slice(0, MAX_FRIENDS) : [],
+        createdAt: Number(r.createdAt) || 0,
+        updatedAt: Number(r.updatedAt) || 0,
+      };
+    }
+  }
+  if (raw.invites && typeof raw.invites === 'object') {
+    for (const [id, inv] of Object.entries(raw.invites)) {
+      if (!inv || !inv.ownerId || !inv.guestId) continue;
+      s.invites[id] = {
+        ownerId: String(inv.ownerId),
+        guestId: String(inv.guestId),
+        expiresAt: Number(inv.expiresAt) || 0,
+        channelId: inv.channelId ? String(inv.channelId) : null,
+        messageId: inv.messageId ? String(inv.messageId) : null,
+      };
+    }
+  }
+  if (raw.boosts && typeof raw.boosts === 'object') {
+    for (const [userId, b] of Object.entries(raw.boosts)) {
+      if (!b) continue;
+      s.boosts[userId] = { since: Number(b.since) || 0, warnedCycle: b.warnedCycle ? String(b.warnedCycle) : null };
+    }
+  }
+  if (Array.isArray(raw.log)) s.log = raw.log.slice(-200);
+  return s;
+}
+
+function load() {
+  try {
+    return normalize(JSON.parse(fs.readFileSync(stateFile(), 'utf8')));
+  } catch (_) {
+    return emptyState();
+  }
+}
+
+function save(state) {
+  const file = stateFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp.${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(normalize(state), null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+  return normalize(state);
+}
+
+function addLog(state, action, detail) {
+  state.log = [...(state.log || []), { at: Date.now(), action, detail: String(detail || '').slice(0, 200) }].slice(-200);
+}
+
+// ---------- regras puras ----------
+function parseHex(input) {
+  const m = String(input || '').trim().match(/^#?([0-9a-fA-F]{6})$/);
+  return m ? `#${m[1].toUpperCase()}` : null;
+}
+
+const FORBIDDEN = ['admin', 'adm', 'mod', 'moderador', 'moderadora', 'staff', 'dono', 'dona', 'owner', 'pyxie', 'cringinho', 'everyone', 'here', 'suporte', 'oficial'];
+const SLURS = ['puta', 'caralho', 'merda', 'foda', 'buceta', 'cuzao', 'viado', 'bicha', 'retardado', 'mongol'];
+
+function normalizeName(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// staffNames: nomes de cargos existentes que a pessoa não pode imitar.
+function validateRoleName(name, staffNames = []) {
+  const clean = String(name || '').trim();
+  if (clean.length < 2 || clean.length > 32) return { ok: false, reason: 'length' };
+  if (/[@#:]/.test(clean)) return { ok: false, reason: 'chars' };
+  const norm = normalizeName(clean);
+  const words = norm.split(' ');
+  if (words.some((w) => FORBIDDEN.includes(w) || SLURS.includes(w))) return { ok: false, reason: 'forbidden' };
+  const staffNorm = staffNames.map(normalizeName).filter(Boolean);
+  if (staffNorm.includes(norm)) return { ok: false, reason: 'staff' };
+  return { ok: true, name: clean };
+}
+
+function validateIconMeta({ size, width, height, contentType } = {}) {
+  if (!size || size > MAX_ICON_BYTES) return { ok: false, reason: 'size' };
+  if (contentType && !/^image\/(png|jpe?g|webp)$/.test(contentType)) return { ok: false, reason: 'type' };
+  if (width && height && width !== height) return { ok: false, reason: 'square' };
+  return { ok: true };
+}
+
+// Quem é dono ou amigo de qual cargo. Retorna { ownerId, role, own } ou null.
+function roleOfUser(state, userId) {
+  if (state.roles[userId]) return { ownerId: userId, role: state.roles[userId], own: true };
+  for (const [ownerId, role] of Object.entries(state.roles)) {
+    if (role.friends.includes(userId)) return { ownerId, role, own: false };
+  }
+  return null;
+}
+
+function canInvite(state, ownerId, guestId, now = Date.now()) {
+  const role = state.roles[ownerId];
+  if (!role) return { ok: false, reason: 'no_role' };
+  if (ownerId === guestId) return { ok: false, reason: 'self' };
+  if (role.friends.includes(guestId)) return { ok: false, reason: 'already_friend' };
+  const pending = Object.values(state.invites).filter((i) => i.ownerId === ownerId && i.expiresAt > now);
+  if (pending.some((i) => i.guestId === guestId)) return { ok: false, reason: 'already_invited' };
+  if (role.friends.length + pending.length >= MAX_FRIENDS) return { ok: false, reason: 'full' };
+  if (roleOfUser(state, guestId)) return { ok: false, reason: 'guest_has_role' };
+  return { ok: true };
+}
+
+function canAccept(state, invite, userId, now = Date.now()) {
+  if (!invite) return { ok: false, reason: 'not_found' };
+  if (invite.guestId !== userId) return { ok: false, reason: 'not_guest' };
+  if (invite.expiresAt <= now) return { ok: false, reason: 'expired' };
+  const role = state.roles[invite.ownerId];
+  if (!role) return { ok: false, reason: 'no_role' };
+  if (role.friends.length >= MAX_FRIENDS) return { ok: false, reason: 'full' };
+  if (roleOfUser(state, userId)) return { ok: false, reason: 'guest_has_role' };
+  return { ok: true };
+}
+
+// Aniversário mensal do boost: próximo ciclo a partir de `since`.
+function nextAnniversary(since, now = Date.now()) {
+  const start = new Date(since);
+  if (Number.isNaN(start.getTime())) return null;
+  let d = new Date(start);
+  // Avança mês a mês até passar de `now` (no máximo ~10 anos de ciclos).
+  for (let i = 0; i < 120; i += 1) {
+    d = new Date(start);
+    d.setMonth(start.getMonth() + i + 1);
+    if (d.getTime() > now) return d.getTime();
+  }
+  return null;
+}
+
+// Deve avisar? 3 dias antes do aniversário mensal, uma vez por ciclo.
+function warningDue(since, warnedCycle, now = Date.now()) {
+  const anniversary = nextAnniversary(since, now);
+  if (!anniversary) return { due: false };
+  const cycle = new Date(anniversary).toISOString().slice(0, 10);
+  const warnAt = anniversary - 3 * 24 * 60 * 60 * 1000;
+  if (now < warnAt) return { due: false, cycle, warnAt, anniversary };
+  if (warnedCycle === cycle) return { due: false, cycle, warnAt, anniversary, already: true };
+  return { due: true, cycle, warnAt, anniversary };
+}
+
+function pruneExpiredInvites(state, now = Date.now()) {
+  let removed = 0;
+  for (const [id, inv] of Object.entries(state.invites)) {
+    if (inv.expiresAt <= now) {
+      delete state.invites[id];
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
+module.exports = {
+  MAX_FRIENDS,
+  INVITE_TTL_MS,
+  MAX_ICON_BYTES,
+  DEFAULT_CONFIG,
+  DEFAULT_DM_TEXT,
+  DEFAULT_WARNING_TEXT,
+  stateFile,
+  emptyState,
+  normalize,
+  load,
+  save,
+  addLog,
+  parseHex,
+  validateRoleName,
+  validateIconMeta,
+  roleOfUser,
+  canInvite,
+  canAccept,
+  nextAnniversary,
+  warningDue,
+  pruneExpiredInvites,
+};
