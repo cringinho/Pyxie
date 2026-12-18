@@ -1000,7 +1000,8 @@ function setupWebRoutes(app) {
   // 0. Rotas públicas do Ranking ao Vivo (com isolamento estrito por módulo)
   app.get(['/evento', '/ranking', '/evento/ranking', '/ranking-sazonal'], async (req, res) => {
     if (!isSeasonalActive()) {
-      return res.status(404).redirect('/');
+      // Arte da Semana é permanente: sem evento, o link cai no destaque dela
+      return res.redirect('/cringelandia#arte-da-semana');
     }
 
     await syncTopUserProfiles(clientRef);

@@ -586,7 +586,6 @@ app.get('/privacidade', serveLocalizedPage('privacy', publicDir));
 
 // A raiz é o portal (Pyxie Devs + Cringelândia); a Cringelândia tem a página dela.
 app.get('/cringelandia', serveLocalizedPage('cringelandia', publicDir));
-app.get('/ranking-sazonal', (req, res) => res.redirect('/cringelandia#arte-da-semana'));
 app.get('/pais-e-profissionais', serveLocalizedPage('parents', publicDir));
 app.get('/transparencia', serveLocalizedPage('transparency', publicDir));
 
