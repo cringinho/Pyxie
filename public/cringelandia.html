@@ -2373,7 +2373,7 @@
           </a>
         </article>
       </div>
-      <div id="arteDaSemana" class="arte-semana" hidden>
+      <div id="arte-da-semana" class="arte-semana" hidden>
         <div class="art-gallery-head">
           <h3 data-i18n="artweek.title">🎨 Arte da Semana</h3>
           <a href="/museu" data-i18n="arts.more">Ver tudo no Museu →</a>
@@ -3218,7 +3218,7 @@
         if (!res.ok) return;
         const data = await res.json();
         const w = data && data.success ? data.winner : null;
-        const wrap = document.getElementById('arteDaSemana');
+        const wrap = document.getElementById("arte-da-semana");
         if (!w || !w.imageUrl || !wrap) return;
         const img = document.getElementById('arteSemanaImg');
         img.src = w.imageUrl;
