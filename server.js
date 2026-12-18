@@ -1247,6 +1247,25 @@ app.get('/api/cringelandia/arte-da-semana', (req, res) => {
 });
 
 
+// Letreiro sutil de apoiadores Nitro na página da Cringelândia.
+app.get('/api/cringelandia/nitro-apoiadores', (req, res) => {
+  try {
+    const dataPath = path.join(__dirname, 'data', 'cringelandia', 'nitroPerks.json');
+    let supporters = [];
+    if (fs.existsSync(dataPath)) {
+      const parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+      supporters = Object.values(parsed?.roles || {})
+        .map((r) => ({ name: r.name || '', color: /^#[0-9a-fA-F]{6}$/.test(r.color || '') ? r.color : '#E60067', owner: r.ownerName || '' }))
+        .filter((r) => r.name);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    return res.json({ success: true, supporters });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+
 // 3. Painel Administrativo do Proprietário (Restrito ao Snowflake 214153735281180673 e Chave Mestra)
 // O painel antigo mudou para o /dashboard (área global do dono). As APIs /api/admin/* continuam.
 app.get('/admin', (req, res) => res.redirect('/dashboard#/global/health'));

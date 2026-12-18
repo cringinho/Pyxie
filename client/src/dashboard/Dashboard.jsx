@@ -14,6 +14,7 @@ import Museum from './Museum';
 import Shopee from './Shopee';
 import Emojis from './Emojis';
 import Seasonal from './Seasonal';
+import NitroPerks from './NitroPerks';
 import Partnerships from './Partnerships';
 import ModuleDrawer from './ModuleDrawer';
 import { Economy, Trust } from './OwnerTools';
@@ -720,6 +721,7 @@ function GuildView({ shell, guildId, section, item }) {
         {current === 'security' && <Security t={t} guildId={guildId} />}
         {current === 'tickets' && <Tickets t={t} guildId={guildId} isOwner={me.user.isOwner} />}
         {current === 'seasonal' && <Seasonal t={t} guildId={guildId} />}
+        {current === 'nitroPerks' && <NitroPerks t={t} guildId={guildId} />}
         {current === 'hyperfokus' && <Hyperfokus t={t} lang={lang} guildId={guildId} />}
         {current === 'partnerships' && (
           <Partnerships t={t} guildId={guildId}>

@@ -49,7 +49,7 @@ registerDashboardSection({ id: 'holidayEvents', zones: ['cringelandia'], roles: 
 function getSections(guildAccess, guildId = '') {
   const base = ['overview', 'commands', 'studio', 'features', 'automations', 'injections', 'security', 'channels', 'roles', 'emojiUsage', 'logs', 'planos'];
   if (guildAccess.canManageAccess) base.push('access');
-  if (guildAccess.zone === 'cringelandia' && guildAccess.role === 'owner') base.push('embeds', 'moderation', 'community', 'seasonal', 'partnerships');
+  if (guildAccess.zone === 'cringelandia' && guildAccess.role === 'owner') base.push('embeds', 'moderation', 'community', 'seasonal', 'partnerships', 'nitroPerks');
   // Uma seção entra por zona, ou pelo extra contratado — mas só quando o extra está
   // liberado para venda (fase E1 concluída). Antes disso, a tela não aparece.
   let hasAddon = () => false;
@@ -1815,6 +1815,59 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
 
   router.put('/api/dashboard/guilds/:guildId/community', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
     return res.json({ success: true, community: require('../services/communityConfig').saveCommunityConfig(req.params.guildId, req.body || {}) });
+  });
+
+  // ---------- Vantagens Nitro: cargo de booster compartilhável ----------
+  const nitroStore = require('../modules/nitro-perks/store');
+  function nitroView() {
+    const state = nitroStore.load();
+    return {
+      config: state.config,
+      roles: Object.entries(state.roles).map(([ownerId, r]) => ({ ownerId, ...r })),
+      invites: Object.keys(state.invites).length,
+      log: state.log.slice(-20).reverse(),
+    };
+  }
+  router.get('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
+    return res.json({ success: true, nitro: nitroView() });
+  });
+  router.put('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
+    const state = nitroStore.load();
+    const body = req.body || {};
+    state.config = nitroStore.normalize({ config: { ...state.config, ...body } }).config;
+    nitroStore.addLog(state, 'config', req.session?.userId || 'owner');
+    nitroStore.save(state);
+    return res.json({ success: true, nitro: nitroView() });
+  });
+  // Limpar órfãos pelo painel: cargo que sumiu ou dono sem boost sai do registro (e do servidor).
+  router.post('/api/dashboard/guilds/:guildId/nitro-perks/cleanup', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
+    const discord = (method, route, body) => studioStore.discord(method, route, body, doFetch);
+    const state = nitroStore.load();
+    let removed = 0;
+    try {
+      const guildRoles = await discord('GET', `/guilds/${req.params.guildId}/roles`);
+      const roleIds = new Set((guildRoles || []).map((r) => r.id));
+      for (const [ownerId, entry] of Object.entries({ ...state.roles })) {
+        let orphan = !roleIds.has(entry.roleId);
+        if (!orphan) {
+          const member = await discord('GET', `/guilds/${req.params.guildId}/members/${ownerId}`).catch(() => null);
+          orphan = !member || !member.premium_since;
+        }
+        if (orphan) {
+          if (roleIds.has(entry.roleId)) {
+            await discord('DELETE', `/guilds/${req.params.guildId}/roles/${entry.roleId}`).catch(() => null);
+          }
+          delete state.roles[ownerId];
+          removed += 1;
+        }
+      }
+      const invites = nitroStore.pruneExpiredInvites(state);
+      nitroStore.addLog(state, 'cleanup', `removidos=${removed} convites=${invites}`);
+      nitroStore.save(state);
+      return res.json({ success: true, removed, invites, nitro: nitroView() });
+    } catch (err) {
+      return res.status(502).json({ success: false, error: err.code || 'nitro_cleanup_error' });
+    }
   });
 
   // ---------- Canal de cores (plano 5.13): cria os 75 cargos e publica o painel ----------

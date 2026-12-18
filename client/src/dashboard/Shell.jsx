@@ -74,6 +74,7 @@ export const SECTION_META = {
   moderation: { icon: ShieldCheck, group: 'safety' },
   community: { icon: HeartHandshake, group: 'safety' },
   seasonal: { icon: Ghost, group: 'more' },
+  nitroPerks: { icon: Sparkles, group: 'more' },
   partnerships: { icon: Handshake, group: 'more' },
   tools: { icon: Wrench, group: 'more' },
   maryStore: { icon: Store, group: 'mary' },

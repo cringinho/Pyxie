@@ -1593,6 +1593,12 @@
     @media (prefers-reduced-transparency: reduce) {
       * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     }
+    /* Letreiro sutil de apoiadores Nitro */
+    .nitro-letreiro { overflow: hidden; opacity: .75; margin: 18px 0 4px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+    .nitro-letreiro-trilho { display: inline-flex; gap: 2.5rem; white-space: nowrap; animation: nitro-rolar 40s linear infinite; font-size: .85rem; }
+    .nitro-letreiro:hover .nitro-letreiro-trilho { animation-play-state: paused; }
+    @keyframes nitro-rolar { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    @media (prefers-reduced-motion: reduce) { .nitro-letreiro-trilho { animation: none; } }
   </style>
 </head>
 <body>
@@ -2372,6 +2378,9 @@
             <span data-i18n="roblox.btn">Conhecer a Pyxie Devs</span> →
           </a>
         </article>
+      </div>
+      <div id="nitro-letreiro" class="nitro-letreiro" hidden aria-label="Apoiadores Nitro da Cringelândia">
+        <div class="nitro-letreiro-trilho" id="nitroLetreiroTrilho"></div>
       </div>
       <div id="arte-da-semana" class="arte-semana" hidden>
         <div class="art-gallery-head">
@@ -3231,6 +3240,37 @@
       }
     }
 
+
+    // Letreiro sutil: olhem quem já está de Nitro na Cringelândia
+    async function loadNitroApoiadores() {
+      try {
+        const res = await fetch('/api/cringelandia/nitro-apoiadores');
+        if (!res.ok) return;
+        const data = await res.json();
+        const list = data && data.success ? data.supporters : [];
+        const wrap = document.getElementById('nitro-letreiro');
+        const trilho = document.getElementById('nitroLetreiroTrilho');
+        if (!list.length || !wrap || !trilho) return;
+        const item = (r) => {
+          const span = document.createElement('span');
+          const dot = document.createElement('span');
+          dot.textContent = '🌠 ';
+          dot.style.color = r.color;
+          span.appendChild(dot);
+          span.appendChild(document.createTextNode(r.owner ? `${r.name} · @${String(r.owner).replace(/^@+/, '')}` : r.name));
+          return span;
+        };
+        const intro = document.createElement('span');
+        intro.textContent = 'olhem quem já está de Nitro na Cringelândia 💜';
+        const seq = [intro, ...list.map(item)];
+        // Duplica a sequência para o letreiro rolar sem buraco.
+        [...seq, ...seq.map((n) => n.cloneNode(true))].forEach((n) => trilho.appendChild(n));
+        wrap.hidden = false;
+      } catch (err) {
+        console.warn('Letreiro Nitro indisponível:', err);
+      }
+    }
+
     // Inicialização da Página
     document.addEventListener('DOMContentLoaded', () => {
       const initialLang = detectInitialLang();
@@ -3241,6 +3281,7 @@
       loadDiscordLiveGuild();
       loadCommunityArts();
       loadArteDaSemana();
+      loadNitroApoiadores();
     });
   </script>
   <script src="/js/artCredits.js" defer></script>
