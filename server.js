@@ -586,6 +586,7 @@ app.get('/privacidade', serveLocalizedPage('privacy', publicDir));
 
 // A raiz é o portal (Pyxie Devs + Cringelândia); a Cringelândia tem a página dela.
 app.get('/cringelandia', serveLocalizedPage('cringelandia', publicDir));
+app.get('/ranking-sazonal', (req, res) => res.redirect('/cringelandia#arte-da-semana'));
 app.get('/pais-e-profissionais', serveLocalizedPage('parents', publicDir));
 app.get('/transparencia', serveLocalizedPage('transparency', publicDir));
 
@@ -1246,7 +1247,6 @@ app.get('/api/cringelandia/arte-da-semana', (req, res) => {
   }
 });
 
-app.get('/ranking-sazonal', (req, res) => res.redirect('/cringelandia#arte-da-semana'));
 
 // 3. Painel Administrativo do Proprietário (Restrito ao Snowflake 214153735281180673 e Chave Mestra)
 // O painel antigo mudou para o /dashboard (área global do dono). As APIs /api/admin/* continuam.
