@@ -5,15 +5,17 @@ import { errorText } from './i18n';
 
 const field = 'min-h-[44px] w-full rounded-xl border border-white/10 bg-white/5 px-3 text-sm';
 
-// Vantagens Nitro: cargo de booster compartilhável, canais liberados e DMs.
+// Vantagens Nitro: cargo de booster/equipe compartilhável, canais liberados e DMs.
 export default function NitroPerks({ t, guildId }) {
   const [nitro, setNitro] = useState(null);
   const [channels, setChannels] = useState([]);
+  const [roles, setRoles] = useState([]);
   const [status, setStatus] = useState(null);
 
   useEffect(() => {
     api.nitroPerks(guildId).then((d) => setNitro(d.nitro)).catch((e) => setStatus(e.code));
     api.channels(guildId).then((d) => setChannels(d.channels)).catch(() => {});
+    api.roles(guildId).then((d) => setRoles((d.roles || []).filter((r) => !r.managed && r.id !== guildId))).catch(() => {});
   }, [guildId]);
 
   if (!nitro) return status ? <Notice tone="error">{errorText(t, status)}</Notice> : <Spinner label={t('app.loading')} />;
@@ -21,6 +23,8 @@ export default function NitroPerks({ t, guildId }) {
   const set = (patch) => setNitro({ ...nitro, config: { ...cfg, ...patch } });
   const texts = channels.filter((c) => [0, 5].includes(c.type));
   const options = texts.map((c) => ({ id: c.id, label: `#${c.name}` }));
+  const roleOptions = roles.map((r) => ({ id: r.id, label: r.name }));
+  const viaLabel = (via) => (via === 'staff' ? t('nitro.viaStaff') : via === 'boost+staff' ? t('nitro.viaBoth') : t('nitro.viaBoost'));
 
   const save = async () => {
     setStatus(null);
@@ -66,6 +70,11 @@ export default function NitroPerks({ t, guildId }) {
               ))}
             </select>
           </label>
+          <div>
+            <span className="mb-1 block text-xs font-semibold text-white/70">{t('nitro.staffRoles')}</span>
+            <MultiSelect options={roleOptions} value={cfg.staffRoleIds || []} emptyLabel={t('nitro.noStaffRoles')} onChange={(v) => set({ staffRoleIds: v })} />
+            <p className="mt-1 text-xs text-white/50">{t('nitro.staffRolesHint')}</p>
+          </div>
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-white/70">{t('nitro.dmText')}</span>
             <textarea rows={8} value={cfg.dmText} onChange={(e) => set({ dmText: e.target.value })} className={`${field} py-2`} />
@@ -90,7 +99,7 @@ export default function NitroPerks({ t, guildId }) {
                 <span className="inline-block h-3 w-3 rounded-full" style={{ background: r.color }} />
                 <strong>{r.name}</strong>
                 <span className="text-white/60">
-                  {t('nitro.owner')}: {r.ownerName || r.ownerId} · {t('nitro.friends')}: {r.friends.length}/3
+                  {t('nitro.owner')}: {r.ownerName || r.ownerId} · {t('nitro.friends')}: {r.friends.length}/3 · {viaLabel(r.via)}
                 </span>
               </li>
             ))}

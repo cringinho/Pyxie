@@ -158,8 +158,8 @@ function mockGuild() {
   return g;
 }
 
-function mockMember(g, id, { booster = true } = {}) {
-  const held = new Set();
+function mockMember(g, id, { booster = true, staff = false } = {}) {
+  const held = new Set(staff ? [store.DEFAULT_STAFF_ROLE_IDS[1]] : []);
   const m = {
     id, guild: g, displayName: `membro${id.slice(-2)}`, user: { id, username: `u${id.slice(-2)}`, bot: false },
     premiumSince: booster ? new Date() : null,
@@ -172,6 +172,16 @@ function mockMember(g, id, { booster = true } = {}) {
     },
     async send(payload) { if (m._dmFails > 0) { m._dmFails -= 1; throw new Error('dm fechada'); } m.dms.push(payload.content); return {}; },
     _held: held,
+    _snapshot() {
+      const heldCopy = new Set(held);
+      return {
+        ...m,
+        premiumSince: m.premiumSince,
+        premiumSinceTimestamp: m.premiumSinceTimestamp,
+        roles: { cache: { has: (rid) => heldCopy.has(rid) }, add: m.roles.add, remove: m.roles.remove },
+        _held: heldCopy,
+      };
+    },
   };
   g._members.set(id, m);
   return m;
@@ -185,8 +195,8 @@ function mockMember(g, id, { booster = true } = {}) {
   const f2 = mockMember(g, F2, { booster: false });
   const nobody = mockMember(g, F4, { booster: false });
 
-  // sem boost não cria
-  assert.equal((await manager.createOrEditRole(nobody, { name: 'estrela', color: '#E60067' })).reason, 'not_booster');
+  // sem boost e fora da equipe não cria
+  assert.equal((await manager.createOrEditRole(nobody, { name: 'estrela', color: '#E60067' })).reason, 'not_eligible');
   // hex inválido
   assert.equal((await manager.createOrEditRole(owner, { name: 'estrela', color: 'rosa' })).reason, 'hex');
   // cria: acima das cores (156), abaixo do booster (157), overwrites nos 4 canais
@@ -250,7 +260,7 @@ function mockMember(g, id, { booster = true } = {}) {
   assert.equal(f2._held.has(created.role.id), true);
   const ownerBefore = { ...owner };
   owner.premiumSince = null; owner.premiumSinceTimestamp = null;
-  assert.equal(await manager.onMemberUpdate(ownerBefore, owner), 'boost_end_role_deleted');
+  assert.equal(await manager.onMemberUpdate(ownerBefore, owner), 'eligibility_lost_role_deleted');
   assert.equal(g._roles.has(created.role.id), false);
   assert.equal(g._overwrites.size, 0);
   assert.equal(store.load().roles[OWNER], undefined);
@@ -365,7 +375,114 @@ function mockMember(g, id, { booster = true } = {}) {
   assert.equal(c5.reason, 'assign_failed');
   assert.ok(store.load().roles[o5.id]);
 
-  console.log('✅ Vantagens Nitro: regras, convites, boost e aviso OK');
+  // ---------- equipe (ADM/MOD) com benefício de booster ----------
+  {
+    // config: padrão ADM/MOD, lista vazia explícita respeitada, lixo filtrado
+    assert.deepEqual(store.normalize({}).config.staffRoleIds, store.DEFAULT_STAFF_ROLE_IDS);
+    assert.deepEqual(store.normalize({ config: {} }).config.staffRoleIds, store.DEFAULT_STAFF_ROLE_IDS);
+    assert.deepEqual(store.normalize({ config: { staffRoleIds: [] } }).config.staffRoleIds, []);
+    assert.deepEqual(
+      store.normalize({ config: { staffRoleIds: [store.DEFAULT_STAFF_ROLE_IDS[0], 'lixo', store.DEFAULT_STAFF_ROLE_IDS[0]] } }).config.staffRoleIds,
+      [store.DEFAULT_STAFF_ROLE_IDS[0]]
+    );
+    // elegibilidade pura, inclusive formato cru da API (dashboard cleanup)
+    const [ADM, MOD] = store.DEFAULT_STAFF_ROLE_IDS;
+    assert.equal(store.eligibility({ premium_since: null, roles: [MOD] }).via, 'staff');
+    assert.equal(store.eligibility({ premium_since: '2026-12-01', roles: [] }).via, 'boost');
+    assert.equal(store.eligibility({ premium_since: '2026-12-01', roles: [ADM] }).via, 'boost+staff');
+    assert.equal(store.eligibility({ premium_since: null, roles: [] }).eligible, false);
+
+    const g3 = mockGuild();
+    manager.init({ guilds: { cache: { get: () => g3 } } });
+    // Estado limpo: cargos dos mocks anteriores têm IDs que colidem entre guilds falsas.
+    const clean = store.load();
+    clean.roles = {}; clean.invites = {}; clean.boosts = {};
+    store.save(clean);
+    const btn3 = (userId, member, inviteId) => ({
+      customId: `nitro:accept:${inviteId}`, user: { id: userId }, member, guild: g3,
+      replies: [], updates: [],
+      async reply(p) { this.replies.push(p); }, async update(p) { this.updates.push(p); },
+    });
+
+    // staff sem boost cria, edita e convida igual booster
+    const mod = mockMember(g3, ids(31), { booster: false, staff: true });
+    const modFriend = mockMember(g3, ids(32), { booster: false });
+    const mc = await manager.createOrEditRole(mod, { name: 'estrela roxa da equipe', color: '#7C3AED' });
+    assert.equal(mc.ok, true, 'staff sem boost cria cargo');
+    assert.equal(store.load().roles[mod.id].via, 'staff');
+    assert.equal(store.load().boosts[mod.id], undefined, 'staff sem boost fora do relógio de aviso');
+    const minv = await manager.inviteFriend(mod, modFriend, store.DEFAULT_CONFIG.commandsChannelId);
+    assert.equal(minv.ok, true, 'convite de staff funciona');
+    await manager.handleButton(btn3(modFriend.id, modFriend, minv.inviteId));
+    assert.equal(modFriend._held.has(mc.role.id), true);
+
+    // staff sem boost NÃO recebe aviso de aniversário de boost
+    const s3 = store.load();
+    s3.boosts[mod.id] = { since, warnedCycle: null }; // resíduo hipotético
+    store.save(s3);
+    assert.equal((await manager.warningTick(dueDay)).sent, 0);
+    assert.equal(mod.dms.length, 0);
+    await manager.cleanupTick();
+    assert.equal(store.load().boosts[mod.id], undefined, 'limpeza tira staff sem boost do relógio de aviso');
+    assert.ok(store.load().roles[mod.id], 'limpeza mantém cargo de staff sem boost');
+
+    // perdeu o cargo da equipe sem boost: cargo apagado (dono e amigo)
+    const modBefore = mod._snapshot();
+    mod._held.delete(MOD);
+    assert.equal(await manager.onMemberUpdate(modBefore, mod), 'eligibility_lost_role_deleted');
+    assert.equal(g3._roles.has(mc.role.id), false);
+    assert.equal(store.load().roles[mod.id], undefined);
+
+    // staff+booster perde a equipe, mantém pelo boost
+    const both = mockMember(g3, ids(33), { booster: true, staff: true });
+    const bc = await manager.createOrEditRole(both, { name: 'ambos', color: '#E60067' });
+    assert.equal(store.load().roles[both.id].via, 'boost+staff');
+    let before = both._snapshot();
+    both._held.delete(MOD);
+    assert.equal(await manager.onMemberUpdate(before, both), 'eligibility_kept');
+    assert.equal(g3._roles.has(bc.role.id), true);
+    assert.equal(store.load().roles[both.id].via, 'boost');
+    // ...e depois perde o boost também: aí apaga
+    before = both._snapshot();
+    both.premiumSince = null; both.premiumSinceTimestamp = null;
+    assert.equal(await manager.onMemberUpdate(before, both), 'eligibility_lost_role_deleted');
+    assert.equal(g3._roles.has(bc.role.id), false);
+
+    // staff+booster perde o boost, mantém pela equipe (sem aviso depois)
+    const both2 = mockMember(g3, ids(34), { booster: true, staff: true });
+    const bc2 = await manager.createOrEditRole(both2, { name: 'fica equipe', color: '#E60067' });
+    before = both2._snapshot();
+    both2.premiumSince = null; both2.premiumSinceTimestamp = null;
+    assert.equal(await manager.onMemberUpdate(before, both2), 'eligibility_kept');
+    assert.equal(g3._roles.has(bc2.role.id), true);
+    assert.equal(store.load().roles[both2.id].via, 'staff');
+    assert.equal(store.load().boosts[both2.id], undefined);
+
+    // booster sem staff perde boost: apaga (limpeza horária também)
+    const plain = mockMember(g3, ids(35), { booster: true });
+    const pc = await manager.createOrEditRole(plain, { name: 'so boost', color: '#111111' });
+    plain.premiumSince = null; plain.premiumSinceTimestamp = null;
+    await manager.cleanupTick();
+    assert.equal(store.load().roles[plain.id], undefined, 'limpeza apaga dono sem boost nem equipe');
+    assert.equal(g3._roles.has(pc.role.id), false);
+    // limpeza NÃO apaga staff sem boost
+    await manager.cleanupTick();
+    assert.ok(store.load().roles[both2.id], 'limpeza mantém staff sem boost');
+    assert.equal(g3._roles.has(bc2.role.id), true);
+
+    // ganhar cargo da equipe sem boost: sem DM nova; boost novo continua com DM
+    const promoted = mockMember(g3, ids(36), { booster: false });
+    before = promoted._snapshot();
+    promoted._held.add(MOD);
+    assert.equal(await manager.onMemberUpdate(before, promoted), 'staff_gain');
+    assert.equal(promoted.dms.length, 0, 'staff novo não recebe DM de tutorial');
+    before = promoted._snapshot();
+    promoted.premiumSince = new Date(); promoted.premiumSinceTimestamp = Date.now();
+    assert.equal(await manager.onMemberUpdate(before, promoted), 'boost_start');
+    assert.match(promoted.dms[0], /py-nitro cargo/);
+  }
+
+  console.log('✅ Vantagens Nitro: regras, convites, boost, equipe e aviso OK');
 })().catch((err) => {
   console.error(err);
   process.exit(1);

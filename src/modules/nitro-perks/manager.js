@@ -172,7 +172,8 @@ async function createOrEditRoleLocked(member, { name, color, icon }) {
   const g = member.guild;
   const state = store.load();
   if (!state.config.enabled) return { ok: false, reason: 'disabled' };
-  if (!member.premiumSince) return { ok: false, reason: 'not_booster' };
+  const elig = store.eligibility(member, state.config);
+  if (!elig.eligible) return { ok: false, reason: 'not_eligible' };
   const current = store.roleOfUser(state, member.id);
   if (current && !current.own) return { ok: false, reason: 'using_friend_role' };
 
@@ -195,7 +196,7 @@ async function createOrEditRoleLocked(member, { name, color, icon }) {
       mentionable: false,
       hoist: false,
       permissions: [],
-      reason: 'Pyxie: cargo personalizado de booster',
+      reason: 'Pyxie: cargo personalizado de booster/equipe',
     });
   }
   const slack = Math.max(0, Object.keys(state.roles).length - (existing ? 1 : 0));
@@ -207,7 +208,7 @@ async function createOrEditRoleLocked(member, { name, color, icon }) {
   let assigned = member.roles.cache.has(role.id);
   if (!assigned) {
     assigned = await member.roles
-      .add(role.id, 'Pyxie: cargo Nitro do booster')
+      .add(role.id, 'Pyxie: cargo Nitro (booster/equipe)')
       .then(() => true)
       .catch(() => false);
   }
@@ -219,10 +220,16 @@ async function createOrEditRoleLocked(member, { name, color, icon }) {
     icon: finalIcon,
     ownerName: member.displayName || member.user.username,
     friends: existing?.friends || [],
+    via: elig.via,
     createdAt: existing?.createdAt || Date.now(),
     updatedAt: Date.now(),
   };
-  state.boosts[member.id] = { since: member.premiumSinceTimestamp || Date.now(), warnedCycle: state.boosts[member.id]?.warnedCycle || null };
+  // Só booster entra no relógio do aviso de aniversário; staff sem boost, não.
+  if (elig.booster) {
+    state.boosts[member.id] = { since: member.premiumSinceTimestamp || Date.now(), warnedCycle: state.boosts[member.id]?.warnedCycle || null };
+  } else {
+    delete state.boosts[member.id];
+  }
   store.addLog(state, existing ? 'edit' : 'create', `${member.id} ${role.id} ${nameCheck.name}${assigned ? '' : ' SEM-ATRIBUIR'}`);
   store.save(state);
   if (!assigned) return { ok: false, reason: 'assign_failed', role, created: !existing, channels, channelsTotal: state.config.channelIds.length, placed, iconResult };
@@ -282,7 +289,7 @@ async function inviteFriendLocked(member, guest, channelId) {
   const state = store.load();
   if (!state.config.enabled) return { ok: false, reason: 'disabled' };
   if (channelId !== state.config.commandsChannelId) return { ok: false, reason: 'wrong_channel', commandsChannelId: state.config.commandsChannelId };
-  if (!member.premiumSince) return { ok: false, reason: 'not_booster' };
+  if (!store.eligibility(member, state.config).eligible) return { ok: false, reason: 'not_eligible' };
   if (guest.user.bot) return { ok: false, reason: 'bot' };
   const check = store.canInvite(state, member.id, guest.id);
   if (!check.ok) return check;
@@ -377,27 +384,48 @@ async function revokeFriendLocked(member, guestId) {
   return { ok: true };
 }
 
-// Boost novo: DM de tutorial. Boost caiu: apaga o cargo (sai do dono e dos amigos).
+// Transições de elegibilidade (boost OU cargo da equipe):
+// - boost novo: DM de tutorial (mesmo se já era da equipe).
+// - ganhou cargo da equipe sem boost: sem DM nova (a equipe já sabe do comando
+//   pelo fórum; DM só no boost, pra não virar spam) — só registra no log.
+// - perdeu um dos dois mas manteve o outro: cargo fica, `via` atualiza.
+// - perdeu os dois: cargo apagado (sai do dono e dos amigos).
 async function onMemberUpdateLocked(before, after) {
   if (after.guild.id !== CRINGELANDIA_GUILD_ID) return null;
   const state = store.load();
-  if (!before.premiumSince && after.premiumSince) {
+  const b = store.eligibility(before, state.config);
+  const a = store.eligibility(after, state.config);
+  const boostStart = !b.booster && a.booster;
+  const boostEnd = b.booster && !a.booster;
+  const staffGain = !b.staff && a.staff;
+  const staffLoss = b.staff && !a.staff;
+  if (!boostStart && !boostEnd && !staffGain && !staffLoss) return null;
+
+  if (boostStart) {
     state.boosts[after.id] = { since: after.premiumSinceTimestamp || Date.now(), warnedCycle: null };
     store.addLog(state, 'boost_start', after.id);
-    store.save(state);
-    if (state.config.enabled) {
-      await after.send({ content: state.config.dmText }).catch(() => null);
-    }
-    return 'boost_start';
   }
-  if (before.premiumSince && !after.premiumSince) {
+  if (boostEnd) {
     delete state.boosts[after.id];
-    const had = await deleteRoleEverywhere(after.guild, state, after.id, 'boost caiu');
     store.addLog(state, 'boost_end', after.id);
-    store.save(state);
-    return had ? 'boost_end_role_deleted' : 'boost_end';
   }
-  return null;
+  if (staffGain) store.addLog(state, 'staff_gain', after.id);
+  if (staffLoss) store.addLog(state, 'staff_loss', after.id);
+
+  let result;
+  if (a.eligible) {
+    const entry = state.roles[after.id];
+    if (entry && entry.via !== a.via) entry.via = a.via;
+    result = boostStart ? 'boost_start' : staffGain && !boostEnd ? 'staff_gain' : 'eligibility_kept';
+  } else {
+    const had = await deleteRoleEverywhere(after.guild, state, after.id, boostEnd ? 'boost caiu' : 'saiu da equipe');
+    result = had ? 'eligibility_lost_role_deleted' : 'eligibility_lost';
+  }
+  store.save(state);
+  if (boostStart && state.config.enabled) {
+    await after.send({ content: state.config.dmText }).catch(() => null);
+  }
+  return result;
 }
 
 // Aviso 3 dias antes do aniversário mensal, uma vez por ciclo. DM que falhou
@@ -411,7 +439,7 @@ async function warningTickLocked(now = Date.now()) {
   let changed = false;
   for (const [userId, boost] of Object.entries(state.boosts)) {
     const member = g.members.cache.get(userId) || (await fetchMember(g, userId)).member;
-    if (!member?.premiumSince) continue;
+    if (!member?.premiumSince) continue; // staff sem boost nunca recebe aviso de boost
     const since = member.premiumSinceTimestamp || boost.since;
     const due = store.warningDue(since, boost.warnedCycle, now);
     if (!due.due) continue;
@@ -427,7 +455,7 @@ async function warningTickLocked(now = Date.now()) {
   return { sent };
 }
 
-// Limpeza: convites vencidos, cargos órfãos (sumiram ou dono sem boost),
+// Limpeza: convites vencidos, cargos órfãos (sumiram ou dono sem boost e fora da equipe),
 // amigos que saíram/perderam o cargo, posição e overwrites fora do lugar.
 async function cleanupTickLocked() {
   const g = guild();
@@ -436,6 +464,19 @@ async function cleanupTickLocked() {
   const invites = store.pruneExpiredInvites(state);
   let roles = 0;
   let changed = invites > 0;
+  // Relógio de aviso só de quem tem boost de verdade (staff sem boost fora).
+  for (const userId of Object.keys(state.boosts)) {
+    let member = g.members.cache.get(userId);
+    if (!member) {
+      const found = await fetchMember(g, userId);
+      if (found.error) continue;
+      member = found.member || null;
+    }
+    if (!member?.premiumSince) {
+      delete state.boosts[userId];
+      changed = true;
+    }
+  }
   for (const [ownerId, entry] of Object.entries({ ...state.roles })) {
     const role = g.roles.cache.get(entry.roleId);
     if (!role) {
@@ -449,10 +490,15 @@ async function cleanupTickLocked() {
       if (found.error) continue; // erro transitório: não apaga nada, tenta na próxima hora
       owner = found.member || null;
     }
-    if (!owner || !owner.premiumSince) {
-      if (await deleteRoleEverywhere(g, state, ownerId, 'dono sem boost')) roles += 1;
+    const elig = owner ? store.eligibility(owner, state.config) : { eligible: false, via: null };
+    if (!owner || !elig.eligible) {
+      if (await deleteRoleEverywhere(g, state, ownerId, 'dono sem boost nem equipe')) roles += 1;
       changed = true;
       continue;
+    }
+    if (entry.via !== elig.via) {
+      entry.via = elig.via;
+      changed = true;
     }
     // Amigo que saiu do servidor ou perdeu o cargo na mão: libera a vaga.
     const kept = [];
@@ -490,5 +536,6 @@ module.exports = {
   onMemberUpdate: (before, after) => withLock(() => onMemberUpdateLocked(before, after)),
   warningTick: (now) => withLock(() => warningTickLocked(now)),
   cleanupTick: () => withLock(() => cleanupTickLocked()),
+  eligibility: (member, config) => store.eligibility(member, config || store.load().config),
   _internals: { boosterRole, staffRoleNames, placeRole, applyOverwrites, persistIcon, fetchMember },
 };

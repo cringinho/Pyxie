@@ -1,4 +1,4 @@
-// /py-nitro — cargo personalizado de booster, compartilhável com até 3 amigos.
+// /py-nitro — cargo personalizado de booster ou da equipe (ADM/MOD), compartilhável com até 3 amigos.
 const { SlashCommandBuilder } = require('discord.js');
 const manager = require('../manager');
 const store = require('../store');
@@ -7,7 +7,8 @@ const EPHEMERAL = 64;
 
 const REASONS = {
   disabled: 'as vantagens Nitro estão pausadas no momento. volta depois.',
-  not_booster: 'esse cargo é de quem deu boost no servidor. sem boost, sem cargo — regras da casa.',
+  not_eligible: 'esse cargo é de quem deu boost no servidor ou é da equipe (ADM/MOD). sem um dos dois, sem cargo — regras da casa.',
+  not_booster: 'esse cargo é de quem deu boost no servidor ou é da equipe (ADM/MOD). sem um dos dois, sem cargo — regras da casa.',
   using_friend_role:
     'tu já usa o cargo de um amigo. um por vez, lembra? sai do dele primeiro com `/py-nitro cargo` → remover, aí cria o teu.',
   missing: 'pra criar teu cargo eu preciso de nome e cor. ex.: nome `estrela roxa`, cor `#E60067`.',
@@ -42,7 +43,7 @@ async function cargo(interaction) {
     if (!res.ok) return interaction.reply({ content: REASONS[res.reason] || 'não deu.', flags: EPHEMERAL });
     return interaction.reply({
       content: res.left
-        ? 'pronto, tu saiu do cargo compartilhado. se um dia der boost, cria o teu. 💜'
+        ? 'pronto, tu saiu do cargo compartilhado. se um dia der boost (ou entrar pra equipe), cria o teu. 💜'
         : 'cargo apagado. saiu do teu nome e do nome dos amigos junto.',
       flags: EPHEMERAL,
     });
@@ -132,8 +133,8 @@ module.exports = {
   category: 'comunidade',
   data: new SlashCommandBuilder()
     .setName('py-nitro')
-    .setDescription('Booster perks: your own role, shareable with up to 3 friends.')
-    .setDescriptionLocalizations({ 'pt-BR': 'Vantagens Nitro: cargo só teu, compartilhável com até 3 amigos.' })
+    .setDescription('Booster/staff perks: your own role, shareable with up to 3 friends.')
+    .setDescriptionLocalizations({ 'pt-BR': 'Vantagens Nitro: cargo só teu (booster ou equipe), compartilhável com até 3 amigos.' })
     .addSubcommand((sub) =>
       sub
         .setName('cargo')

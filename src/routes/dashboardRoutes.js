@@ -1817,7 +1817,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     return res.json({ success: true, community: require('../services/communityConfig').saveCommunityConfig(req.params.guildId, req.body || {}) });
   });
 
-  // ---------- Vantagens Nitro: cargo de booster compartilhável ----------
+  // ---------- Vantagens Nitro: cargo de booster/equipe compartilhável ----------
   const nitroStore = require('../modules/nitro-perks/store');
   const nitroManager = require('../modules/nitro-perks/manager');
   function nitroView() {
@@ -1845,7 +1845,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
     });
     return res.json({ success: true, nitro: nitroView() });
   });
-  // Limpar órfãos pelo painel: cargo que sumiu ou dono sem boost sai do registro (e do servidor).
+  // Limpar órfãos pelo painel: cargo que sumiu ou dono sem boost e fora da equipe sai do registro (e do servidor).
   router.post('/api/dashboard/guilds/:guildId/nitro-perks/cleanup', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
     const discord = (method, route, body) => studioStore.discord(method, route, body, doFetch);
     try {
@@ -1860,7 +1860,8 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
           if (!orphan) {
             try {
               const member = await discord('GET', `/guilds/${req.params.guildId}/members/${ownerId}`);
-              orphan = !member || !member.premium_since;
+              // Elegível = boost OU cargo da equipe (config.staffRoleIds).
+              orphan = !member || !nitroStore.eligibility(member, state.config).eligible;
             } catch (err) {
               // Só "membro desconhecido" (10007) é órfão; erro transitório pula sem apagar.
               if (err.code === 'discord_10007') orphan = true;

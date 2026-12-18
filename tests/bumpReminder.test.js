@@ -11,6 +11,7 @@ const auto = require('../src/services/automations');
 const autoState = require('../src/services/autoState');
 const tools = require('../src/modules/auto-tools');
 const stats = require('../src/services/automationStats');
+const bumpPing = require('../src/services/bumpPing');
 const { getGuildAgenda } = require('../src/services/guildAgenda');
 
 const G = '1453890868980482090'; // Cringelândia: PT
@@ -187,11 +188,29 @@ function fakeChannel(id) {
     const ch = fakeChannel(CH);
     const other = fakeChannel(ids(5));
     let dmPayload = null;
+    const pingRoles = new Map([
+      [bumpPing.ANCHOR_ROLE_ID, { id: bumpPing.ANCHOR_ROLE_ID, name: bumpPing.ANCHOR_ROLE_NAME, position: 37, managed: false }],
+    ]);
     const guildReal = {
       id: G,
       name: 'Cringelândia',
       channels: { cache: new Map([[CH, ch], [ids(5), other]]) },
       members: { fetch: async () => ({ send: async (p) => ((dmPayload = p), {}) }) },
+      roles: {
+        cache: {
+          get: (id) => pingRoles.get(id),
+          find: (fn) => [...pingRoles.values()].find(fn),
+          values: () => pingRoles.values(),
+        },
+        create: async (opts) => {
+          const role = {
+            id: ids(95), name: opts.name, position: 1, color: opts.color, mentionable: opts.mentionable, managed: false,
+            async setPosition(pos) { this.position = pos; return this; },
+          };
+          pingRoles.set(role.id, role);
+          return role;
+        },
+      },
     };
     const client = { guilds: { cache: new Map([[G, guildReal]]) } };
     auto.saveConfig(G, 'bumpReminder', {
@@ -224,7 +243,14 @@ function fakeChannel(id) {
     await tools.bumpTick(client, noteNow + 2 * H + 1000);
     const card = ch.sent.filter((p) => p.embeds).at(-1);
     assert.ok(card, 'Cartão sai depois de 2 h');
-    assert.equal(card.content, `<@&${ROLE_A}>`);
+    // Cringelândia: lembrete marca só o cargo opt-in de ping de bump, com botões.
+    assert.equal(card.content, `<@&${ids(95)}>`);
+    assert.deepEqual(card.allowedMentions.roles, [ids(95)]);
+    const cardBtns = card.components.flatMap((row) => row.toJSON().components);
+    assert.ok(cardBtns.some((b) => b.custom_id === bumpPing.JOIN_ID && b.label === 'Quero receber ping de bump'));
+    assert.ok(cardBtns.some((b) => b.custom_id === bumpPing.LEAVE_ID && b.label === 'Não quero mais'));
+    assert.equal(pingRoles.get(ids(95)).position, 37, 'cargo de ping junto do Amigo da galera');
+    assert.equal(pingRoles.get(ids(95)).color, 0, 'cargo de ping sem cor chamativa');
     assert.ok(dmPayload?.content.includes('Cringelândia'), 'DM para quem bumpou');
     const afterCard = autoState.read(G, 'bump.json');
     assert.equal(afterCard.reminder.reminded, true);

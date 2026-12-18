@@ -9,6 +9,8 @@ const r3 = require('../../services/autoRules3');
 const { embed, NO_PING } = require('../../services/autoAlerts');
 const bump = require('../../services/bumpReminder');
 const bumpRewards = require('../../services/bumpRewards');
+const bumpPing = require('../../services/bumpPing');
+const { CRINGELANDIA_GUILD_ID } = require('../../config/scopes');
 const { getEmoji } = require('../../utils/appEmojis');
 const { t, getLanguage } = require('../../utils/i18n');
 
@@ -264,7 +266,23 @@ async function bumpTick(client, now = Date.now()) {
     const ch = guild.channels.cache.get(channelId);
     if (!ch?.send) continue;
     const lang = getLanguage(guild.id);
-    const sent = await ch.send(bump.buildReminder(guild, cfg, saved, lang, now)).catch(() => null);
+    // Cringelândia: o lembrete marca só o cargo opt-in de ping de bump e traz
+    // os botões de entrar/sair. Outros servidores seguem a config do painel.
+    let reminderCfg = cfg;
+    let pingRole = null;
+    if (String(guild.id) === String(CRINGELANDIA_GUILD_ID)) {
+      pingRole = await bumpPing.ensureRole(guild);
+      if (pingRole) {
+        reminderCfg = {
+          ...cfg,
+          roleIds: [pingRole.id],
+          pingMode: cfg.pingMode === 'bumper' || cfg.pingMode === 'both' ? 'both' : 'roles',
+        };
+      }
+    }
+    let payload = bump.buildReminder(guild, reminderCfg, saved, lang, now);
+    if (pingRole) payload = bumpPing.withButtons(payload);
+    const sent = await ch.send(payload).catch(() => null);
     if (!sent) continue;
 
     const deleteAfter = Math.max(0, Number(cfg.deleteAfterMinutes) || 0);
@@ -287,7 +305,7 @@ async function bumpTick(client, now = Date.now()) {
 }
 
 // ---------- Recompensa de bump (só Cringelândia; vale com ou sem o lembrete ligado) ----------
-function rewardBump(message, now = Date.now()) {
+async function rewardBump(message, now = Date.now()) {
   // Modo restrito (dados provisórios): bump não paga moedas, para não gravar saldo num banco temporário.
   if (require('../../services/restrictedMode').isActive()) return false;
   if (!message?.guild || !r3.isBumpDone(message) || !bumpRewards.eligible(message.guild.id)) return false;
@@ -300,8 +318,16 @@ function rewardBump(message, now = Date.now()) {
   }
   if (!result.granted) return false;
   const lang = getLanguage(message.guild.id);
-  const card = bumpRewards.buildMessage(result, lang, { coin: getEmoji('COIN'), bean: getEmoji('MAGIC_BEAN') });
-  message.channel?.send?.(card).catch(() => null);
+  // Marca só o cargo opt-in de ping de bump (cria se ainda não existir) e
+  // traz os botões de entrar/sair. Sem cargo, o cartão sai sem ping mesmo.
+  const pingRole = await bumpPing.ensureRole(message.guild);
+  const card = bumpRewards.buildMessage(
+    result,
+    lang,
+    { coin: getEmoji('COIN'), bean: getEmoji('MAGIC_BEAN') },
+    { pingRoleId: pingRole?.id || '' }
+  );
+  await message.channel?.send?.(card).catch(() => null);
   stats.bump(message.guild.id, 'bumpReminder', 'rewards');
   return true;
 }
@@ -310,7 +336,7 @@ async function onMessage(message) {
   if (!message.guild) return;
   if (r3.isBumpDone(message)) {
     const now = Date.now();
-    const rewarded = rewardBump(message, now);
+    const rewarded = await rewardBump(message, now);
     noteBump(message, now, { skipThanks: rewarded });
     return;
   }
@@ -336,6 +362,7 @@ module.exports = {
   pinArchive,
   noteBump,
   rewardBump,
+  handleBumpPingButton: bumpPing.handleButton,
   bumpTick,
   onMessage,
   _reset: () => faqCooldown.clear(),
@@ -344,6 +371,12 @@ module.exports = {
     if (!ctx.isBotProcess) return;
     const safe = (label, fn) => (...args) => Promise.resolve(fn(...args)).catch((err) => console.error(`[AutoTools] ${label}:`, err));
     ctx.registerListener('messageCreate', safe('mensagem', onMessage));
+    ctx.registerListener(
+      'interactionCreate',
+      safe('ping de bump', async (interaction) => {
+        if (interaction.isButton?.()) await bumpPing.handleButton(interaction);
+      })
+    );
     ctx.registerListener('voiceStateUpdate', safe('sala', tempVoice));
     ctx.registerListener('channelPinsUpdate', safe('fixadas', (channel) => pinArchive(channel)));
     ctx.registerInterval(safe('contador', () => counterTick(ctx.client)), 10 * MINUTE);

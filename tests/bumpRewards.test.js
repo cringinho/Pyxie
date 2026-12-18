@@ -7,6 +7,7 @@ console.log('📣 Testes da recompensa de bump da Cringelândia (moedas, feijão
 process.env.PYXIE_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pyxie-bumpreward-'));
 
 const rewards = require('../src/services/bumpRewards');
+const bumpPing = require('../src/services/bumpPing');
 const economy = require('../src/services/economy');
 const autoState = require('../src/services/autoState');
 const tools = require('../src/modules/auto-tools');
@@ -51,7 +52,7 @@ const flat = (embed) => {
     assert.deepEqual(rewards.claim(disboard(0, { guild: { id: OTHER } }), { now: T0 }), { granted: false, reason: 'zone' });
     assert.equal(rewards.claim(disboard(0, { interaction: null, embeds: [{ description: 'Bump done!' }] }), { now: T0 }).reason, 'no-user');
     const forged = { ...disboard(1), author: { id: ids(99), bot: false } };
-    assert.equal(tools.rewardBump(forged, T0), false, 'Mensagem que não é do DISBOARD não paga nada');
+    assert.equal(await tools.rewardBump(forged, T0), false, 'Mensagem que não é do DISBOARD não paga nada');
     // discord.js novo: quem bumpou vem em interactionMetadata.
     const meta = disboard(2, { interaction: null, interactionMetadata: { user: { id: USER2, username: 'bia' } } });
     const metaResult = rewards.claim(meta, { now: T0, rng: never });
@@ -156,6 +157,105 @@ const flat = (embed) => {
     assert.ok(panel.top.find((u) => u.id === USER));
     assert.ok(panel.totals.coins >= 75);
     console.log('  ✅ 6. Módulo, cartão único e números do painel.');
+
+    // 7. Ping de bump: cargo opt-in enfeitado/sem cor, botões e cartão marcando só ele.
+    {
+      const roles = new Map();
+      const mkRole = (id, name, position, extra = {}) => ({
+        id, name, position, color: 0, mentionable: false, hoist: false, managed: false, permissions: '0',
+        async setPosition(pos) { this.position = pos; return this; },
+        ...extra,
+      });
+      roles.set(bumpPing.ANCHOR_ROLE_ID, mkRole(bumpPing.ANCHOR_ROLE_ID, bumpPing.ANCHOR_ROLE_NAME, 37, { color: 12745742 }));
+      roles.set(ids(401), mkRole(ids(401), '❤️ Acolhedor', 39, { color: 12779520 }));
+      let creates = 0;
+      const guild = {
+        id: G,
+        name: 'Cringelândia',
+        roles: {
+          cache: {
+            get: (id) => roles.get(id),
+            find: (fn) => [...roles.values()].find(fn),
+            values: () => roles.values(),
+          },
+          create: async (opts) => {
+            creates += 1;
+            const role = mkRole(ids(402), opts.name, 1, { color: opts.color, mentionable: opts.mentionable, hoist: opts.hoist });
+            role._opts = opts;
+            roles.set(role.id, role);
+            return role;
+          },
+        },
+      };
+      const role = await bumpPing.ensureRole(guild);
+      assert.equal(creates, 1);
+      assert.equal(role.name, bumpPing.ROLE_NAME);
+      assert.match(role.name, /bump/i);
+      assert.equal(role._opts.color, 0, 'cor neutra padrão');
+      assert.equal(role._opts.mentionable, false);
+      assert.deepEqual(role._opts.permissions, []);
+      assert.equal(role.position, 37, 'junto do Amigo da galera (seção PINGS)');
+      assert.equal(bumpPing.load().roleId, role.id, 'ID guardado pra não duplicar');
+      assert.equal((await bumpPing.ensureRole(guild)).id, role.id);
+      assert.equal(creates, 1, 'segunda chamada reusa o cargo');
+      assert.equal(await bumpPing.ensureRole({ id: OTHER, roles: guild.roles }), null, 'só na Cringelândia');
+
+      // cartão premiado marca só o cargo de ping e traz os dois botões
+      const pingCard = rewards.buildMessage(first, 'pt', {}, { pingRoleId: role.id });
+      assert.equal(pingCard.content, `<@&${role.id}>`);
+      assert.deepEqual(pingCard.allowedMentions, { parse: [], users: [], roles: [role.id], repliedUser: false });
+      const btns = pingCard.components[0].toJSON().components;
+      assert.deepEqual(btns.map((b) => b.custom_id), [bumpPing.JOIN_ID, bumpPing.LEAVE_ID]);
+      assert.deepEqual(btns.map((b) => b.label), ['Quero receber ping de bump', 'Não quero mais']);
+
+      // handler idempotente, resposta efêmera
+      const held = new Set();
+      const member = {
+        id: USER,
+        roles: {
+          cache: { has: (rid) => held.has(rid) },
+          add: async (rid) => held.add(rid),
+          remove: async (rid) => held.delete(rid),
+        },
+      };
+      const click = (customId, g = guild) => ({
+        customId, guild: g, member, user: { id: USER }, replies: [],
+        async reply(p) { this.replies.push(p); },
+      });
+      let c = click(bumpPing.LEAVE_ID);
+      assert.equal(await bumpPing.handleButton(c), true);
+      assert.match(c.replies[0].content, /nem recebe/);
+      assert.equal(c.replies[0].flags, 64);
+      c = click(bumpPing.JOIN_ID);
+      await bumpPing.handleButton(c);
+      assert.equal(held.has(role.id), true);
+      assert.match(c.replies[0].content, /pronto/);
+      c = click(bumpPing.JOIN_ID);
+      await bumpPing.handleButton(c);
+      assert.match(c.replies[0].content, /já recebe/, 'entrar de novo só avisa');
+      c = click(bumpPing.LEAVE_ID);
+      await bumpPing.handleButton(c);
+      assert.equal(held.has(role.id), false);
+      assert.match(c.replies[0].content, /sem ping/);
+      c = click('outro:botao');
+      assert.equal(await bumpPing.handleButton(c), false, 'botão de outro módulo não é nosso');
+      c = click(bumpPing.JOIN_ID, { id: OTHER, roles: guild.roles });
+      await bumpPing.handleButton(c);
+      assert.match(c.replies[0].content, /só da Cringelândia/);
+      assert.equal(held.has(role.id), false);
+
+      // fluxo do módulo: bump premiado manda cartão com ping + botões
+      const sent2 = [];
+      const channel2 = { id: ids(2), send: async (p) => (sent2.push(p), { id: ids(403) }) };
+      const msg = { ...disboard(20), guild, channel: channel2 };
+      // cooldown do passo 6 já passou (relógio real >> T0); garante estado limpo de duplicidade
+      assert.equal(await tools.rewardBump(msg, Date.now() + rewards.MIN_GAP_MS + 1000), true);
+      assert.equal(sent2.length, 1);
+      assert.equal(sent2[0].content, `<@&${role.id}>`);
+      assert.deepEqual(sent2[0].allowedMentions.roles, [role.id]);
+      assert.equal(sent2[0].components[0].toJSON().components.length, 2);
+    }
+    console.log('  ✅ 7. Cargo de ping de bump, botões idempotentes e cartão marcando só ele.');
 
     console.log('📣 Recompensa de bump: tudo certo.');
     process.exit(0);

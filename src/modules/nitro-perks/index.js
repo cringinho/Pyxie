@@ -1,4 +1,4 @@
-// Vantagens Nitro (Cringelândia): cargo personalizado de booster, compartilhável
+// Vantagens Nitro (Cringelândia): cargo personalizado de booster ou da equipe, compartilhável
 // com até 3 amigos, GIF/imagem/áudio nos canais públicos, DM de tutorial e
 // aviso 3 dias antes do aniversário mensal do boost.
 const manager = require('./manager');
@@ -10,8 +10,8 @@ module.exports = {
   name: { 'pt-BR': 'Vantagens Nitro', en: 'Nitro Perks' },
   description: {
     'pt-BR':
-      'Cargo personalizado para quem dá boost (nome, cor e ícone), compartilhável com até 3 amigos, com GIF, imagem e áudio liberados nos canais públicos. O cargo some sozinho quando o boost cai.',
-    en: 'Custom role for boosters (name, color and icon), shareable with up to 3 friends, with GIF, image and voice messages unlocked in public channels. The role removes itself when the boost ends.',
+      'Cargo personalizado para quem dá boost ou é da equipe ADM/MOD (nome, cor e ícone), compartilhável com até 3 amigos, com GIF, imagem e áudio liberados nos canais públicos. O cargo some sozinho quando a pessoa perde o boost e sai da equipe.',
+    en: 'Custom role for boosters or ADM/MOD staff (name, color and icon), shareable with up to 3 friends, with GIF, image and voice messages unlocked in public channels. The role removes itself when the person loses both the boost and the staff role.',
   },
   category: 'comunidade',
   icon: '🌠',

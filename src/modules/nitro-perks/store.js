@@ -9,7 +9,7 @@ const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_ICON_BYTES = 256 * 1024;
 
 const DEFAULT_DM_TEXT = [
-  'oi! tu deu boost na Cringelândia, então ganhou um cargo só teu. 💜',
+  'oi! tu deu boost na Cringelândia, então ganhou um cargo só teu. 💜 (a moderação também tem esse direito, mesmo sem boost.)',
   '',
   '**Como criar:** usa `/py-nitro cargo` e escolhe o nome, a cor (código tipo `#E60067`) e um ícone. Pronto, o cargo aparece no teu nome, acima das cores, e libera GIF, imagem e mensagem de voz nos canais públicos.',
   '',
@@ -17,17 +17,22 @@ const DEFAULT_DM_TEXT = [
   '',
   '**Uma regra só:** cada pessoa usa um cargo desses por vez — ou o próprio, ou o de um amigo.',
   '',
-  'Se o boost sair do servidor, o cargo é apagado sozinho (do teu nome e do dos amigos). Obrigada por manter a casa de pé, não acostuma comigo agradecendo.',
+  'Se o boost sair do servidor e tu não for da equipe, o cargo é apagado sozinho (do teu nome e do dos amigos). Quem é ADM/MOD mantém o cargo enquanto estiver na equipe. Obrigada por manter a casa de pé, não acostuma comigo agradecendo.',
 ].join('\n');
 
 const DEFAULT_WARNING_TEXT = [
   'passando pra avisar, sem drama: faz quase um mês do teu boost na Cringelândia.',
-  'O Discord não me conta a data exata em que ele renova, então o aviso é pelo aniversário mensal. Se o boost não continuar, teu cargo personalizado sai sozinho — do teu nome e do nome dos amigos que tu convidou.',
+  'O Discord não me conta a data exata em que ele renova, então o aviso é pelo aniversário mensal. Se o boost não continuar e tu não for da equipe, teu cargo personalizado sai sozinho — do teu nome e do nome dos amigos que tu convidou. Se tu for ADM/MOD, o cargo continua enquanto tu estiver na equipe.',
   'Se continuar, não precisa fazer nada. 💜',
 ].join('\n');
 
+// Cargos da equipe com o mesmo direito de booster (ADM e MOD da Cringelândia,
+// conferidos na API em 18/12/2026). Editável no dashboard.
+const DEFAULT_STAFF_ROLE_IDS = ['1453891995914207363', '1460485794396377209'];
+
 const DEFAULT_CONFIG = {
   enabled: true,
+  staffRoleIds: [...DEFAULT_STAFF_ROLE_IDS],
   // chati, mídia, memes, artes
   channelIds: ['1453890870288973825', '1453890870288973826', '1455034955011854477', '1461922359349870815'],
   commandsChannelId: '1461937135421489373', // 🤖┃cmds
@@ -51,6 +56,10 @@ function normalize(raw) {
       enabled: raw.config.enabled !== false,
       channelIds: Array.isArray(raw.config.channelIds) ? raw.config.channelIds.map(String).filter((id) => /^\d{17,20}$/.test(id)) : [...DEFAULT_CONFIG.channelIds],
       commandsChannelId: /^\d{17,20}$/.test(String(raw.config.commandsChannelId || '')) ? String(raw.config.commandsChannelId) : DEFAULT_CONFIG.commandsChannelId,
+      // Ausente = padrão ADM/MOD; lista vazia explícita = ninguém da equipe (respeita o dashboard).
+      staffRoleIds: Array.isArray(raw.config.staffRoleIds)
+        ? [...new Set(raw.config.staffRoleIds.map(String).filter((id) => /^\d{17,20}$/.test(id)))].slice(0, 10)
+        : [...DEFAULT_STAFF_ROLE_IDS],
       dmText: typeof raw.config.dmText === 'string' && raw.config.dmText.trim() ? raw.config.dmText.slice(0, 1900) : DEFAULT_DM_TEXT,
       warningText: typeof raw.config.warningText === 'string' && raw.config.warningText.trim() ? raw.config.warningText.slice(0, 1900) : DEFAULT_WARNING_TEXT,
     };
@@ -65,6 +74,7 @@ function normalize(raw) {
         icon: r.icon ? String(r.icon).slice(0, 512) : null,
         ownerName: String(r.ownerName || '').slice(0, 60),
         friends: Array.isArray(r.friends) ? [...new Set(r.friends.map(String))].slice(0, MAX_FRIENDS) : [],
+        via: ['boost', 'staff', 'boost+staff'].includes(r.via) ? r.via : null,
         createdAt: Number(r.createdAt) || 0,
         updatedAt: Number(r.updatedAt) || 0,
       };
@@ -175,6 +185,39 @@ function validateIconMeta({ size, width, height, contentType } = {}) {
   return { ok: true };
 }
 
+// Elegibilidade: boost ativo OU cargo da equipe (ADM/MOD por padrão).
+// Aceita membro do discord.js (roles.cache.has), lista/Set de IDs ou o
+// formato cru da API REST (roles: [ids], premium_since) usado no dashboard.
+function memberRoleIds(member) {
+  if (!member) return [];
+  const roles = member.roles;
+  if (Array.isArray(roles)) return roles.map(String);
+  if (roles instanceof Set) return [...roles].map(String);
+  const cache = roles?.cache;
+  if (cache) {
+    if (typeof cache.keys === 'function') {
+      try { return [...cache.keys()].map(String); } catch (_) { /* cai pro has */ }
+    }
+    if (typeof cache.has === 'function') return null; // só dá pra testar ID a ID
+  }
+  return [];
+}
+
+function hasStaffRole(member, config = DEFAULT_CONFIG) {
+  const staffIds = Array.isArray(config?.staffRoleIds) ? config.staffRoleIds.map(String) : DEFAULT_STAFF_ROLE_IDS;
+  if (!staffIds.length || !member) return false;
+  const ids = memberRoleIds(member);
+  if (ids) return staffIds.some((id) => ids.includes(id));
+  const cache = member.roles?.cache;
+  return staffIds.some((id) => cache?.has?.(id));
+}
+
+function eligibility(member, config = DEFAULT_CONFIG) {
+  const booster = Boolean(member?.premiumSince || member?.premium_since);
+  const staff = hasStaffRole(member, config);
+  return { eligible: booster || staff, booster, staff, via: booster && staff ? 'boost+staff' : booster ? 'boost' : staff ? 'staff' : null };
+}
+
 // Quem é dono ou amigo de qual cargo. Retorna { ownerId, role, own } ou null.
 function roleOfUser(state, userId) {
   if (state.roles[userId]) return { ownerId: userId, role: state.roles[userId], own: true };
@@ -252,6 +295,7 @@ module.exports = {
   INVITE_TTL_MS,
   MAX_ICON_BYTES,
   DEFAULT_CONFIG,
+  DEFAULT_STAFF_ROLE_IDS,
   DEFAULT_DM_TEXT,
   DEFAULT_WARNING_TEXT,
   stateFile,
@@ -264,6 +308,9 @@ module.exports = {
   validateRoleName,
   validateEmojiIcon,
   validateIconMeta,
+  memberRoleIds,
+  hasStaffRole,
+  eligibility,
   roleOfUser,
   canInvite,
   canAccept,

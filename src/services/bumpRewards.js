@@ -11,6 +11,7 @@ const { CRINGELANDIA_GUILD_ID } = require('../config/scopes');
 const { t, TRANSLATIONS } = require('../utils/i18n');
 const deck = require('../utils/phraseDeck');
 const { bumperFrom } = require('./bumpReminder');
+const bumpPing = require('./bumpPing');
 
 const MINUTE = 60000;
 const COINS = 25;
@@ -103,7 +104,7 @@ function pickKey(lang, group, user) {
 }
 
 // Cartão do agradecimento pago (docs/agents/09-embeds.md: título curto com um emoji, blocos com \n\n).
-function buildMessage(result = {}, lang = 'pt', emojis = {}) {
+function buildMessage(result = {}, lang = 'pt', emojis = {}, { pingRoleId = '' } = {}) {
   const code = lang === 'en' ? 'en' : 'pt';
   const coin = emojis.coin || '🪙';
   const bean = emojis.bean || '🌱';
@@ -127,7 +128,16 @@ function buildMessage(result = {}, lang = 'pt', emojis = {}) {
     .setTitle(title.slice(0, 256))
     .setDescription(blocks.join('\n\n').slice(0, 4000))
     .setFooter({ text: t('bumpReward.footer', code, { n: result.n || 1 }).slice(0, 2048) });
-  // A menção fica dentro do embed: aparece o nome, sem notificar ninguém.
+  // A menção de quem bumpou fica dentro do embed: aparece o nome, sem notificar.
+  // Quem recebe ping é só o cargo opt-in de bump, com botões pra entrar/sair.
+  if (ID_RE.test(String(pingRoleId || ''))) {
+    return {
+      content: `<@&${pingRoleId}>`,
+      embeds: [embed],
+      components: bumpPing.components(),
+      allowedMentions: { parse: [], users: [], roles: [String(pingRoleId)], repliedUser: false },
+    };
+  }
   return { embeds: [embed], allowedMentions: NO_PING };
 }
 
