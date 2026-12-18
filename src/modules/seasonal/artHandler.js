@@ -211,7 +211,7 @@ async function handleArtSubmission(message, client) {
       `Se for autoral sua, você gostaria de colocá-la na nossa **Votação de Arte da Semana**?\n\n` +
       `📌 **Como funciona (bem facinho de entender):**\n` +
       `• Se você clicar em **Sim**, sua arte vai para a nossa galeria no site e o pessoal do servidor poderá votar nela reagindo com 🎨!\n` +
-      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+5 ${config.currencyName || 'moedas'}**!\n` +
+      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+${config.artOfWeek?.reward ?? 200} ${config.currencyName || 'moedas'}**!\n` +
       `• Se você clicar em **Não**, tá tudo bem! Sua arte continua aqui no canal pra todo mundo admirar, mas sem entrar na disputa de pontos.\n\n` +
       `O que você prefere fazer?`
     )
@@ -371,14 +371,7 @@ async function handleButtonInteraction(interaction) {
 
       // Reage na mensagem original com o emoji oficial de contagem de votos da Pyxie
       if (originalMsg && typeof originalMsg.react === 'function') {
-        const artEmojiConfig = config.assets?.emojis?.artOfWeek?.[0] || '1548443988745261086';
-        const resolvedArtObj = resolveSeasonalEmojiObject(interaction.client || originalMsg.client, artEmojiConfig, '🎨');
-        try {
-          await originalMsg.react(resolvedArtObj.reactable);
-        } catch (err) {
-          console.warn('[Seasonal:Art] Falha ao reagir com emoji personalizado, usando fallback:', err.message);
-          await originalMsg.react('🎨').catch(() => null);
-        }
+        await originalMsg.react('🎨').catch(() => null);
       }
 
       // Notifica o autor com sucesso
@@ -389,7 +382,7 @@ async function handleButtonInteraction(interaction) {
         .setDescription(
           `Eba, <@${authorId}>! Seu desenho foi registrado com sucesso!\n\n` +
           `✨ **Sua arte já está concorrendo e aparecendo na nossa [Galeria de Artes no Site](${baseUrl}/ranking-sazonal)!**\n` +
-          `Peça para os seus amigos votarem reagindo com 🎃 na sua publicação acima. Boa sorte! 💜`
+          `Peça para os seus amigos votarem reagindo com 🎨 na sua publicação acima. Boa sorte! 💜`
         )
         .setFooter({ text: 'A apuração dos votos ocorre todo domingo às 10h BRT!' });
 
@@ -520,8 +513,8 @@ async function tallyWeeklyArt(client) {
     return { success: true, winner: null, message: 'Nenhuma arte recebeu votos.' };
   }
 
-  // Premia o vencedor com +5 moedas sazonais e registra no histórico de auditoria
-  const rewardAmount = 5;
+  // Premia o vencedor (padrão: 200 moedinhas, decisão do Leandro em 18/12/2026)
+  const rewardAmount = Number(config.artOfWeek?.reward ?? 200);
   addSeasonalBalance(bestSubmission.authorId, rewardAmount, {
     source: 'art_weekly',
     description: `Vencedor da Arte da Semana (${maxVotes} votos)`,
@@ -547,10 +540,11 @@ async function tallyWeeklyArt(client) {
 
   // Anúncio do vencedor no canal de artes
   if (channel && channel.isTextBased()) {
-    const rawTemplate = config.templates?.artOfWeekWinner || '🎨 Parabéns {author}, sua arte foi a mais votada e você garantiu +5 {currencyName}!';
+    const rawTemplate = config.templates?.artOfWeekWinner || '🎨 Parabéns {author}, sua arte foi a mais votada e você garantiu +{reward} {currencyName}!';
     const descText = rawTemplate
       .replace(/{author}/g, `<@${bestSubmission.authorId}>`)
-      .replace(/{currencyName}/g, config.currencyName || 'Abóboras');
+      .replace(/{currencyName}/g, config.currencyName || 'Moedinhas')
+      .replace(/{reward}/g, String(rewardAmount));
 
     const baseUrl = process.env.PANEL_PUBLIC_URL || 'https://pyxie.com.br';
     const winnerEmbed = new EmbedBuilder()

@@ -17,7 +17,7 @@ const DATA_PATH = process.env.SEASONAL_DATA_PATH || DEFAULT_DATA_PATH;
 const DEFAULT_CONFIG = {
   active: false,
   // Arte da Semana permanente (decisão do Leandro em 18/12/2026): roda fora de evento sazonal.
-  artOfWeek: { enabled: true },
+  artOfWeek: { enabled: true, reward: 200 },
   eventName: 'Halloween da Cringelândia',
   currencyName: 'Abóboras',
   channels: {
@@ -56,10 +56,10 @@ const DEFAULT_CONFIG = {
   templates: {
     announcementText: '🕸️ **O CIRCO DOS HORRORES COMEÇOU NA CRINGELÂNDIA!** 🕸️\n\nAcharam que iam passar o mês sem serem humilhados? O evento **{eventName}** tá liberado!\n\nJuntem **{currencyName}** nos drops do baú e na Arte da Semana. Quem terminar no topo ganha **{firstPrize}**. Quem perder, só passa vergonha mesmo.\n\nUse `/py-infoevento` pra entender antes de chorar no chat geral.',
     dropEmbedFooter: 'Dica: Use /py-infoevento para entender a pontuação e prazos!',
-    artOfWeekWinner: '🎨 **ARTE DA SEMANA DEFINIDA!**\n\nOlha só, parece que temos alguém talentoso no meio de tantos rabiscos. Parabéns {author}, sua arte foi a mais votada e você garantiu **+5 {currencyName}**!\n\nConfiram a obra de arte abaixo:',
+    artOfWeekWinner: '🎨 **ARTE DA SEMANA DEFINIDA!**\n\nOlha só, parece que temos alguém talentoso no meio de tantos rabiscos. Parabéns {author}, sua arte foi a mais votada e você garantiu **+{reward} {currencyName}**!\n\nConfiram a obra de arte abaixo:',
     infoEventTitle: '🕸️ {eventName} — GUIA OFICIAL 🕸️',
     infoEventDescription: 'Bem-vindo(a) ao evento temático oficial da Cringelândia! Acumule **{currencyName}** participando das atividades e dispute o topo do placar.',
-    infoEventRules: '• **Baú da Pyxie (Drops):** Surgem de surpresa em {dropsChannel} (3x/dia na semana e 6x/dia nos fins de semana). Seja o primeiro a clicar na reação certa!\n• **Atividade no Canal de Drops:** Converse e interaja em {dropsChannel} nos horários especiais para ganhar moedas automáticas:\n  - ☀️ **Manhã (06:00 às 11:00 BRT):** Ganhe **+1 {currencyName}** (anúncio e entrega às 11:00 BRT)\n  - 🌙 **Madrugada (23:00 às 03:00 BRT):** Ganhe **+2 {currencyName}** (anúncio e entrega às 03:00 BRT)\n• **Arte da Semana:** Poste sua arte em {artChannel} marcando a Pyxie (@Pyxie). A arte mais votada aos domingos (10:00 BRT) ganha **+5 {currencyName}**!',
+    infoEventRules: '• **Baú da Pyxie (Drops):** Surgem de surpresa em {dropsChannel} (3x/dia na semana e 6x/dia nos fins de semana). Seja o primeiro a clicar na reação certa!\n• **Atividade no Canal de Drops:** Converse e interaja em {dropsChannel} nos horários especiais para ganhar moedas automáticas:\n  - ☀️ **Manhã (06:00 às 11:00 BRT):** Ganhe **+1 {currencyName}** (anúncio e entrega às 11:00 BRT)\n  - 🌙 **Madrugada (23:00 às 03:00 BRT):** Ganhe **+2 {currencyName}** (anúncio e entrega às 03:00 BRT)\n• **Arte da Semana:** Poste sua arte em {artChannel} marcando a Pyxie (@Pyxie). A arte mais votada aos domingos (10:00 BRT) ganha **+{reward} {currencyName}**!',
     infoEventExtra: '> Use **/py-rank** para conferir o placar dos membros mais dedicados!\n> Dúvidas ou choro? Procure a moderação antes de passar vergonha no chat geral.',
   },
   restrictions: {
