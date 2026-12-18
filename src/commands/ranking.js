@@ -32,7 +32,7 @@ async function buildRankingView(source, viewerId, category = 'coins') {
     const lines = entries.length
       ? entries.map((entry, idx) => {
           const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `**#${idx + 1}**`;
-          return `${medal} <@${entry.userId}>\n> ${sEmoji} **${entry.balance} ${sCfg.currencyName || 'Abóboras'}**`;
+          return `${medal} <@${entry.userId}>\n> ${sEmoji} **${entry.balance} ${sCfg.currencyName || 'Moedinhas'}**`;
         })
       : ['Ninguém pontuou no evento sazonal ainda. Abra baús ou envie artes para liderar!'];
     desc = [`Top 10 aventureiros acumulando **${sCfg.currencyName}**:`, '', ...lines].join('\n');

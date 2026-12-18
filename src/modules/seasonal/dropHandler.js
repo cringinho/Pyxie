@@ -359,7 +359,7 @@ async function triggerDrop(client, force = false) {
       // Registra ganho no histórico financeiro de abóboras (Ledger)
       const updatedBalance = addSeasonalBalance(user.id, amount, {
         source: 'drop',
-        description: `Baú Misterioso da Pyxie aberto (+${amount} Abóboras)`,
+        description: `Baú Misterioso da Pyxie aberto (+${amount} Moedinhas)`,
         messageId: dropMsg.id,
       });
 
@@ -385,7 +385,7 @@ async function triggerDrop(client, force = false) {
         .setTitle('🎉 BAÚ ABERTO COM SUCESSO! 🎉')
         .setDescription(
           `<@${user.id}> foi mais rápido que a luz e abriu o baú primeiro!\n\n` +
-          `💰 **Saque:** +${amount} ${currencyEmoji} ${config.currencyName || 'Abóboras'}!\n` +
+          `💰 **Saque:** +${amount} ${currencyEmoji} ${config.currencyName || 'Moedinhas'}!\n` +
           `💳 **Saldo Atual:** ${updatedBalance} ${currencyEmoji}\n\n` +
           `🌐 **Placar Geral:** [Ver Ranking e Galeria de Artes no Site](${process.env.PANEL_PUBLIC_URL || 'https://pyxie.com.br'}/ranking-sazonal)\n\n` +
           `*Os outros que fiquem comendo poeira.*`

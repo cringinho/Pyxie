@@ -211,7 +211,7 @@ async function handleArtSubmission(message, client) {
       `Se for autoral sua, você gostaria de colocá-la na nossa **Votação de Arte da Semana**?\n\n` +
       `📌 **Como funciona (bem facinho de entender):**\n` +
       `• Se você clicar em **Sim**, sua arte entra na votação e o pessoal do servidor poderá votar nela reagindo com 🎨!\n` +
-      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+${config.artOfWeek?.reward ?? 200} ${config.currencyName || 'moedas'}**!\n` +
+      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+${config.artOfWeek?.reward ?? 200} ${config.currencyName || 'Moedinhas'}**!\n` +
       `• Se você clicar em **Não**, tá tudo bem! Sua arte continua aqui no canal pra todo mundo admirar, mas sem entrar na disputa de pontos.\n\n` +
       `O que você prefere fazer?`
     )

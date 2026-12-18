@@ -247,7 +247,7 @@ async function tallyMorning(client) {
   }
 
   const config = loadConfig();
-  const currencyName = config.currencyName || 'Abóboras';
+  const currencyName = config.currencyName || 'Moedinhas';
   const currencyEmojiObj = resolveSeasonalEmojiObject(client, config.assets?.emojis?.currency, '🎃');
   const rewardAmount = 1;
 
@@ -300,7 +300,7 @@ async function tallyNight(client) {
   }
 
   const config = loadConfig();
-  const currencyName = config.currencyName || 'Abóboras';
+  const currencyName = config.currencyName || 'Moedinhas';
   const currencyEmojiObj = resolveSeasonalEmojiObject(client, config.assets?.emojis?.currency, '🎃');
   const rewardAmount = 2;
 

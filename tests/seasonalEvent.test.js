@@ -7,6 +7,7 @@ const testConfigPath = path.join(__dirname, 'seasonalConfig.test.json');
 const testDataPath = path.join(__dirname, 'seasonalData.test.json');
 process.env.SEASONAL_CONFIG_PATH = testConfigPath;
 process.env.SEASONAL_DATA_PATH = testDataPath;
+process.env.PYXIE_DATA_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'pyxie-seasonal-'));
 
 const seasonalManager = require('../src/modules/seasonal/seasonalManager');
 const artHandler = require('../src/modules/seasonal/artHandler');
@@ -22,6 +23,7 @@ seasonalManager.stop();
 // Data de término sempre no futuro: com a data padrão já vencida, start() encerraria o evento na hora.
 seasonalManager.saveConfig({
   ...seasonalManager.DEFAULT_CONFIG,
+  useSeasonalCurrency: true, currencyName: 'Abóboras',
   dates: { ...seasonalManager.DEFAULT_CONFIG.dates, endDate: new Date(Date.now() + 30 * 86400000).toISOString() },
 }, true);
 seasonalManager.saveData({ balances: {}, currentWeekArt: [], history: { lastDropMessageId: null, lastWinners: null } });
@@ -76,7 +78,7 @@ assert(activeView.embeds && activeView.embeds.length > 0, 'Comando deve retornar
 const infoEmbed = activeView.embeds[0];
 assert(infoEmbed.data.title.includes('GUIA OFICIAL'), 'Embed de info deve conter GUIA OFICIAL');
 assert(infoEmbed.data.footer.text.includes('/py-infoevento'), 'Footer do embed deve conter dica universal');
-assert(infoEmbed.data.fields.some((f) => f.name.includes('Seu Saldo Sazonal') && f.value.includes('25')), 'Embed deve exibir saldo do usuário');
+assert(infoEmbed.data.fields.some((f) => f.name.includes('Seu Saldo') && f.value.includes('25')), 'Embed deve exibir saldo do usuário');
 console.log('✅ Resposta de evento ativo no /py-infoevento validada.');
 
 // 4.1 Teste de Customização Completa do /py-infoevento (regras, lore, introdução, banner)
@@ -573,5 +575,23 @@ artHandler.handleArtSubmission(mockArtMessage, mockClient).then(async (submitted
   try { if (fs.existsSync(testConfigPath)) fs.unlinkSync(testConfigPath); } catch (_) {}
   try { if (fs.existsSync(testDataPath)) fs.unlinkSync(testDataPath); } catch (_) {}
 
+// Moeda principal é o padrão (decisão 18/12/2026): sem opt-in, prêmio cai na economia
+// principal e ignora o teto diário (prêmio de concurso não some); saldo sazonal não mexe.
+{
+  const economy = require('../src/services/economy');
+  seasonalManager.saveConfig({ useSeasonalCurrency: false, currencyName: 'Abóboras' });
+  assert.equal(seasonalManager.usesSeasonalCurrency(), false);
+  assert.equal(seasonalManager.loadConfig().currencyName, 'Moedinhas', 'config antiga não pode anunciar moeda sazonal');
+  const winner = 'arte_winner_main_coin';
+  const before = economy.getBalance(winner);
+  const seasonalBefore = seasonalManager.loadData().balances[winner] || 0;
+  const updated = seasonalManager.addSeasonalBalance(winner, 200, { source: 'art_weekly' });
+  assert.equal(updated, before + 200, 'prêmio de 200 entra inteiro na Moedinha principal');
+  assert.equal(economy.getBalance(winner), before + 200);
+  assert.equal(seasonalManager.getSeasonalBalance(winner), before + 200, 'saldo exibido é o principal');
+  assert.equal(seasonalManager.loadData().balances[winner] || 0, seasonalBefore, 'saldo sazonal intocado');
+  console.log('✅ Prêmio da Arte da Semana na Moedinha principal validado.');
+}
   console.log('🎉 Todos os testes do Módulo Sazonal passaram com 100% de integridade!');
 });
+

@@ -1538,7 +1538,7 @@
             📦 <strong>Drops:</strong> Clicar na reação certa do baú no chat geral (3x/dia seg-sex, 6x/dia fins de semana).
           </p>
           <p style="font-size: 0.85rem; color: var(--text-muted);">
-            🎨 <strong>Arte:</strong> Postar desenho em #artes marcando @Pyxie (+5 <%= config.currencyName %> aos domingos).
+            🎨 <strong>Arte:</strong> Postar desenho em #artes marcando @Pyxie (+<%= config.artOfWeek?.reward ?? 200 %> <%= config.currencyName %> aos domingos).
           </p>
         </div>
       </div>
@@ -1849,7 +1849,7 @@
   <script>
     // Configurações e Estado Inicial
     const END_DATE_ISO = "<%= config.dates?.endDate || '2026-11-02T23:59:59-03:00' %>";
-    const CURRENCY_NAME = "<%= config.currencyName || 'Abóbora' %>";
+    const CURRENCY_NAME = "<%= config.currencyName || 'Moedinhas' %>";
     const CURRENCY_EMOJI_URL = "<%= currencyEmojiUrl || 'https://cdn.discordapp.com/emojis/1551355734577381447.png' %>";
     
     let currentLang = "<%= lang === 'en' ? 'en' : 'pt' %>";
@@ -2207,7 +2207,7 @@
           <div class="art-card art-card-winner" style="grid-column: 1 / -1; max-width: 520px; margin: 0 auto 1.5rem; border: 1.5px solid rgba(234, 179, 8, 0.45); background: radial-gradient(circle at top, rgba(234, 179, 8, 0.12), rgba(18, 9, 36, 0.95)); box-shadow: 0 10px 30px rgba(0,0,0,0.5), 0 0 20px rgba(234, 179, 8, 0.15);">
             <div style="padding: 10px 16px; background: rgba(234, 179, 8, 0.18); border-bottom: 1px solid rgba(234, 179, 8, 0.3); font-size: 0.8rem; font-weight: 700; color: #fef08a; display: flex; align-items: center; justify-content: space-between;">
               <span>${dict['art.reigning.title'] || '✨ Obra Vencedora da Semana Anterior'}</span>
-              <span>🏆 +5 Abóboras</span>
+              <span>🏆 +<%= config.artOfWeek?.reward ?? 200 %> Moedinhas</span>
             </div>
             <div class="art-img-wrap" style="height: 320px;">
               <img class="art-img" src="${winner.imageUrl}" alt="${winner.authorName}" loading="lazy" />

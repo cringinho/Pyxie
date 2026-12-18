@@ -19,7 +19,10 @@ const DEFAULT_CONFIG = {
   // Arte da Semana permanente (decisão do Leandro em 18/12/2026): roda fora de evento sazonal.
   artOfWeek: { enabled: true, reward: 200 },
   eventName: 'Halloween da Cringelândia',
-  currencyName: 'Abóboras',
+  // Decisão do cringinho (18/12/2026): só existe Moedinha principal. Moeda sazonal
+  // própria só com opt-in explícito (useSeasonalCurrency: true) num evento futuro.
+  currencyName: 'Moedinhas',
+  useSeasonalCurrency: false,
   channels: {
     artChannelId: '',
     dropsChannelId: '',
@@ -133,6 +136,8 @@ function loadConfig() {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      // Sem opt-in de moeda sazonal, o nome é sempre Moedinhas (config antiga não mente).
+      ...(parsed.useSeasonalCurrency === true ? {} : { currencyName: 'Moedinhas', useSeasonalCurrency: false }),
       artOfWeek: { ...DEFAULT_CONFIG.artOfWeek, ...(parsed.artOfWeek || {}) },
       channels: { ...DEFAULT_CONFIG.channels, ...(parsed.channels || {}) },
       restrictions: {
@@ -461,12 +466,29 @@ function isUserExcluded(userId, member = null, config = null) {
   return false;
 }
 
-// Manipulação atômica de moedas sazonais com auditoria de ganhos
+function usesSeasonalCurrency(cfg = loadConfig()) {
+  return cfg?.useSeasonalCurrency === true;
+}
+function currencyNameFor(cfg = loadConfig()) {
+  return usesSeasonalCurrency(cfg) ? (cfg.currencyName || 'Moedinhas') : 'Moedinhas';
+}
+
+// Crédito de recompensa do módulo. Padrão (decisão 18/12/2026): Moedinha principal,
+// mesma economia do daily/bump. Prêmio de concurso (Arte da Semana) ignora o teto
+// diário de ganhos para nunca sumir; drops/atividade respeitam o teto. Saldo sazonal
+// separado só existe com useSeasonalCurrency: true explícito na config.
 function addSeasonalBalance(userId, amount, reasonInfo = null, member = null) {
   if (!userId || typeof amount !== 'number') return 0;
   if (amount > 0 && isUserExcluded(userId, member)) {
     console.log(`[Seasonal] Usuário ${userId} está na lista de exclusão/inelegibilidade do evento. Ganho de ${amount} moedas bloqueado.`);
     return getSeasonalBalance(userId);
+  }
+  if (!usesSeasonalCurrency()) {
+    const economy = require('../../services/economy');
+    if (amount >= 0) {
+      return economy.addCoins(userId, amount, { bypassCap: reasonInfo?.source === 'art_weekly' });
+    }
+    return economy.updateUserAccount(userId, (acc) => { acc.coins = Math.max(0, (acc.coins || 0) + amount); }).coins;
   }
 
   const data = loadData();
@@ -474,7 +496,7 @@ function addSeasonalBalance(userId, amount, reasonInfo = null, member = null) {
   const updated = Math.max(0, current + amount);
   data.balances[userId] = updated;
 
-  // Auditoria e Registro de Transações de Abóboras (Ledger)
+  // Auditoria e Registro de Transações (Ledger, só no modo opt-in)
   data.history = data.history || {};
   data.history.pumpkinGains = data.history.pumpkinGains || [];
   const profile = data.userProfiles?.[String(userId)] || {};
@@ -487,7 +509,7 @@ function addSeasonalBalance(userId, amount, reasonInfo = null, member = null) {
     amount,
     currentBalance: updated,
     source: reasonInfo?.source || 'sistema',
-    description: reasonInfo?.description || (amount > 0 ? `Ganhou +${amount} Abóboras` : `${amount} Abóboras`),
+    description: reasonInfo?.description || (amount > 0 ? `Ganhou +${amount} ${currencyNameFor()}` : `${amount} ${currencyNameFor()}`),
     timestamp: Date.now(),
   };
   data.history.pumpkinGains.unshift(gainEntry);
@@ -502,6 +524,7 @@ function addSeasonalBalance(userId, amount, reasonInfo = null, member = null) {
 function getSeasonalBalance(userId) {
   if (!userId) return 0;
   if (isUserExcluded(userId)) return 0;
+  if (!usesSeasonalCurrency()) return require('../../services/economy').getBalance(userId);
   const data = loadData();
   return Number(data.balances[userId] || 0);
 }
@@ -1183,7 +1206,7 @@ function setupWebRoutes(app) {
   // A tela do evento mudou para o painel novo (/dashboard → Cringelândia → Evento sazonal).
   app.get('/admin/sazonal', (req, res) => res.redirect('/dashboard#/guild/1453890868980482090/seasonal'));
 
-  // APIs do Painel Sazonal: Controle de Drops e Auditoria de Abóboras
+  // APIs do Painel Sazonal: Controle de Drops e Auditoria
   app.get('/api/admin/sazonal/drops-info', requireAdminAuth, (req, res) => {
     const dropHandler = require('./dropHandler');
     const data = loadData();
@@ -1436,6 +1459,8 @@ module.exports = {
   saveData,
   addSeasonalBalance,
   getSeasonalBalance,
+  usesSeasonalCurrency,
+  currencyNameFor,
   getTopSeasonalBalances,
   getSeasonalLeaderboard,
   updateUserProfile,

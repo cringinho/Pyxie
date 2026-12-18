@@ -183,7 +183,7 @@ async function renderLeaderboardCard(leaderboard = [], config = {}, options = {}
     thirdPlace: isEn ? '3RD PLACE' : '3º LUGAR',
     openSlot: isEn ? 'Open Slot!' : 'Vaga Aberta!',
     joinNow: isEn ? 'Claim Here!' : 'Dispute Aqui!',
-    currency: config.currencyName || (isEn ? 'Pumpkins' : 'Abóboras'),
+    currency: config.currencyName || (isEn ? 'Coins' : 'Moedinhas'),
     inviteTitle: isEn ? 'JOIN OUR COMMUNITY' : 'VENHA JOGAR NA CRINGELÂNDIA',
     inviteSub: isEn
       ? 'Animes, RPG, live chat drops & real Gift Card prizes!'
