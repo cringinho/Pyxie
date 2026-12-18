@@ -104,6 +104,7 @@
     "node tests/hyperfokusRadarOnce.test.js",
     "node tests/partnershipAutoReply.test.js",
     "node tests/sessionFixesAndIntegrations.test.js",
+    "node tests/nitroPerks.test.js",
     "node scripts/smoke_all_commands.js"
   ],
   "updatedAt": "2026-12-08T18:20:12.360Z"

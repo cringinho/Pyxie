@@ -1,8 +1,11 @@
 // Vantagens Nitro: operações no Discord (cargo, convites, boost, avisos).
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits } = require('discord.js');
 const store = require('./store');
 const { CRINGELANDIA_GUILD_ID } = require('../../config/scopes');
+const { dataPath } = require('../../utils/dataDir');
 
 const EPHEMERAL = 64;
 const PERMS = {
@@ -10,10 +13,21 @@ const PERMS = {
   AttachFiles: true,
   SendVoiceMessages: true,
 };
+const PERM_FLAGS = [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.SendVoiceMessages];
 
 let client = null;
 function init(c) {
   client = c || null;
+}
+
+// Todas as mutações passam por uma fila: estado é load -> await Discord -> save,
+// e sem serializar duas operações concorrentes (dois aceites, criar 2x) uma
+// sobrescreve a outra e perde amigo/cargo do registro.
+let queue = Promise.resolve();
+function withLock(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => null);
+  return run;
 }
 
 function guild() {
@@ -30,14 +44,27 @@ function staffRoleNames(g) {
     .map((r) => r.name);
 }
 
-// Posição: acima das cores, logo abaixo do cargo de booster.
-async function placeRole(g, role) {
+// Posição: acima das cores, logo abaixo do cargo de booster. `slack` é quantos
+// outros cargos Nitro podem estar entre este e o booster (pilha de boosters),
+// pra limpeza horária não ficar trocando a ordem deles à toa.
+async function placeRole(g, role, slack = 0) {
   const booster = boosterRole(g);
   if (!booster) return false;
   const target = Math.max(1, booster.position - 1);
-  if (role.position === target) return true;
+  if (role.position <= target && role.position >= target - slack) return true;
   await role.setPosition(target, 'Pyxie: cargo Nitro acima das cores').catch(() => null);
-  return role.position >= target - 1;
+  return role.position <= target && role.position >= target - Math.max(slack, 1);
+}
+
+function overwriteOk(ch, roleId) {
+  const ow = ch.permissionOverwrites.cache?.get?.(roleId);
+  if (!ow) return false;
+  const has = (bits, flag) => {
+    if (!bits) return false;
+    if (typeof bits.has === 'function') return bits.has(flag);
+    return (BigInt(bits) & flag) === flag;
+  };
+  return PERM_FLAGS.every((f) => has(ow.allow, f) && !has(ow.deny, f));
 }
 
 async function applyOverwrites(g, role, channelIds) {
@@ -45,6 +72,10 @@ async function applyOverwrites(g, role, channelIds) {
   for (const channelId of channelIds) {
     const ch = g.channels.cache.get(channelId);
     if (!ch || !ch.permissionOverwrites) continue;
+    if (overwriteOk(ch, role.id)) {
+      done.push(channelId);
+      continue;
+    }
     const ok = await ch.permissionOverwrites
       .edit(role, PERMS, { reason: 'Pyxie: vantagens Nitro (GIF, imagem e áudio)' })
       .then(() => true)
@@ -62,12 +93,62 @@ async function removeOverwrites(g, roleId, channelIds) {
   }
 }
 
+// Overwrite de cargo Nitro em canal que saiu da configuração: limpa.
+async function removeStaleOverwrites(g, roleId, channelIds) {
+  const keep = new Set(channelIds);
+  const channels = [];
+  g.channels.cache.forEach?.((ch) => channels.push(ch));
+  for (const ch of channels) {
+    if (!ch?.permissionOverwrites?.cache?.has?.(roleId) || keep.has(ch.id)) continue;
+    await ch.permissionOverwrites.delete(roleId, 'Pyxie: canal saiu das vantagens Nitro').catch(() => null);
+  }
+}
+
+// Ícone de imagem: a URL do anexo do Discord expira (assinada) e não serve pra
+// "guardar até o nível 2". Baixa os bytes pra data/ e guarda o arquivo.
+function iconDir() {
+  return dataPath('cringelandia', 'nitro-icons');
+}
+
+async function persistIcon(ownerId, icon) {
+  if (!icon || !/^https?:\/\//.test(icon)) return icon;
+  let url;
+  try {
+    url = new URL(icon);
+  } catch (_) {
+    return icon;
+  }
+  if (!['cdn.discordapp.com', 'media.discordcdn.net'].includes(url.hostname)) return icon;
+  try {
+    const res = await fetch(icon);
+    if (!res.ok) return icon;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (!buf.length || buf.length > store.MAX_ICON_BYTES) return icon;
+    const ext = (path.extname(url.pathname).toLowerCase().match(/^\.(png|jpe?g|webp)$/) || [])[0] || '.png';
+    const name = `${ownerId}${ext}`;
+    fs.mkdirSync(iconDir(), { recursive: true });
+    fs.writeFileSync(path.join(iconDir(), name), buf);
+    return `file:${name}`;
+  } catch (_) {
+    return icon;
+  }
+}
+
+function deleteIconFile(icon) {
+  if (!icon || !icon.startsWith('file:')) return;
+  const name = path.basename(icon.slice(5));
+  fs.rmSync(path.join(iconDir(), name), { force: true });
+}
+
 // Ícone de cargo exige servidor nível 2; no nível 1 guardamos e avisamos sem quebrar.
 async function applyIcon(g, role, icon) {
   if (!icon) return { applied: false, reason: 'none' };
   if ((g.premiumTier || 0) < 2) return { applied: false, reason: 'tier' };
   try {
-    if (/^https?:\/\//.test(icon)) await role.setIcon(icon, 'Pyxie: ícone do cargo Nitro');
+    if (icon.startsWith('file:')) {
+      const buf = fs.readFileSync(path.join(iconDir(), path.basename(icon.slice(5))));
+      await role.setIcon(buf, 'Pyxie: ícone do cargo Nitro');
+    } else if (/^https?:\/\//.test(icon)) await role.setIcon(icon, 'Pyxie: ícone do cargo Nitro');
     else await role.setUnicodeEmoji(icon, 'Pyxie: ícone do cargo Nitro');
     return { applied: true };
   } catch (_) {
@@ -75,7 +156,19 @@ async function applyIcon(g, role, icon) {
   }
 }
 
-async function createOrEditRole(member, { name, color, icon }) {
+// Fetch de membro distinguindo "saiu do servidor" (10007) de erro transitório:
+// erro transitório NUNCA pode apagar cargo nem liberar vaga.
+async function fetchMember(g, userId) {
+  try {
+    const member = await g.members.fetch(userId);
+    return member ? { member } : { gone: true };
+  } catch (err) {
+    if (err?.code === 10007 || err?.code === 'discord_10007') return { gone: true };
+    return { error: err };
+  }
+}
+
+async function createOrEditRoleLocked(member, { name, color, icon }) {
   const g = member.guild;
   const state = store.load();
   if (!state.config.enabled) return { ok: false, reason: 'disabled' };
@@ -105,51 +198,78 @@ async function createOrEditRole(member, { name, color, icon }) {
       reason: 'Pyxie: cargo personalizado de booster',
     });
   }
-  await placeRole(g, role);
+  const slack = Math.max(0, Object.keys(state.roles).length - (existing ? 1 : 0));
+  const placed = await placeRole(g, role, slack);
   const channels = await applyOverwrites(g, role, state.config.channelIds);
-  const iconResult = await applyIcon(g, role, icon || existing?.icon || null);
-  if (!member.roles.cache.has(role.id)) await member.roles.add(role.id, 'Pyxie: cargo Nitro do booster').catch(() => null);
+  const finalIcon = icon ? await persistIcon(member.id, icon) : existing?.icon || null;
+  if (existing?.icon && finalIcon !== existing.icon) deleteIconFile(existing.icon);
+  const iconResult = await applyIcon(g, role, finalIcon);
+  let assigned = member.roles.cache.has(role.id);
+  if (!assigned) {
+    assigned = await member.roles
+      .add(role.id, 'Pyxie: cargo Nitro do booster')
+      .then(() => true)
+      .catch(() => false);
+  }
 
   state.roles[member.id] = {
     roleId: role.id,
     name: nameCheck.name,
     color: hex,
-    icon: icon || existing?.icon || null,
+    icon: finalIcon,
     ownerName: member.displayName || member.user.username,
     friends: existing?.friends || [],
     createdAt: existing?.createdAt || Date.now(),
     updatedAt: Date.now(),
   };
   state.boosts[member.id] = { since: member.premiumSinceTimestamp || Date.now(), warnedCycle: state.boosts[member.id]?.warnedCycle || null };
-  store.addLog(state, existing ? 'edit' : 'create', `${member.id} ${role.id} ${nameCheck.name}`);
+  store.addLog(state, existing ? 'edit' : 'create', `${member.id} ${role.id} ${nameCheck.name}${assigned ? '' : ' SEM-ATRIBUIR'}`);
   store.save(state);
-  return { ok: true, role, created: !existing, channels, iconResult };
+  if (!assigned) return { ok: false, reason: 'assign_failed', role, created: !existing, channels, channelsTotal: state.config.channelIds.length, placed, iconResult };
+  return { ok: true, role, created: !existing, channels, channelsTotal: state.config.channelIds.length, placed, iconResult };
 }
 
 // Remove o próprio cargo (dono) ou sai do cargo compartilhado (amigo).
-async function removeOrLeave(member) {
+async function removeOrLeaveLocked(member) {
   const g = member.guild;
   const state = store.load();
   const current = store.roleOfUser(state, member.id);
   if (!current) return { ok: false, reason: 'none' };
   if (!current.own) {
-    await member.roles.remove(current.role.roleId, 'Pyxie: saiu do cargo Nitro compartilhado').catch(() => null);
+    const removed = await member.roles
+      .remove(current.role.roleId, 'Pyxie: saiu do cargo Nitro compartilhado')
+      .then(() => true)
+      .catch(() => false);
+    if (!removed) return { ok: false, reason: 'remove_failed' };
     state.roles[current.ownerId].friends = state.roles[current.ownerId].friends.filter((id) => id !== member.id);
     store.addLog(state, 'leave', `${member.id} saiu de ${current.role.roleId}`);
     store.save(state);
     return { ok: true, left: true, ownerId: current.ownerId };
   }
-  await deleteRoleEverywhere(g, state, member.id, 'dono removeu');
+  const deleted = await deleteRoleEverywhere(g, state, member.id, 'dono removeu');
   store.save(state);
+  if (!deleted) return { ok: false, reason: 'delete_failed' };
   return { ok: true, deleted: true };
 }
 
+// Retorna false se o Discord recusou apagar: o registro FICA pra limpeza tentar
+// de novo, em vez de virar cargo órfão sem dono no estado.
 async function deleteRoleEverywhere(g, state, ownerId, why) {
   const entry = state.roles[ownerId];
   if (!entry) return false;
-  await removeOverwrites(g, entry.roleId, state.config.channelIds);
   const role = g.roles.cache.get(entry.roleId);
-  if (role) await role.delete(`Pyxie: cargo Nitro apagado (${why})`).catch(() => null);
+  if (role) {
+    const deleted = await role
+      .delete(`Pyxie: cargo Nitro apagado (${why})`)
+      .then(() => true)
+      .catch(() => false);
+    if (!deleted) {
+      store.addLog(state, 'delete_failed', `${ownerId} ${entry.roleId} ${why}`);
+      return false;
+    }
+  }
+  await removeOverwrites(g, entry.roleId, state.config.channelIds);
+  deleteIconFile(entry.icon);
   for (const [id, inv] of Object.entries(state.invites)) {
     if (inv.ownerId === ownerId) delete state.invites[id];
   }
@@ -158,7 +278,7 @@ async function deleteRoleEverywhere(g, state, ownerId, why) {
   return true;
 }
 
-async function inviteFriend(member, guest, channelId) {
+async function inviteFriendLocked(member, guest, channelId) {
   const state = store.load();
   if (!state.config.enabled) return { ok: false, reason: 'disabled' };
   if (channelId !== state.config.commandsChannelId) return { ok: false, reason: 'wrong_channel', commandsChannelId: state.config.commandsChannelId };
@@ -182,7 +302,7 @@ function inviteComponents(inviteId) {
   ];
 }
 
-async function handleButton(interaction) {
+async function handleButtonLocked(interaction) {
   const parts = String(interaction.customId || '').split(':');
   if (parts[0] !== 'nitro' || !['accept', 'decline'].includes(parts[1])) return false;
   const inviteId = parts[2];
@@ -218,7 +338,15 @@ async function handleButton(interaction) {
     await interaction.reply({ content: 'o cargo sumiu do servidor, fala com a staff.', flags: EPHEMERAL }).catch(() => null);
     return true;
   }
-  await interaction.member.roles.add(role.id, 'Pyxie: amigo aceitou cargo Nitro compartilhado').catch(() => null);
+  const assigned = await interaction.member.roles
+    .add(role.id, 'Pyxie: amigo aceitou cargo Nitro compartilhado')
+    .then(() => true)
+    .catch(() => false);
+  if (!assigned) {
+    // Convite continua valendo: nada foi consumido.
+    await interaction.reply({ content: 'não consegui te colocar o cargo agora, tenta de novo em instantes.', flags: EPHEMERAL }).catch(() => null);
+    return true;
+  }
   entry.friends = [...entry.friends, interaction.user.id].slice(0, store.MAX_FRIENDS);
   delete state.invites[inviteId];
   store.addLog(state, 'accept', `${interaction.user.id} entrou em ${entry.roleId}`);
@@ -229,13 +357,20 @@ async function handleButton(interaction) {
   return true;
 }
 
-async function revokeFriend(member, guestId) {
+async function revokeFriendLocked(member, guestId) {
   const state = store.load();
   const entry = state.roles[member.id];
   if (!entry) return { ok: false, reason: 'no_role' };
   if (!entry.friends.includes(guestId)) return { ok: false, reason: 'not_friend' };
-  const guest = await member.guild.members.fetch(guestId).catch(() => null);
-  if (guest) await guest.roles.remove(entry.roleId, 'Pyxie: dono tirou do cargo Nitro').catch(() => null);
+  const found = await fetchMember(member.guild, guestId);
+  if (found.error) return { ok: false, reason: 'fetch_failed' };
+  if (found.member) {
+    const removed = await found.member.roles
+      .remove(entry.roleId, 'Pyxie: dono tirou do cargo Nitro')
+      .then(() => true)
+      .catch(() => false);
+    if (!removed) return { ok: false, reason: 'remove_failed' };
+  }
   entry.friends = entry.friends.filter((id) => id !== guestId);
   store.addLog(state, 'revoke', `${member.id} tirou ${guestId}`);
   store.save(state);
@@ -243,7 +378,7 @@ async function revokeFriend(member, guestId) {
 }
 
 // Boost novo: DM de tutorial. Boost caiu: apaga o cargo (sai do dono e dos amigos).
-async function onMemberUpdate(before, after) {
+async function onMemberUpdateLocked(before, after) {
   if (after.guild.id !== CRINGELANDIA_GUILD_ID) return null;
   const state = store.load();
   if (!before.premiumSince && after.premiumSince) {
@@ -265,8 +400,9 @@ async function onMemberUpdate(before, after) {
   return null;
 }
 
-// Aviso 3 dias antes do aniversário mensal, uma vez por ciclo.
-async function warningTick(now = Date.now()) {
+// Aviso 3 dias antes do aniversário mensal, uma vez por ciclo. DM que falhou
+// não marca o ciclo: tenta de novo no próximo dia dentro da janela.
+async function warningTickLocked(now = Date.now()) {
   const g = guild();
   if (!g) return { sent: 0 };
   const state = store.load();
@@ -274,50 +410,85 @@ async function warningTick(now = Date.now()) {
   let sent = 0;
   let changed = false;
   for (const [userId, boost] of Object.entries(state.boosts)) {
-    const member = g.members.cache.get(userId) || (await g.members.fetch(userId).catch(() => null));
+    const member = g.members.cache.get(userId) || (await fetchMember(g, userId)).member;
     if (!member?.premiumSince) continue;
     const since = member.premiumSinceTimestamp || boost.since;
     const due = store.warningDue(since, boost.warnedCycle, now);
     if (!due.due) continue;
     const ok = await member.send({ content: state.config.warningText }).then(() => true).catch(() => false);
-    state.boosts[userId] = { since, warnedCycle: due.cycle };
+    if (ok) {
+      state.boosts[userId] = { since, warnedCycle: due.cycle };
+      sent += 1;
+    }
     changed = true;
-    if (ok) sent += 1;
     store.addLog(state, 'warning', `${userId} ciclo ${due.cycle} dm=${ok}`);
   }
   if (changed) store.save(state);
   return { sent };
 }
 
-// Limpeza: convites vencidos, cargos órfãos (sumiram ou dono sem boost).
-async function cleanupTick() {
+// Limpeza: convites vencidos, cargos órfãos (sumiram ou dono sem boost),
+// amigos que saíram/perderam o cargo, posição e overwrites fora do lugar.
+async function cleanupTickLocked() {
   const g = guild();
   if (!g) return { invites: 0, roles: 0 };
   const state = store.load();
   const invites = store.pruneExpiredInvites(state);
   let roles = 0;
+  let changed = invites > 0;
   for (const [ownerId, entry] of Object.entries({ ...state.roles })) {
     const role = g.roles.cache.get(entry.roleId);
-    const owner = g.members.cache.get(ownerId) || (await g.members.fetch(ownerId).catch(() => null));
-    if (!role || !owner || !owner.premiumSince) {
-      await deleteRoleEverywhere(g, state, ownerId, !role ? 'cargo sumiu' : 'dono sem boost');
-      roles += 1;
+    if (!role) {
+      if (await deleteRoleEverywhere(g, state, ownerId, 'cargo sumiu')) roles += 1;
+      changed = true;
+      continue;
     }
+    let owner = g.members.cache.get(ownerId);
+    if (!owner) {
+      const found = await fetchMember(g, ownerId);
+      if (found.error) continue; // erro transitório: não apaga nada, tenta na próxima hora
+      owner = found.member || null;
+    }
+    if (!owner || !owner.premiumSince) {
+      if (await deleteRoleEverywhere(g, state, ownerId, 'dono sem boost')) roles += 1;
+      changed = true;
+      continue;
+    }
+    // Amigo que saiu do servidor ou perdeu o cargo na mão: libera a vaga.
+    const kept = [];
+    for (const friendId of entry.friends) {
+      const found = await fetchMember(g, friendId);
+      if (found.error) {
+        kept.push(friendId);
+      } else if (found.member && found.member.roles.cache.has(entry.roleId)) {
+        kept.push(friendId);
+      } else {
+        store.addLog(state, 'friend_pruned', `${friendId} saiu de ${entry.roleId}`);
+        changed = true;
+      }
+    }
+    entry.friends = kept;
+    // Posição/overwrites derivam se a hierarquia ou a config mudarem.
+    const slack = Math.max(0, Object.keys(state.roles).length - 1);
+    await placeRole(g, role, slack);
+    await applyOverwrites(g, role, state.config.channelIds);
+    await removeStaleOverwrites(g, entry.roleId, state.config.channelIds);
   }
-  if (invites || roles) store.save(state);
+  if (changed) store.save(state);
   return { invites, roles };
 }
 
 module.exports = {
   init,
-  createOrEditRole,
-  removeOrLeave,
-  inviteFriend,
+  withLock,
+  createOrEditRole: (member, opts) => withLock(() => createOrEditRoleLocked(member, opts)),
+  removeOrLeave: (member) => withLock(() => removeOrLeaveLocked(member)),
+  inviteFriend: (member, guest, channelId) => withLock(() => inviteFriendLocked(member, guest, channelId)),
   inviteComponents,
-  handleButton,
-  revokeFriend,
-  onMemberUpdate,
-  warningTick,
-  cleanupTick,
-  _internals: { boosterRole, staffRoleNames, placeRole, applyOverwrites },
+  handleButton: (interaction) => withLock(() => handleButtonLocked(interaction)),
+  revokeFriend: (member, guestId) => withLock(() => revokeFriendLocked(member, guestId)),
+  onMemberUpdate: (before, after) => withLock(() => onMemberUpdateLocked(before, after)),
+  warningTick: (now) => withLock(() => warningTickLocked(now)),
+  cleanupTick: () => withLock(() => cleanupTickLocked()),
+  _internals: { boosterRole, staffRoleNames, placeRole, applyOverwrites, persistIcon, fetchMember },
 };

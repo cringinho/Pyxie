@@ -26,12 +26,19 @@ const REASONS = {
   already_invited: 'já tem um convite esperando essa pessoa. ela tem 24h pra aceitar.',
   guest_has_role: 'essa pessoa já usa um cargo Nitro (o dela ou o de outro amigo). um por vez — ela precisa sair do atual antes.',
   not_friend: 'essa pessoa não está usando teu cargo.',
+  assign_failed: 'criei o cargo, mas não consegui colocar ele no teu nome (hierarquia do bot). fala com a staff e tenta editar de novo.',
+  delete_failed: 'não consegui apagar o cargo agora. tenta de novo em instantes.',
+  remove_failed: 'não consegui tirar o cargo agora. tenta de novo em instantes.',
+  fetch_failed: 'não consegui confirmar essa pessoa no servidor agora. tenta de novo em instantes.',
 };
 
 async function cargo(interaction) {
   const acao = interaction.options.getString('acao') || 'criar';
   if (acao === 'remover') {
-    const res = await manager.removeOrLeave(interaction.member);
+    const res = await manager.removeOrLeave(interaction.member).catch((err) => {
+      console.error('[NitroPerks] remover:', err);
+      return { ok: false, reason: 'delete_failed' };
+    });
     if (!res.ok) return interaction.reply({ content: REASONS[res.reason] || 'não deu.', flags: EPHEMERAL });
     return interaction.reply({
       content: res.left
@@ -62,11 +69,17 @@ async function cargo(interaction) {
     }
     icon = imagem.url;
   }
-  if (icon && !/^https?:\/\//.test(icon) && icon.length > 16) {
+  if (icon && !/^https?:\/\//.test(icon) && !store.validateEmojiIcon(icon).ok) {
     return interaction.reply({ content: 'ícone é um emoji só, ou manda uma imagem quadrada no campo `imagem`.', flags: EPHEMERAL });
   }
   await interaction.deferReply({ flags: EPHEMERAL });
-  const res = await manager.createOrEditRole(interaction.member, { name: nome, color: cor, icon });
+  let res;
+  try {
+    res = await manager.createOrEditRole(interaction.member, { name: nome, color: cor, icon });
+  } catch (err) {
+    console.error('[NitroPerks] cargo:', err);
+    return interaction.editReply({ content: 'deu ruim aqui do meu lado, tenta de novo em instantes.' });
+  }
   if (!res.ok) return interaction.editReply({ content: REASONS[res.reason] || 'não deu, tenta de novo.' });
   const lines = [
     res.created
@@ -78,6 +91,10 @@ async function cargo(interaction) {
   } else if (icon && !res.iconResult.applied) {
     lines.push('o ícone não entrou dessa vez, tenta outra imagem/emoji depois.');
   }
+  if (res.placed === false) lines.push('só um detalhe: não consegui deixar o cargo logo abaixo do de booster (hierarquia). a staff resolve.');
+  if (res.channelsTotal && res.channels.length < res.channelsTotal) {
+    lines.push(`GIF/imagem/áudio liberaram em ${res.channels.length} de ${res.channelsTotal} canais; o resto a limpeza horária tenta de novo.`);
+  }
   lines.push('quer compartilhar com até 3 amigos? no canal de comandos: `/py-nitro convidar`.');
   return interaction.editReply({ content: lines.join('\n') });
 }
@@ -85,7 +102,10 @@ async function cargo(interaction) {
 async function convidar(interaction) {
   const guest = interaction.options.getMember('amigo');
   if (!guest) return interaction.reply({ content: 'marca um amigo que esteja no servidor.', flags: EPHEMERAL });
-  const res = await manager.inviteFriend(interaction.member, guest, interaction.channelId);
+  const res = await manager.inviteFriend(interaction.member, guest, interaction.channelId).catch((err) => {
+    console.error('[NitroPerks] convidar:', err);
+    return { ok: false, reason: 'fetch_failed' };
+  });
   if (!res.ok) {
     const extra = res.reason === 'wrong_channel' && res.commandsChannelId ? ` vai lá no <#${res.commandsChannelId}>.` : '';
     return interaction.reply({ content: (REASONS[res.reason] || 'não deu.') + extra, flags: EPHEMERAL });
@@ -99,7 +119,10 @@ async function convidar(interaction) {
 
 async function removerAmigo(interaction) {
   const guest = interaction.options.getUser('amigo');
-  const res = await manager.revokeFriend(interaction.member, guest.id);
+  const res = await manager.revokeFriend(interaction.member, guest.id).catch((err) => {
+    console.error('[NitroPerks] remover-amigo:', err);
+    return { ok: false, reason: 'fetch_failed' };
+  });
   if (!res.ok) return interaction.reply({ content: REASONS[res.reason] || 'não deu.', flags: EPHEMERAL });
   return interaction.reply({ content: `pronto, <@${guest.id}> saiu do teu cargo e a vaga liberou.`, flags: EPHEMERAL, allowedMentions: { parse: [] } });
 }

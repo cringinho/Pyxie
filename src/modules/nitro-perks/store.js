@@ -62,7 +62,7 @@ function normalize(raw) {
         roleId: String(r.roleId),
         name: String(r.name || '').slice(0, 32),
         color: parseHex(r.color) || '#E60067',
-        icon: r.icon ? String(r.icon).slice(0, 100) : null,
+        icon: r.icon ? String(r.icon).slice(0, 512) : null,
         ownerName: String(r.ownerName || '').slice(0, 60),
         friends: Array.isArray(r.friends) ? [...new Set(r.friends.map(String))].slice(0, MAX_FRIENDS) : [],
         createdAt: Number(r.createdAt) || 0,
@@ -103,7 +103,7 @@ function load() {
 function save(state) {
   const file = stateFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp.${Date.now()}`;
+  const tmp = `${file}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
   fs.writeFileSync(tmp, JSON.stringify(normalize(state), null, 2), 'utf8');
   fs.renameSync(tmp, file);
   return normalize(state);
@@ -132,17 +132,40 @@ function normalizeName(name) {
     .trim();
 }
 
+// Termos longos também valem como prefixo (moderadorx, staffzinha, putaria);
+// os curtos (adm, mod, dono) só como palavra inteira, pra não barrar nome inocente.
+const PREFIX_TERMS = [...FORBIDDEN.filter((w) => w.length >= 5), ...SLURS];
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+const unleet = (w) => w.replace(/[013457]/g, (c) => LEET[c]);
+
 // staffNames: nomes de cargos existentes que a pessoa não pode imitar.
 function validateRoleName(name, staffNames = []) {
   const clean = String(name || '').trim();
   if (clean.length < 2 || clean.length > 32) return { ok: false, reason: 'length' };
   if (/[@#:]/.test(clean)) return { ok: false, reason: 'chars' };
   const norm = normalizeName(clean);
-  const words = norm.split(' ');
-  if (words.some((w) => FORBIDDEN.includes(w) || SLURS.includes(w))) return { ok: false, reason: 'forbidden' };
+  const words = norm.split(' ').filter(Boolean).map(unleet);
+  const joined = words.every((w) => w.length === 1) ? [words.join('')] : [];
+  const blocked = (w) => FORBIDDEN.includes(w) || SLURS.includes(w) || PREFIX_TERMS.some((t) => w.startsWith(t));
+  if ([...words, ...joined].some(blocked)) return { ok: false, reason: 'forbidden' };
   const staffNorm = staffNames.map(normalizeName).filter(Boolean);
-  if (staffNorm.includes(norm)) return { ok: false, reason: 'staff' };
+  if (staffNorm.some((s) => norm === s || ` ${norm} `.includes(` ${s} `))) return { ok: false, reason: 'staff' };
   return { ok: true, name: clean };
+}
+
+// Ícone por emoji: um emoji só (grafema único com pictográfico), não texto solto.
+function validateEmojiIcon(icon) {
+  const s = String(icon || '').trim();
+  if (!s || s.length > 16) return { ok: false, reason: 'emoji' };
+  let graphemes;
+  try {
+    graphemes = [...new Intl.Segmenter('pt-BR', { granularity: 'grapheme' }).segment(s)].length;
+  } catch (_) {
+    graphemes = [...s].length;
+  }
+  if (graphemes !== 1) return { ok: false, reason: 'emoji' };
+  if (!/\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]\uFE0F?\u20E3/u.test(s)) return { ok: false, reason: 'emoji' };
+  return { ok: true, icon: s };
 }
 
 function validateIconMeta({ size, width, height, contentType } = {}) {
@@ -188,11 +211,15 @@ function canAccept(state, invite, userId, now = Date.now()) {
 function nextAnniversary(since, now = Date.now()) {
   const start = new Date(since);
   if (Number.isNaN(start.getTime())) return null;
-  let d = new Date(start);
   // Avança mês a mês até passar de `now` (no máximo ~10 anos de ciclos).
+  // Dia 29-31 é preso ao último dia do mês alvo (31/jan -> 28/fev, não 03/mar).
   for (let i = 0; i < 120; i += 1) {
-    d = new Date(start);
-    d.setMonth(start.getMonth() + i + 1);
+    const month = start.getMonth() + i + 1;
+    const lastDay = new Date(start.getFullYear(), month + 1, 0).getDate();
+    const d = new Date(start);
+    d.setDate(1);
+    d.setMonth(month);
+    d.setDate(Math.min(start.getDate(), lastDay));
     if (d.getTime() > now) return d.getTime();
   }
   return null;
@@ -235,6 +262,7 @@ module.exports = {
   addLog,
   parseHex,
   validateRoleName,
+  validateEmojiIcon,
   validateIconMeta,
   roleOfUser,
   canInvite,

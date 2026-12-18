@@ -1819,6 +1819,7 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
 
   // ---------- Vantagens Nitro: cargo de booster compartilhável ----------
   const nitroStore = require('../modules/nitro-perks/store');
+  const nitroManager = require('../modules/nitro-perks/manager');
   function nitroView() {
     const state = nitroStore.load();
     return {
@@ -1831,40 +1832,64 @@ function createDashboardRouter({ bridge, fetchImpl, moduleManager, sendIpcToBot,
   router.get('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
     return res.json({ success: true, nitro: nitroView() });
   });
-  router.put('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, (req, res) => {
-    const state = nitroStore.load();
-    const body = req.body || {};
-    state.config = nitroStore.normalize({ config: { ...state.config, ...body } }).config;
-    nitroStore.addLog(state, 'config', req.session?.userId || 'owner');
-    nitroStore.save(state);
+  // Mesma fila do bot (processo único): config/limpeza não atropelam operação em curso.
+  router.put('/api/dashboard/guilds/:guildId/nitro-perks', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
+    await nitroManager.withLock(async () => {
+      const state = nitroStore.load();
+      const body = req.body || {};
+      state.config = nitroStore.normalize({ config: { ...state.config, ...body } }).config;
+      nitroStore.addLog(state, 'config', req.session?.userId || 'owner');
+      nitroStore.save(state);
+    });
     return res.json({ success: true, nitro: nitroView() });
   });
   // Limpar órfãos pelo painel: cargo que sumiu ou dono sem boost sai do registro (e do servidor).
   router.post('/api/dashboard/guilds/:guildId/nitro-perks/cleanup', requireSession, requireGuild, requireCringelandiaOwner, async (req, res) => {
     const discord = (method, route, body) => studioStore.discord(method, route, body, doFetch);
-    const state = nitroStore.load();
-    let removed = 0;
     try {
-      const guildRoles = await discord('GET', `/guilds/${req.params.guildId}/roles`);
-      const roleIds = new Set((guildRoles || []).map((r) => r.id));
-      for (const [ownerId, entry] of Object.entries({ ...state.roles })) {
-        let orphan = !roleIds.has(entry.roleId);
-        if (!orphan) {
-          const member = await discord('GET', `/guilds/${req.params.guildId}/members/${ownerId}`).catch(() => null);
-          orphan = !member || !member.premium_since;
-        }
-        if (orphan) {
+      const result = await nitroManager.withLock(async () => {
+        const state = nitroStore.load();
+        let removed = 0;
+        let skipped = 0;
+        const guildRoles = await discord('GET', `/guilds/${req.params.guildId}/roles`);
+        const roleIds = new Set((guildRoles || []).map((r) => r.id));
+        for (const [ownerId, entry] of Object.entries({ ...state.roles })) {
+          let orphan = !roleIds.has(entry.roleId);
+          if (!orphan) {
+            try {
+              const member = await discord('GET', `/guilds/${req.params.guildId}/members/${ownerId}`);
+              orphan = !member || !member.premium_since;
+            } catch (err) {
+              // Só "membro desconhecido" (10007) é órfão; erro transitório pula sem apagar.
+              if (err.code === 'discord_10007') orphan = true;
+              else {
+                skipped += 1;
+                continue;
+              }
+            }
+          }
+          if (!orphan) continue;
           if (roleIds.has(entry.roleId)) {
-            await discord('DELETE', `/guilds/${req.params.guildId}/roles/${entry.roleId}`).catch(() => null);
+            const deleted = await discord('DELETE', `/guilds/${req.params.guildId}/roles/${entry.roleId}`)
+              .then(() => true)
+              .catch((err) => err.code === 'discord_10011');
+            if (!deleted) {
+              skipped += 1;
+              continue;
+            }
+          }
+          for (const [id, inv] of Object.entries(state.invites)) {
+            if (inv.ownerId === ownerId) delete state.invites[id];
           }
           delete state.roles[ownerId];
           removed += 1;
         }
-      }
-      const invites = nitroStore.pruneExpiredInvites(state);
-      nitroStore.addLog(state, 'cleanup', `removidos=${removed} convites=${invites}`);
-      nitroStore.save(state);
-      return res.json({ success: true, removed, invites, nitro: nitroView() });
+        const invites = nitroStore.pruneExpiredInvites(state);
+        nitroStore.addLog(state, 'cleanup', `removidos=${removed} convites=${invites} pulados=${skipped}`);
+        nitroStore.save(state);
+        return { removed, invites, skipped };
+      });
+      return res.json({ success: true, ...result, nitro: nitroView() });
     } catch (err) {
       return res.status(502).json({ success: false, error: err.code || 'nitro_cleanup_error' });
     }

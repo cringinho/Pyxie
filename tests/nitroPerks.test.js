@@ -36,6 +36,30 @@ assert.equal(store.validateIconMeta({ size: 300 * 1024, width: 128, height: 128,
 assert.equal(store.validateIconMeta({ size: 1000, width: 128, height: 64, contentType: 'image/png' }).reason, 'square');
 assert.equal(store.validateIconMeta({ size: 1000, width: 128, height: 128, contentType: 'image/gif' }).reason, 'type');
 
+// regressões da auditoria 18/12: bypass de nome, emoji-texto, URL de ícone, mês curto
+assert.equal(store.validateRoleName('adm1n').reason, 'forbidden');
+assert.equal(store.validateRoleName('a d m').reason, 'forbidden');
+assert.equal(store.validateRoleName('moderadorx').reason, 'forbidden');
+assert.equal(store.validateRoleName('putaria').reason, 'forbidden');
+assert.equal(store.validateRoleName('x Guardiã', ['Guardiã']).reason, 'staff');
+assert.equal(store.validateRoleName('computador fofo').ok, true);
+assert.equal(store.validateRoleName('modesto').ok, true);
+assert.equal(store.validateEmojiIcon('⭐').ok, true);
+assert.equal(store.validateEmojiIcon('💜').ok, true);
+assert.equal(store.validateEmojiIcon('hello').ok, false);
+assert.equal(store.validateEmojiIcon('⭐⭐').ok, false);
+{
+  const url = `https://cdn.discordapp.com/attachments/111/222/icone.png?ex=abc&is=def&hm=${'a'.repeat(64)}`;
+  const n = store.normalize({ roles: { 1: { roleId: '2', name: 'x', color: '#E60067', icon: url, friends: [] } } });
+  assert.equal(n.roles['1'].icon, url);
+  const jan31 = new Date('2026-01-31T12:00:00Z').getTime();
+  assert.equal(new Date(store.nextAnniversary(jan31, new Date('2026-02-01T12:00:00Z').getTime())).getUTCDate(), 28);
+  const aug31 = new Date('2026-08-31T12:00:00Z').getTime();
+  const sep = new Date(store.nextAnniversary(aug31, new Date('2026-09-01T12:00:00Z').getTime()));
+  assert.equal(sep.getUTCMonth(), 8);
+  assert.equal(sep.getUTCDate(), 30);
+}
+
 // convites: até 3, um cargo por pessoa
 {
   const s = store.emptyState();
@@ -88,15 +112,23 @@ function mockGuild() {
   roles.set('cores', mkRole('cores', '---- TAGS DE COR', 155));
   const overwrites = new Map();
   const channels = new Map();
-  for (const cid of store.DEFAULT_CONFIG.channelIds) {
-    channels.set(cid, {
+  const { PermissionFlagsBits } = require('discord.js');
+  const flagName = { [PermissionFlagsBits.EmbedLinks]: 'EmbedLinks', [PermissionFlagsBits.AttachFiles]: 'AttachFiles', [PermissionFlagsBits.SendVoiceMessages]: 'SendVoiceMessages' };
+  const mkChannel = (cid) => {
+    const cache = new Map();
+    return {
       id: cid,
       permissionOverwrites: {
-        async edit(role, perms) { overwrites.set(`${cid}:${role.id}`, perms); },
-        async delete(roleId) { overwrites.delete(`${cid}:${roleId}`); },
+        cache,
+        async edit(role, perms) {
+          overwrites.set(`${cid}:${role.id}`, perms);
+          cache.set(role.id, { allow: { has: (f) => !!perms[flagName[f]] }, deny: { has: () => false } });
+        },
+        async delete(roleId) { overwrites.delete(`${cid}:${roleId}`); cache.delete(roleId); },
       },
-    });
-  }
+    };
+  };
+  for (const cid of store.DEFAULT_CONFIG.channelIds) channels.set(cid, mkChannel(cid));
   const members = new Map();
   const g = {
     id: CRINGELANDIA_GUILD_ID,
@@ -104,15 +136,24 @@ function mockGuild() {
     roles: {
       cache: { get: (id) => roles.get(id), find: (fn) => [...roles.values()].find(fn), filter: (fn) => ({ map: (f) => [...roles.values()].filter(fn).map(f) }) },
       async create(opts) {
+        await new Promise((r) => setTimeout(r, 5));
         const role = mkRole(ids(100 + roles.size), opts.name, 1);
         role.color = opts.color;
         roles.set(role.id, role);
         return role;
       },
     },
-    channels: { cache: { get: (id) => channels.get(id) } },
-    members: { cache: { get: (id) => members.get(id) }, fetch: async (id) => members.get(id) || null },
-    _roles: roles, _overwrites: overwrites, _members: members,
+    channels: { cache: { get: (id) => channels.get(id), forEach: (fn) => channels.forEach(fn) } },
+    members: {
+      cache: { get: (id) => members.get(id) },
+      fetch: async (id) => {
+        if (g._fetchError) throw Object.assign(new Error('boom'), { code: 500 });
+        const m = members.get(id);
+        if (!m) throw Object.assign(new Error('unknown member'), { code: 10007 });
+        return m;
+      },
+    },
+    _roles: roles, _overwrites: overwrites, _members: members, _channels: channels, _mkChannel: mkChannel,
   };
   return g;
 }
@@ -126,10 +167,10 @@ function mockMember(g, id, { booster = true } = {}) {
     dms: [],
     roles: {
       cache: { has: (rid) => held.has(rid) },
-      async add(rid) { held.add(rid); },
+      async add(rid) { await new Promise((r) => setTimeout(r, 5)); held.add(rid); },
       async remove(rid) { held.delete(rid); },
     },
-    async send(payload) { m.dms.push(payload.content); return {}; },
+    async send(payload) { if (m._dmFails > 0) { m._dmFails -= 1; throw new Error('dm fechada'); } m.dms.push(payload.content); return {}; },
     _held: held,
   };
   g._members.set(id, m);
@@ -234,6 +275,95 @@ function mockMember(g, id, { booster = true } = {}) {
   const cleaned = await manager.cleanupTick();
   assert.equal(cleaned.roles, 1);
   assert.equal(store.load().roles[orphanOwner.id], undefined);
+
+  // ---------- regressões da auditoria 18/12 ----------
+  const g2 = mockGuild();
+  manager.init({ guilds: { cache: { get: () => g2 } } });
+  const o2 = mockMember(g2, ids(21));
+  const fa = mockMember(g2, ids(22), { booster: false });
+  const fb = mockMember(g2, ids(23), { booster: false });
+  const fc = mockMember(g2, ids(24), { booster: false });
+  const c2 = await manager.createOrEditRole(o2, { name: 'estrela dois', color: '#E60067' });
+  assert.equal(c2.ok, true);
+  const btn2 = (userId, member, inviteId) => ({
+    customId: `nitro:accept:${inviteId}`, user: { id: userId }, member, guild: g2,
+    replies: [], updates: [],
+    async reply(p) { this.replies.push(p); }, async update(p) { this.updates.push(p); },
+  });
+  // corrida: dois aceites ao mesmo tempo não perdem amigo do estado
+  const ia = await manager.inviteFriend(o2, fa, store.DEFAULT_CONFIG.commandsChannelId);
+  const ib = await manager.inviteFriend(o2, fb, store.DEFAULT_CONFIG.commandsChannelId);
+  await Promise.all([manager.handleButton(btn2(fa.id, fa, ia.inviteId)), manager.handleButton(btn2(fb.id, fb, ib.inviteId))]);
+  assert.deepEqual([...store.load().roles[o2.id].friends].sort(), [fa.id, fb.id].sort());
+  // corrida: criar 2x ao mesmo tempo gera um cargo só
+  const o3 = mockMember(g2, ids(25));
+  const [d1, d2] = await Promise.all([
+    manager.createOrEditRole(o3, { name: 'duplo', color: '#111111' }),
+    manager.createOrEditRole(o3, { name: 'duplo', color: '#111111' }),
+  ]);
+  assert.equal(d1.role.id, d2.role.id);
+  assert.equal([...g2._roles.values()].filter((r) => r.name === 'duplo').length, 1);
+  // aceite com add falhando: convite não é consumido, amigo não entra no estado
+  const ic = await manager.inviteFriend(o2, fc, store.DEFAULT_CONFIG.commandsChannelId);
+  const realAdd = fc.roles.add;
+  fc.roles.add = async () => { throw new Error('Missing Permissions'); };
+  const bc = btn2(fc.id, fc, ic.inviteId);
+  await manager.handleButton(bc);
+  assert.match(bc.replies[0].content, /não consegui/);
+  assert.equal(store.load().roles[o2.id].friends.includes(fc.id), false);
+  assert.ok(store.load().invites[ic.inviteId]);
+  fc.roles.add = realAdd;
+  await manager.handleButton(btn2(fc.id, fc, ic.inviteId));
+  assert.equal(store.load().roles[o2.id].friends.includes(fc.id), true);
+  // limpeza com erro transitório de fetch NÃO apaga o cargo
+  g2._members.delete(o2.id);
+  g2._fetchError = true;
+  assert.equal((await manager.cleanupTick()).roles, 0);
+  assert.ok(store.load().roles[o2.id]);
+  assert.ok(g2._roles.has(c2.role.id));
+  g2._fetchError = false;
+  g2._members.set(o2.id, o2);
+  // amigo que saiu do servidor libera a vaga; overwrite fora da config é limpo
+  // e overwrite apagado na mão num canal da config volta na limpeza
+  const stale = g2._mkChannel(ids(77));
+  g2._channels.set(ids(77), stale);
+  await stale.permissionOverwrites.edit(c2.role, { EmbedLinks: true, AttachFiles: true, SendVoiceMessages: true });
+  const cfgChannel = g2._channels.get(store.DEFAULT_CONFIG.channelIds[0]);
+  await cfgChannel.permissionOverwrites.delete(c2.role.id);
+  g2._members.delete(fa.id);
+  await manager.cleanupTick();
+  assert.equal(store.load().roles[o2.id].friends.includes(fa.id), false);
+  assert.equal(stale.permissionOverwrites.cache.has(c2.role.id), false);
+  assert.equal(cfgChannel.permissionOverwrites.cache.has(c2.role.id), true);
+  // aviso com DM falhando não marca o ciclo; no dia seguinte entrega
+  const vet2 = mockMember(g2, ids(26));
+  vet2.premiumSince = new Date(since); vet2.premiumSinceTimestamp = since; vet2._dmFails = 1;
+  const s2 = store.load();
+  s2.boosts[vet2.id] = { since, warnedCycle: null };
+  store.save(s2);
+  assert.equal((await manager.warningTick(dueDay)).sent, 0);
+  assert.equal(store.load().boosts[vet2.id].warnedCycle, null);
+  assert.equal((await manager.warningTick(dueDay)).sent, 1);
+  assert.ok(store.load().boosts[vet2.id].warnedCycle);
+  // ícone de imagem é baixado e guardado em arquivo (URL do anexo expira)
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([137, 80, 78, 71]).buffer });
+  const o4 = mockMember(g2, ids(27));
+  const c4 = await manager.createOrEditRole(o4, {
+    name: 'com icone', color: '#E60067',
+    icon: `https://cdn.discordapp.com/attachments/111/222/icone.png?ex=abc&hm=${'b'.repeat(64)}`,
+  });
+  global.fetch = realFetch;
+  assert.equal(c4.ok, true);
+  assert.match(store.load().roles[o4.id].icon, /^file:/);
+  assert.ok(fs.existsSync(path.join(process.env.PYXIE_DATA_DIR, 'cringelandia', 'nitro-icons', `${o4.id}.png`)));
+  // dono sem conseguir receber o cargo: erro claro, registro guardado pra tentar de novo
+  const o5 = mockMember(g2, ids(28));
+  o5.roles.add = async () => { throw new Error('Missing Permissions'); };
+  const c5 = await manager.createOrEditRole(o5, { name: 'sem cargo', color: '#E60067' });
+  assert.equal(c5.ok, false);
+  assert.equal(c5.reason, 'assign_failed');
+  assert.ok(store.load().roles[o5.id]);
 
   console.log('✅ Vantagens Nitro: regras, convites, boost e aviso OK');
 })().catch((err) => {
