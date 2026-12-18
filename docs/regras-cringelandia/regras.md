@@ -14,6 +14,9 @@ Ninguém é obrigado a usar pronome neutro. Tratar alguém por **você** ou pelo
 ### 🏷️ Tags sensíveis
 Neurodivergência, pronomes e saúde são escolha da própria pessoa. Ninguém recebe tag sensível por imposição, e ninguém deve expor diagnóstico ou condição de outra pessoa.
 
+### 🔗 Páginas de referência
+[Termos de uso](https://pyxie.com.br/termos) • [Wiki da Cringelândia](https://pyxie.com.br/wiki)
+
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
 ---
@@ -36,6 +39,9 @@ Não publique foto, nome real, endereço, escola, local de trabalho ou outro dad
 
 ### 🔞 Conteúdo adulto
 Conteúdo adulto só onde o canal permitir e somente entre maiores de 18 anos. Fora dos espaços +18, mantenha o conteúdo adequado para adolescentes a partir de 13 anos.
+
+### 🔗 Páginas de referência
+[Página da Cringelândia](https://pyxie.com.br/cringelandia) • [Wiki](https://pyxie.com.br/wiki)
 
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
@@ -63,6 +69,9 @@ Pais e responsáveis podem conhecer o servidor, falar com a staff e pedir exclus
 ### 🧑‍⚕️ Profissionais verificados
 Profissionais de saúde, direito, proteção e educação só recebem cargo verificado após conferência de registro profissional. Profissional verificado não conversa em privado com menor de idade.
 
+### 🔗 Páginas de referência
+[Pais e profissionais](https://pyxie.com.br/pais-e-profissionais) • [Termos de uso](https://pyxie.com.br/termos)
+
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
 ---
@@ -82,6 +91,9 @@ Em Portugal, SOS Voz Amiga atende 24h. Em outros países, procure uma linha loca
 
 ### 🧭 Como agir aqui
 Em crise, a staff acolhe sem ironia e orienta para ajuda profissional. Não faça diagnóstico, não prescreva remédio, não prometa sigilo absoluto diante de risco grave e não transforme sofrimento alheio em conteúdo.
+
+### 🔗 Páginas de referência
+[Pais e profissionais](https://pyxie.com.br/pais-e-profissionais) • [Wiki](https://pyxie.com.br/wiki)
 
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
@@ -112,6 +124,9 @@ Cargos e tags de neurodivergência, pronomes e saúde são escolha de quem usa. 
 ### 🛡️ Sobrecarga e crise sensorial
 Em sobrecarga, meltdown ou shutdown, a resposta é acolhimento e espaço, não julgamento. A staff pode reduzir estímulos, mudar a conversa de canal ou pausar a discussão para proteger quem está mal.
 
+### 🔗 Páginas de referência
+[Wiki da Cringelândia](https://pyxie.com.br/wiki) • [Página da Cringelândia](https://pyxie.com.br/cringelandia)
+
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
 ---
@@ -134,6 +149,9 @@ Direitos morais são inalienáveis: crédito e assinatura artística devem ser m
 
 ### 🏆 Arte da Semana
 Ilustração autoral postada no canal de artes, com confirmação de participação, pode ir para a galeria do site e votação. A obra mais votada aos domingos às 10h recebe a premiação anunciada no evento.
+
+### 🔗 Páginas de referência
+[Termos de uso](https://pyxie.com.br/termos)
 
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
@@ -161,6 +179,9 @@ Execução dos termos e funcionalidades pedidas, legítimo interesse para segura
 ### 🗑️ Seus direitos
 Você pode confirmar tratamento, acessar e corrigir dados e pedir eliminação total pelo comando **/py-privacy** (ou `py!privacidade`), por ticket ou pelo e-mail **cringe.support@gmail.com**.
 
+### 🔗 Páginas de referência
+[Política de privacidade](https://pyxie.com.br/privacidade)
+
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
 ---
@@ -186,6 +207,9 @@ Termos completos: **pyxie.com.br/termos**. Privacidade: **pyxie.com.br/privacida
 
 ### 📧 Contato
 Suporte e proteção de dados: **cringe.support@gmail.com**. Ao permanecer na Cringelândia, você aceita estas regras e os documentos oficiais ligados a elas.
+
+### 🔗 Páginas de referência
+[Termos de uso](https://pyxie.com.br/termos) • [Privacidade](https://pyxie.com.br/privacidade)
 
 _Cringelândia • Regras oficiais • pyxie.com.br/termos • pyxie.com.br/privacidade_
 
