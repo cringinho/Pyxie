@@ -13,7 +13,7 @@ const {
   addSeasonalBalance,
   updateUserProfile,
   resolveSeasonalEmojiObject,
-  isSeasonalActive,
+  isArtOfWeekActive,
   isUserExcluded,
 } = require('./seasonalManager');
 const { cacheArtImage } = require('./imageHelper');
@@ -91,7 +91,7 @@ function extractImagesFromMessage(message) {
  * Processa mensagens postadas no canal de artes oficial da Cringelândia
  */
 async function handleArtSubmission(message, client) {
-  if (!isSeasonalActive()) return false;
+  if (!isArtOfWeekActive()) return false;
   if (!message || message.author?.bot) return false;
 
   const config = loadConfig();
@@ -210,8 +210,8 @@ async function handleArtSubmission(message, client) {
       `Conta pra mim: **essa arte foi feita por você mesmo(a)?**\n\n` +
       `Se for autoral sua, você gostaria de colocá-la na nossa **Votação de Arte da Semana**?\n\n` +
       `📌 **Como funciona (bem facinho de entender):**\n` +
-      `• Se você clicar em **Sim**, sua arte vai para a nossa galeria no site e o pessoal do servidor poderá votar nela reagindo com 🎃!\n` +
-      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+5 Abóboras**!\n` +
+      `• Se você clicar em **Sim**, sua arte vai para a nossa galeria no site e o pessoal do servidor poderá votar nela reagindo com 🎨!\n` +
+      `• No domingo às 10h da manhã, a arte mais votada vence e você ganha **+5 ${config.currencyName || 'moedas'}**!\n` +
       `• Se você clicar em **Não**, tá tudo bem! Sua arte continua aqui no canal pra todo mundo admirar, mas sem entrar na disputa de pontos.\n\n` +
       `O que você prefere fazer?`
     )

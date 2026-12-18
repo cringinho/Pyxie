@@ -16,6 +16,8 @@ const DATA_PATH = process.env.SEASONAL_DATA_PATH || DEFAULT_DATA_PATH;
 
 const DEFAULT_CONFIG = {
   active: false,
+  // Arte da Semana permanente (decisão do Leandro em 18/12/2026): roda fora de evento sazonal.
+  artOfWeek: { enabled: true },
   eventName: 'Halloween da Cringelândia',
   currencyName: 'Abóboras',
   channels: {
@@ -131,6 +133,8 @@ function loadConfig() {
     return {
       ...DEFAULT_CONFIG,
       ...parsed,
+      artOfWeek: { ...DEFAULT_CONFIG.artOfWeek, ...(parsed.artOfWeek || {}) },
+      channels: { ...DEFAULT_CONFIG.channels, ...(parsed.channels || {}) },
       restrictions: {
         excludedUserIds: Array.isArray(parsed?.restrictions?.excludedUserIds)
           ? parsed.restrictions.excludedUserIds.map(String)
@@ -217,6 +221,26 @@ function saveData(updates) {
 function isSeasonalActive() {
   const cfg = loadConfig();
   return Boolean(cfg.active);
+}
+
+// Arte da Semana é permanente: vale com o evento sazonal desligado.
+function isArtOfWeekActive() {
+  const cfg = loadConfig();
+  return Boolean(cfg.active || cfg.artOfWeek?.enabled);
+}
+
+function startArtOnly() {
+  stopJobsAndListeners();
+  if (!clientRef) return;
+  const artHandler = require('./artHandler');
+  artHandler.start(clientRef);
+  seasonalMessageHandler = (message) => {
+    artHandler.handleArtSubmission(message, clientRef).catch((err) => {
+      console.error('[Seasonal] Erro ao processar submissão de arte:', err);
+    });
+  };
+  clientRef.on('messageCreate', seasonalMessageHandler);
+  console.log('[Seasonal] Arte da Semana permanente ativa (evento sazonal desligado).');
 }
 
 // Catálogo em memória de Application Emojis da Pyxie (1.182 emojis)
@@ -806,8 +830,10 @@ function init(client, app, sendIpc = null) {
     const config = loadConfig();
     if (config.active) {
       start();
+    } else if (config.artOfWeek?.enabled) {
+      startArtOnly();
     } else {
-      stop();
+      stopJobsAndListeners();
     }
   }
 }
@@ -836,8 +862,10 @@ function reload() {
       };
       clientRef.on('messageCreate', seasonalMessageHandler);
     }
+  } else if (config.artOfWeek?.enabled) {
+    startArtOnly();
   } else {
-    stop();
+    stopJobsAndListeners();
   }
 }
 
@@ -893,8 +921,14 @@ function start(broadcastAnnouncement = false) {
   console.log('[Seasonal] Módulo sazonal ativado e agendado com sucesso!');
 }
 
-function stop() {
+function stop(full = false) {
   saveConfig({ active: false });
+  // Desligar o evento sazonal não desliga a Arte da Semana permanente.
+  if (!full && loadConfig().artOfWeek?.enabled && clientRef) {
+    startArtOnly();
+    console.log('[Seasonal] Evento sazonal desativado; Arte da Semana permanente segue ativa.');
+    return;
+  }
   stopJobsAndListeners();
   console.log('[Seasonal] Módulo sazonal desativado e memória limpa.');
 }
@@ -1393,6 +1427,8 @@ module.exports = {
   reload,
   setupWebRoutes,
   isSeasonalActive,
+  isArtOfWeekActive,
+  startArtOnly,
   loadConfig,
   saveConfig,
   loadData,

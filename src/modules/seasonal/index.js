@@ -47,7 +47,7 @@ module.exports = {
 
   // Hook executado quando o módulo é desativado (Zero Memory Leak)
   async onUnload(ctx) {
-    seasonalManager.stop(false);
+    seasonalManager.stop(true);
   },
 
   // Registro de rotas web do módulo no supervisor Express
