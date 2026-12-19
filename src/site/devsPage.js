@@ -74,7 +74,9 @@ const COPY = {
     growAlt: 'Grow a Shroom Arena key art: a tiny mushroom-hat hero with a sword riding a big purple mushroom in a pixel-art village',
     growIconAlt: 'Grow a Shroom Arena icon: the hero riding the big purple mushroom',
     growBadgesAlt: 'Grow a Shroom Arena badge icons: first harvest, first arena clear, first fusion and boss slayer',
-    growBadgeNames: ['First Harvest badge', 'First Arena Clear badge', 'First Fusion badge', 'Boss Slayer badge'],
+    growBadgeNames: ['Welcome badge', 'First Harvest badge', 'First Arena Clear badge', 'Combo x100 badge', 'First Fusion badge', 'First Rebirth badge', 'Boss Slayer badge', 'Shroom Collector badge'],
+    growGalleryLabel: 'Grow a Shroom Arena art: thumbnail, icon and rare mushrooms',
+    growGalleryNames: ['Grow a Shroom Arena thumbnail art', 'Grow a Shroom Arena icon', 'Auroracap, a golden rare mushroom', 'Voidshroom, a cosmic rare mushroom', 'Prismacap, a rainbow crystal mushroom', 'Rare mushroom trio', 'Mushroom house plot', 'Explorer backpack'],
     socialsTitle: 'Follow Pyxie Devs',
     socialsLead: 'Trailers, devlogs and playtest calls — always @pyxiedevs.',
     joinTitle: 'Join the crew',
@@ -148,7 +150,9 @@ const COPY = {
     growAlt: 'Arte de Grow a Shroom Arena: una heroína con sombrero de champiñón y una espada, montando un champiñón morado gigante en una aldea pixel art',
     growIconAlt: 'Icono de Grow a Shroom Arena: la heroína montando el champiñón morado gigante',
     growBadgesAlt: 'Iconos de insignias de Grow a Shroom Arena: primera cosecha, primera arena superada, primera fusión y cazadora de jefes',
-    growBadgeNames: ['Insignia Primera Cosecha', 'Insignia Primera Arena Superada', 'Insignia Primera Fusión', 'Insignia Cazadora de Jefes'],
+    growBadgeNames: ['Insignia Bienvenida', 'Insignia Primera Cosecha', 'Insignia Primera Arena Superada', 'Insignia Combo x100', 'Insignia Primera Fusión', 'Insignia Primer Renacimiento', 'Insignia Cazadora de Jefes', 'Insignia Coleccionista de Hongos'],
+    growGalleryLabel: 'Arte de Grow a Shroom Arena: miniatura, icono y hongos raros',
+    growGalleryNames: ['Miniatura de Grow a Shroom Arena', 'Icono de Grow a Shroom Arena', 'Auroracap, hongo raro dorado', 'Voidshroom, hongo raro cósmico', 'Prismacap, hongo de cristal arcoíris', 'Trío de hongos raros', 'Casita hongo con huerta', 'Mochila de exploradora'],
     socialsTitle: 'Sigue a Pyxie Devs',
     socialsLead: 'Tráilers, devlogs y convocatorias de prueba: siempre @pyxiedevs.',
     joinTitle: 'Únete al equipo',
@@ -222,7 +226,9 @@ const COPY = {
     growAlt: 'Arte do Grow a Shroom Arena: uma heroína de chapéu de cogumelo com uma espada, montada num cogumelão roxo numa vila em pixel art',
     growIconAlt: 'Ícone do Grow a Shroom Arena: a heroína montada no cogumelão roxo',
     growBadgesAlt: 'Ícones das conquistas do Grow a Shroom Arena: primeira colheita, primeira arena vencida, primeira fusão e caçadora de chefões',
-    growBadgeNames: ['Conquista Primeira Colheita', 'Conquista Primeira Arena Vencida', 'Conquista Primeira Fusão', 'Conquista Caçadora de Chefões'],
+    growBadgeNames: ['Conquista Boas-vindas', 'Conquista Primeira Colheita', 'Conquista Primeira Arena Vencida', 'Conquista Combo x100', 'Conquista Primeira Fusão', 'Conquista Primeiro Renascimento', 'Conquista Caçadora de Chefões', 'Conquista Colecionadora de Cogumelos'],
+    growGalleryLabel: 'Arte do Grow a Shroom Arena: thumbnail, ícone e cogumelos raros',
+    growGalleryNames: ['Thumbnail do Grow a Shroom Arena', 'Ícone do Grow a Shroom Arena', 'Auroracap, cogumelo raro dourado', 'Voidshroom, cogumelo raro cósmico', 'Prismacap, cogumelo de cristal arco-íris', 'Trio de cogumelos raros', 'Casinha cogumelo com horta', 'Mochila de exploradora'],
     socialsTitle: 'Siga a Pyxie Devs',
     socialsLead: 'Trailers, devlogs e chamadas de teste — sempre @pyxiedevs.',
     joinTitle: 'Faça parte da equipe',
@@ -300,7 +306,8 @@ const GROW = {
   icon: '/assets/devs/grow/icon.webp',
   cover: '/assets/devs/grow/cover.webp',
   coverJpg: '/assets/devs/grow/cover.jpg',
-  badges: ['badge-first-harvest', 'badge-first-arena-clear', 'badge-first-fusion', 'badge-boss-slayer'],
+  badges: ['badge-welcome', 'badge-first-harvest', 'badge-first-arena-clear', 'badge-combo-100', 'badge-first-fusion', 'badge-first-rebirth', 'badge-boss-slayer', 'badge-shroom-collector'],
+  gallery: ['thumb', 'icon-square', 'shroom-premium-auroracap', 'shroom-premium-voidshroom', 'shroom-premium-prismacap', 'shroom-premium-shroom-bundle', 'shroom-expanded-plot', 'shroom-bigger-backpack'],
   trailer: {
     id: 'grow',
     src: '/assets/devs/grow/teaser.mp4',
@@ -397,7 +404,8 @@ function renderGame(c, game, copy) {
     ? `<div class="hero-actions project-cta"><a class="btn btn--violet" href="${game.url}" target="_blank" rel="noopener">${escapeHtml(c.playNow)}</a></div>`
     : '';
   const gallery = game.badges
-    ? `<div class="game-badges">${game.badges.map((b, i) => `<img src="/assets/devs/grow/${b}.webp" width="160" height="160" alt="${escapeHtml(copy.badgeNames[i] || copy.badgesAlt)}" loading="lazy" />`).join('')}</div>`
+    ? `<div class="game-badges" role="group" aria-label="${escapeHtml(copy.badgesAlt)}">${game.badges.map((b, i) => `<img src="/assets/devs/grow/${b}.webp" width="160" height="160" alt="${escapeHtml(copy.badgeNames[i] || copy.badgesAlt)}" loading="lazy" />`).join('')}</div>`
+      + `<div class="game-gallery" role="group" aria-label="${escapeHtml(copy.galleryLabel)}">${game.gallery.map((g, i) => `<img class="${i === 0 ? 'game-gallery-wide' : ''}" src="/assets/devs/grow/${g}.webp" width="${i === 0 ? 640 : 256}" height="${i === 0 ? 360 : 256}" alt="${escapeHtml(copy.galleryNames[i] || copy.galleryLabel)}" loading="lazy" />`).join('')}</div>`
     : '';
   return `
       <article class="project project--${copy.modifier} reveal" aria-labelledby="${copy.titleId}">
@@ -427,7 +435,7 @@ function renderGames(c) {
   const grow = renderGame(c, GROW, {
     modifier: 'grow', titleId: 'growTitle', badge: c.teaserBadge,
     status: c.growStatus, tagline: c.growTagline, summary: c.growSummary,
-    scope: c.growScope, tags: c.growTags, alt: c.growAlt, iconAlt: c.growIconAlt, badgesAlt: c.growBadgesAlt, badgeNames: c.growBadgeNames,
+    scope: c.growScope, tags: c.growTags, alt: c.growAlt, iconAlt: c.growIconAlt, badgesAlt: c.growBadgesAlt, badgeNames: c.growBadgeNames, galleryLabel: c.growGalleryLabel, galleryNames: c.growGalleryNames,
   });
   return `${moonlit}${grow}${renderProject(c)}`;
 }
@@ -458,14 +466,27 @@ function gameJsonLd(c, lang, game, copy) {
   };
 }
 
+const SOCIAL_ICONS = {
+  instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor" stroke="none"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16.6 3c.4 2.2 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6c0 3.4-2.3 5.8-5.6 5.8A5.7 5.7 0 0 1 5.3 15c0-3.3 2.7-5.9 6.1-5.6v3.1c-1.6-.4-3 .7-3 2.5 0 1.5 1.1 2.7 2.6 2.7 1.6 0 2.7-1.2 2.7-3.1V3h2.9z"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.8 12 4.8 12 4.8s-6.8 0-8.5.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 1.2 12a29 29 0 0 0 .3 4.8 2.8 2.8 0 0 0 2 2c1.7.4 8.5.4 8.5.4s6.8 0 8.5-.4a2.8 2.8 0 0 0 2-2 29 29 0 0 0 .3-4.8 29 29 0 0 0-.3-4.8zM9.8 15.6V8.4L15.8 12z"/></svg>',
+  facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.5V2.5H14c-2.5 0-3.5 1.9-3.5 3.9v2.1H8v3.4h2.5v9.6H14v-9.6h2.6l.4-3.4z"/></svg>',
+  discord: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.6 5.3A16 16 0 0 0 14.6 4l-.2.4a13 13 0 0 1 3.5 1.7 12.6 12.6 0 0 0-11.8 0A13 13 0 0 1 9.6 4.4L9.4 4a16 16 0 0 0-4 1.3C2.9 9.1 2.2 12.8 2.5 16.4a16 16 0 0 0 4.9 2.5l.8-1.3a10 10 0 0 1-1.6-.8l.4-.3a11.4 11.4 0 0 0 10 0l.4.3c-.5.3-1 .6-1.6.8l.8 1.3a16 16 0 0 0 4.9-2.5c.4-4.2-.7-7.8-2.9-11.1zM8.7 14.6c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.7.9 1.7 1.9-.7 1.9-1.7 1.9zm6.6 0c-1 0-1.7-.9-1.7-1.9s.8-1.9 1.7-1.9 1.7.9 1.7 1.9-.7 1.9-1.7 1.9z"/></svg>',
+  roblox: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M5.2 2.3 21.7 6.8 17.2 23.2.7 18.7zM9.9 14.9a2.6 2.6 0 1 0 2.2-3.2 2.6 2.6 0 0 0-2.2 3.2z" transform="translate(1.2 -1.2)"/></svg>',
+};
+
+function socialIcon(name) {
+  return `<span class="social-icon social-icon--${name.toLowerCase()}" aria-hidden="true">${SOCIAL_ICONS[name.toLowerCase()] || ''}</span>`;
+}
+
 function renderSocials(c, links, from) {
   const items = SOCIALS.map(([name, handle, url]) => `
           <a class="social-card" href="${url}" target="_blank" rel="noopener me">
-            <strong>${escapeHtml(name)}</strong><span>${escapeHtml(handle)}</span>
+            ${socialIcon(name)}<span class="social-text"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(handle)}</span></span>
           </a>`).join('');
   const exits = ['discord', 'roblox'].filter((k) => links[k]).map((k) => `
           <a class="social-card" href="/devs/${k}${from}" target="_blank" rel="noopener">
-            <strong>${k === 'discord' ? 'Discord' : 'Roblox'}</strong><span>Pyxie Devs</span>
+            ${socialIcon(k)}<span class="social-text"><strong>${k === 'discord' ? 'Discord' : 'Roblox'}</strong><span>Pyxie Devs</span></span>
           </a>`).join('');
   return `<div class="socials-grid">${items}${exits}
         </div>`;
@@ -669,15 +690,23 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
     .project-icon { width: 72px; height: 72px; border-radius: 14px; border: 2px solid #4c2c95; flex: none; }
     .project-cta { margin-top: 1.1rem; }
     .game-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-top: .8rem; border: 2px solid #2d1d4f; border-radius: 4px; }
-    .game-badges { display: flex; gap: .6rem; margin-top: .8rem; }
-    .game-badges img { width: min(22%, 96px); height: auto; aspect-ratio: 1; border-radius: 12px; border: 2px solid #1f4d3a; background: #0a1a20; }
+    .game-badges { display: grid; grid-template-columns: repeat(8, 1fr); gap: .5rem; margin-top: .8rem; }
+    .game-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-top: .5rem; }
+    .game-gallery img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 12px; border: 2px solid #1f4d3a; background: #0a1a20; }
+    .game-gallery .game-gallery-wide { grid-column: span 4; aspect-ratio: 16 / 9; }
+    .game-badges img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; border: 2px solid #1f4d3a; background: #0a1a20; }
     .socials-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.75rem; }
     @media (max-width: 820px) { .socials-grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 480px) { .socials-grid { grid-template-columns: 1fr; } }
-    .social-card { display: grid; gap: .2rem; padding: 1.1rem 1.25rem; background: #160d29; border: 2px solid #2d1d4f; border-radius: 4px; box-shadow: 6px 6px 0 #05020a; color: #fff; text-decoration: none; transition: transform .15s, border-color .15s; }
+    .social-card { display: flex; align-items: center; gap: .9rem; padding: 1.1rem 1.25rem; background: #160d29; border: 2px solid #2d1d4f; border-radius: 4px; box-shadow: 6px 6px 0 #05020a; color: #fff; text-decoration: none; transition: transform .15s, border-color .15s; }
     .social-card:hover, .social-card:focus-visible { transform: translate(-2px, -2px); border-color: var(--violet); }
     .social-card strong { font-family: var(--font-title); font-size: 1.1rem; font-weight: 800; }
-    .social-card span { color: var(--muted); font-family: var(--font-mono); font-size: .85rem; }
+    .social-card .social-text { display: grid; gap: .15rem; }
+    .social-card .social-text span { color: var(--muted); font-family: var(--font-mono); font-size: .85rem; }
+    .social-icon { display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
+    .social-icon svg { width: 24px; height: 24px; }
+    .social-icon--instagram { color: #ff5c8a; } .social-icon--tiktok { color: #7df9ff; } .social-icon--youtube { color: #ff4d4d; }
+    .social-icon--facebook { color: #5b9dff; } .social-icon--discord { color: #8b9dff; } .social-icon--roblox { color: #d7d7e0; }
     .join { margin-top: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: 6px;
       background: linear-gradient(120deg, #3b1d7a, #1c0f38); border: 2px solid #4c2c95; box-shadow: 8px 8px 0 #05020a; }
     .join p { color: #e4dafb; max-width: 60ch; }

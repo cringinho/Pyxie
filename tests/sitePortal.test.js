@@ -63,7 +63,9 @@ const renderer = require('../src/modules/hyperfokus/renderer');
       assert.ok(html.includes(url), `${lang}: rede oficial ${url}`);
     }
     assert.ok(!/pyxiebrasil|@pyxiebr[^a-z]|@PyxieBr[^a-z]/.test(html), `${lang}: redes BR fora da página EN dos Devs`);
-    for (const asset of ['/assets/devs/moonlit/trailer.mp4', '/assets/devs/moonlit/cover.webp', '/assets/devs/moonlit/icon.webp', '/assets/devs/grow/teaser.mp4', '/assets/devs/grow/cover.webp', '/assets/devs/grow/icon.webp']) {
+    assert.ok((html.match(/class="social-icon /g) || []).length >= 4, `${lang}: ícones nas redes sociais`);
+    assert.equal((html.match(/badge-[a-z0-9-]+\.webp/g) || []).length, 8, `${lang}: 8 conquistas do Grow`);
+    for (const asset of ['/assets/devs/moonlit/trailer.mp4', '/assets/devs/moonlit/cover.webp', '/assets/devs/moonlit/icon.webp', '/assets/devs/grow/teaser.mp4', '/assets/devs/grow/cover.webp', '/assets/devs/grow/icon.webp', '/assets/devs/grow/thumb.webp', '/assets/devs/grow/icon-square.webp', '/assets/devs/grow/badge-welcome.webp', '/assets/devs/grow/badge-shroom-collector.webp', '/assets/devs/grow/shroom-premium-auroracap.webp']) {
       assert.ok(html.includes(asset), `${lang}: mídia ${asset} na página`);
       assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', asset)), `${lang}: arquivo ${asset} existe`);
     }

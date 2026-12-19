@@ -194,10 +194,14 @@
     .social-group h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: 1rem; }
     .social-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
     @media (max-width: 480px) { .social-links { grid-template-columns: 1fr; } }
-    .social-links a { display: grid; gap: .1rem; padding: .8rem 1rem; border-radius: 14px; text-decoration: none; color: #fff; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); transition: background .15s, transform .15s; }
+    .social-links a { display: flex; align-items: center; gap: .8rem; padding: .8rem 1rem; border-radius: 14px; text-decoration: none; color: #fff; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); transition: background .15s, transform .15s; }
     .social-links a:hover, .social-links a:focus-visible { background: rgba(255,255,255,.1); transform: translateY(-2px); }
     .social-links strong { font-size: .98rem; }
-    .social-links span { color: var(--muted); font-size: .85rem; }
+    .social-links .social-text { display: grid; gap: .1rem; }
+    .social-links .social-text span { color: var(--muted); font-size: .85rem; }
+    .social-icon { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); }
+    .social-icon svg { width: 22px; height: 22px; }
+    .social-icon--instagram { color: #ff5c8a; } .social-icon--tiktok { color: #7df9ff; } .social-icon--youtube { color: #ff4d4d; } .social-icon--facebook { color: #5b9dff; }
 
     .mascot-band { display: grid; grid-template-columns: auto 1fr; gap: 2rem; align-items: center; margin-top: 4rem; }
     .mascot-band h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; margin-bottom: .75rem; }
@@ -383,19 +387,19 @@
         <article class="social-group social-group--devs">
           <h3 data-i18n="socials.devs">Pyxie Devs · jogos (EN)</h3>
           <div class="social-links">
-            <a href="https://www.instagram.com/pyxiedevs/" target="_blank" rel="noopener me"><strong>Instagram</strong><span>@pyxiedevs</span></a>
-            <a href="https://www.tiktok.com/@pyxiedevs" target="_blank" rel="noopener me"><strong>TikTok</strong><span>@pyxiedevs</span></a>
-            <a href="https://www.youtube.com/@PyxieDevs" target="_blank" rel="noopener me"><strong>YouTube</strong><span>@PyxieDevs</span></a>
-            <a href="https://www.facebook.com/profile.php?id=61597063451038" target="_blank" rel="noopener me"><strong>Facebook</strong><span>Pyxie Devs</span></a>
+            <a href="https://www.instagram.com/pyxiedevs/" target="_blank" rel="noopener me"><span class="social-icon social-icon--instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="social-text"><strong>Instagram</strong><span>@pyxiedevs</span></span></a>
+            <a href="https://www.tiktok.com/@pyxiedevs" target="_blank" rel="noopener me"><span class="social-icon social-icon--tiktok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16.6 3c.4 2.2 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6c0 3.4-2.3 5.8-5.6 5.8A5.7 5.7 0 0 1 5.3 15c0-3.3 2.7-5.9 6.1-5.6v3.1c-1.6-.4-3 .7-3 2.5 0 1.5 1.1 2.7 2.6 2.7 1.6 0 2.7-1.2 2.7-3.1V3h2.9z"/></svg></span><span class="social-text"><strong>TikTok</strong><span>@pyxiedevs</span></span></a>
+            <a href="https://www.youtube.com/@PyxieDevs" target="_blank" rel="noopener me"><span class="social-icon social-icon--youtube" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.8 12 4.8 12 4.8s-6.8 0-8.5.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 1.2 12a29 29 0 0 0 .3 4.8 2.8 2.8 0 0 0 2 2c1.7.4 8.5.4 8.5.4s6.8 0 8.5-.4a2.8 2.8 0 0 0 2-2 29 29 0 0 0 .3-4.8 29 29 0 0 0-.3-4.8zM9.8 15.6V8.4L15.8 12z"/></svg></span><span class="social-text"><strong>YouTube</strong><span>@PyxieDevs</span></span></a>
+            <a href="https://www.facebook.com/profile.php?id=61597063451038" target="_blank" rel="noopener me"><span class="social-icon social-icon--facebook" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.5V2.5H14c-2.5 0-3.5 1.9-3.5 3.9v2.1H8v3.4h2.5v9.6H14v-9.6h2.6l.4-3.4z"/></svg></span><span class="social-text"><strong>Facebook</strong><span>Pyxie Devs</span></span></a>
           </div>
         </article>
         <article class="social-group social-group--br">
           <h3 data-i18n="socials.br">Pyxie Brasil · comunidade (PT-BR)</h3>
           <div class="social-links">
-            <a href="https://www.instagram.com/pyxiebrasil/" target="_blank" rel="noopener me"><strong>Instagram</strong><span>@pyxiebrasil</span></a>
-            <a href="https://www.tiktok.com/@pyxiebr" target="_blank" rel="noopener me"><strong>TikTok</strong><span>@pyxiebr</span></a>
-            <a href="https://www.youtube.com/@PyxieBr" target="_blank" rel="noopener me"><strong>YouTube</strong><span>@PyxieBr</span></a>
-            <a href="https://www.facebook.com/profile.php?id=61597104699310" target="_blank" rel="noopener me"><strong>Facebook</strong><span>Pyxie Brasil</span></a>
+            <a href="https://www.instagram.com/pyxiebrasil/" target="_blank" rel="noopener me"><span class="social-icon social-icon--instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="social-text"><strong>Instagram</strong><span>@pyxiebrasil</span></span></a>
+            <a href="https://www.tiktok.com/@pyxiebr" target="_blank" rel="noopener me"><span class="social-icon social-icon--tiktok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16.6 3c.4 2.2 1.8 3.6 4 3.9v3c-1.6 0-3-.5-4-1.3v6.6c0 3.4-2.3 5.8-5.6 5.8A5.7 5.7 0 0 1 5.3 15c0-3.3 2.7-5.9 6.1-5.6v3.1c-1.6-.4-3 .7-3 2.5 0 1.5 1.1 2.7 2.6 2.7 1.6 0 2.7-1.2 2.7-3.1V3h2.9z"/></svg></span><span class="social-text"><strong>TikTok</strong><span>@pyxiebr</span></span></a>
+            <a href="https://www.youtube.com/@PyxieBr" target="_blank" rel="noopener me"><span class="social-icon social-icon--youtube" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22.5 7.2a2.8 2.8 0 0 0-2-2C18.8 4.8 12 4.8 12 4.8s-6.8 0-8.5.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 1.2 12a29 29 0 0 0 .3 4.8 2.8 2.8 0 0 0 2 2c1.7.4 8.5.4 8.5.4s6.8 0 8.5-.4a2.8 2.8 0 0 0 2-2 29 29 0 0 0 .3-4.8 29 29 0 0 0-.3-4.8zM9.8 15.6V8.4L15.8 12z"/></svg></span><span class="social-text"><strong>YouTube</strong><span>@PyxieBr</span></span></a>
+            <a href="https://www.facebook.com/profile.php?id=61597104699310" target="_blank" rel="noopener me"><span class="social-icon social-icon--facebook" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8.5V6.8c0-.8.5-1 1-1h2.5V2.5H14c-2.5 0-3.5 1.9-3.5 3.9v2.1H8v3.4h2.5v9.6H14v-9.6h2.6l.4-3.4z"/></svg></span><span class="social-text"><strong>Facebook</strong><span>Pyxie Brasil</span></span></a>
           </div>
         </article>
       </div>
