@@ -31,7 +31,18 @@ function collection(items = []) {
   return map;
 }
 
-function mockInteraction(cmdName, lang) {
+function firstSubcommand(cmd) {
+  const data = cmd && cmd.data;
+  const json = data && typeof data.toJSON === 'function' ? data.toJSON() : data;
+  const opts = (json && json.options) || [];
+  for (const o of opts) {
+    const type = o.type ?? (o.data && o.data.type);
+    if (type === 1) return o.name || (o.data && o.data.name) || null;
+  }
+  return null;
+}
+
+function mockInteraction(cmdName, lang, subcommand = null) {
   const calls = [];
   const user = { id: `user_test_smoke_${lang}`, username: 'smoke', globalName: 'Smoke', bot: false, displayAvatarURL: () => 'https://cdn.discordapp.com/embed/avatars/0.png', avatarURL: () => null, toString: () => '<@1>' };
   const channel = {
@@ -62,7 +73,7 @@ function mockInteraction(cmdName, lang) {
     emojis: { cache: collection() },
   };
   const options = {
-    getSubcommand: () => null,
+    getSubcommand: () => subcommand,
     getSubcommandGroup: () => null,
     getString: () => null,
     getInteger: () => null,
@@ -129,7 +140,7 @@ async function run() {
   for (const cmd of allCommands()) {
     const name = cmd.data.name;
     for (const lang of ['pt', 'en']) {
-      const { interaction, calls } = mockInteraction(name, lang);
+      const { interaction, calls } = mockInteraction(name, lang, firstSubcommand(cmd));
       // Igual ao index.js: executeSlash({ interaction }) ou execute(interaction), com a resposta já adiada.
       interaction.deferred = !cmd.ephemeral;
       const call = cmd.executeSlash ? () => cmd.executeSlash({ interaction }) : () => cmd.execute(interaction);
