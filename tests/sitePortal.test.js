@@ -24,6 +24,11 @@ const renderer = require('../src/modules/hyperfokus/renderer');
   assert.ok(/data-lang="en"[^>]*aria-current="true"|aria-current="true"[^>]*data-lang="en"/.test(en), 'Seletor marca EN na página em inglês');
   assert.ok(!/\/install|\/invite/.test(pt), 'Portal não oferece instalar o bot (é privado)');
   assert.ok(pt.includes('188'), 'Portal mostra o CVV junto da comunidade de autoajuda');
+  // Redes sociais das duas casas no portal, separadas por idioma
+  for (const handle of ['@pyxiedevs', '@PyxieDevs', '@pyxiebrasil', '@pyxiebr', '@PyxieBr']) {
+    assert.ok(pt.includes(handle) && en.includes(handle), `Portal mostra a rede ${handle}`);
+  }
+  assert.ok(pt.includes('Moonlit Clearing Tarot') && en.includes('Moonlit Clearing Tarot'), 'Portal anuncia o jogo no ar');
 
   // Toda chave EN usada no HTML existe no dicionário
   const raw = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
@@ -49,6 +54,19 @@ const renderer = require('../src/modules/hyperfokus/renderer');
     assert.ok(/application\/ld\+json/.test(html), `${lang}: JSON-LD`);
     assert.ok(!/cringel|hyperfokus|brasil|brazil|cvv|\/discord\?ref/i.test(html), `${lang}: nada das comunidades brasileiras`);
     assert.ok(html.includes('aria-disabled="true"'), `${lang}: sem link configurado, botão fica "em breve"`);
+    // Jogos novos: Moonlit no ar (com link do Roblox), Grow em desenvolvimento, redes @pyxiedevs
+    assert.ok(html.includes('id="moonlitTitle"') && html.includes('71861662579688'), `${lang}: Moonlit com link do jogo`);
+    assert.ok(html.includes('id="growTitle"') && html.includes(COPY[lang].growStatus), `${lang}: Grow em desenvolvimento`);
+    assert.ok(html.indexOf('id="moonlitTitle"') < html.indexOf('id="growTitle"') && html.indexOf('id="growTitle"') < html.indexOf('id="sanctumTitle"'), `${lang}: ordem Moonlit, Grow, Sanctum`);
+    assert.equal((html.match(/<video[\s>]/g) || []).length, 3, `${lang}: um vídeo por jogo`);
+    for (const url of ['instagram.com/pyxiedevs', 'tiktok.com/@pyxiedevs', 'youtube.com/@PyxieDevs', 'facebook.com/profile.php?id=61597063451038']) {
+      assert.ok(html.includes(url), `${lang}: rede oficial ${url}`);
+    }
+    assert.ok(!/pyxiebrasil|@pyxiebr[^a-z]|@PyxieBr[^a-z]/.test(html), `${lang}: redes BR fora da página EN dos Devs`);
+    for (const asset of ['/assets/devs/moonlit/trailer.mp4', '/assets/devs/moonlit/cover.webp', '/assets/devs/moonlit/icon.webp', '/assets/devs/grow/teaser.mp4', '/assets/devs/grow/cover.webp', '/assets/devs/grow/icon.webp']) {
+      assert.ok(html.includes(asset), `${lang}: mídia ${asset} na página`);
+      assert.ok(fs.existsSync(path.join(__dirname, '..', 'public', asset)), `${lang}: arquivo ${asset} existe`);
+    }
     // Sanctum Obscura em andamento, com o trailer dos rocklings tocando no próprio site.
     assert.ok(html.includes('id="sanctumTitle"') && html.includes(COPY[lang].loreTitle) && html.includes('"@type":"VideoGame"'), `${lang}: projeto Sanctum com lore e JSON-LD`);
     const trailerSrc = (html.match(/<source src="([^"]+\.mp4)"/) || [])[1];

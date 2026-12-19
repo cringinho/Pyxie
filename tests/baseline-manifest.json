@@ -258,7 +258,7 @@
       "checks": [
         "Estado padrão desligado (active: false) validado com sucesso.",
         "Gestão de saldos atômicos e ranking Top 10 validados com sucesso.",
-        "Resposta de evento inativo no /py-infoevento validada.",
+        "Resposta de evento inativo (Arte da Semana permanente) no /py-infoevento validada.",
         "Resposta de evento ativo no /py-infoevento validada.",
         "Customização e edição completa do /py-infoevento validadas com sucesso.",
         "Mecânica da Arte da Semana (submissão, votação, prêmio +5, reset e proteção contra artes passadas) validada com sucesso.",

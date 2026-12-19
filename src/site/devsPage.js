@@ -11,17 +11,18 @@ const DEFAULT_LANG = 'en';
 
 const COPY = {
   en: {
-    title: 'Pyxie Devs • Indie Roblox game development group',
-    description: 'Pyxie Devs is an indie Roblox development group. We build original games, share what we learn and playtest everything with our community on Discord.',
+    title: 'Pyxie Devs • Indie Roblox games: Moonlit Clearing Tarot & more',
+    description: 'Pyxie Devs is an indie Roblox development group. Moonlit Clearing Tarot is live now; Grow a Shroom Arena and Sanctum Obscura are in development. Follow @pyxiedevs everywhere.',
     skip: 'Skip to content',
     navLabel: 'Main',
     navWhat: 'What we do',
     navGames: 'Games',
     navJoin: 'Join',
+    navSocials: 'Socials',
     langLabel: 'Language',
     eyebrow: '▶ Roblox game studio',
     h1: 'We build Roblox games, <em>together</em>.',
-    lead: 'Pyxie Devs is an indie Roblox development group. We make our own games, share what we learn along the way and playtest everything with our community on Discord.',
+    lead: 'Pyxie Devs is an indie Roblox development group. We make our own games, share what we learn along the way and playtest everything with our community on Discord. Our first game, Moonlit Clearing Tarot, is live now.',
     roblox: 'Roblox group',
     discord: 'Join our Discord',
     soon: 'soon',
@@ -37,7 +38,7 @@ const COPY = {
       ['flask', 'Open playtests', 'New builds land on our Discord first. Players help shape every update.'],
     ],
     gamesTitle: 'Our games',
-    gamesLead: 'What we are building right now.',
+    gamesLead: 'One game live, two in the oven. This is what we have built so far.',
     projectStatus: 'In development · Alpha',
     projectTagline: 'From the ashes of humanity, a spark was born. Of hope. Or of revenge.',
     projectSummary: 'A horror roguelike set in an open world on Roblox, with deck-building combat. You explore the world from an isometric view, go down into dungeons in first person and fight on a 3D board with cards taken from the essence of the enemies you defeat.',
@@ -50,7 +51,32 @@ const COPY = {
     trailerReplay: 'Watch again',
     trailerFallback: 'Your browser can\'t play this video.',
     trailerDownload: 'Download the trailer',
-    trailers: { rocklings: ['Rocklings dance', 'The rocklings take over the dance floor in a voxel cave.'] },
+    trailers: {
+      rocklings: ['Rocklings dance', 'The rocklings take over the dance floor in a voxel cave.'],
+      moonlit: ['Moonlit Clearing Tarot trailer', 'A cozy moonlit clearing where a little fairy reads your cards.'],
+      grow: ['Grow a Shroom Arena key art teaser', 'Key art teaser: a tiny hero riding a very determined mushroom.'],
+    },
+    trailerBadge: 'TRAILER',
+    teaserBadge: 'TEASER',
+    playNow: 'Play on Roblox',
+    moonlitStatus: 'Live on Roblox · Ages 16+',
+    moonlitTagline: 'Draw your free card of the day — three cards, one choice.',
+    moonlitSummary: 'A cozy moonlit forest clearing where a little fairy reads your cards. Draw a free daily tarot reading — past, present and future — collect all 22 Major Arcana in your album, and hang out with friends by the lake: dance, take photos and relax while a fairy companion follows you around.',
+    moonlitScope: 'Out now for up to 15 players, in English with Portuguese and Spanish localization. Earn petals just by playing and unlock cozy cosmetics. No paid luck, no pressure — the reading is always free.',
+    moonlitTags: ['Cozy', 'Tarot', 'Hangout', 'Collection'],
+    moonlitAlt: 'Moonlit Clearing Tarot key art: Pyxie holding a glowing tarot card beside a table with three moon cards, a crystal ball and a black cat under the full moon',
+    moonlitIconAlt: 'Moonlit Clearing Tarot icon: Pyxie holding a glowing sun-and-moon tarot card in front of a crescent moon',
+    growStatus: 'In development · Private testing',
+    growTagline: 'Plant it. Eat it. Fight with it.',
+    growSummary: 'A mushroom-growing arena game: plant seeds, harvest mushrooms with rarities and mutations, eat them to power up and take on PvE arena waves and bosses. Fuse mushrooms into stronger ones, fill your bestiary and fusion book, and rebirth to grow even faster.',
+    growScope: 'In private development right now, built around eight mushroom houses, a central plaza and a rotating seed shop — simple enough to understand in ten seconds, with three-button combat. No release date yet: playtest calls land on our Discord first.',
+    growTags: ['Farming', 'Arena PvE', 'Mutations', 'Rebirth'],
+    growAlt: 'Grow a Shroom Arena key art: a tiny mushroom-hat hero with a sword riding a big purple mushroom in a pixel-art village',
+    growIconAlt: 'Grow a Shroom Arena icon: the hero riding the big purple mushroom',
+    growBadgesAlt: 'Grow a Shroom Arena badge icons: first harvest, first arena clear, first fusion and boss slayer',
+    growBadgeNames: ['First Harvest badge', 'First Arena Clear badge', 'First Fusion badge', 'Boss Slayer badge'],
+    socialsTitle: 'Follow Pyxie Devs',
+    socialsLead: 'Trailers, devlogs and playtest calls — always @pyxiedevs.',
     joinTitle: 'Join the crew',
     joinText: 'Scripters, builders, artists, animators and players who love to break things (on purpose). If you want to make games, there is room for you.',
     mascotTitle: 'Meet Pyxie',
@@ -59,17 +85,18 @@ const COPY = {
     footer: 'Pyxie Devs is an independent group and is not affiliated with Roblox Corporation.',
   },
   es: {
-    title: 'Pyxie Devs • Grupo indie de desarrollo de juegos en Roblox',
-    description: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Creamos juegos originales, compartimos lo que aprendemos y probamos todo con nuestra comunidad en Discord.',
+    title: 'Pyxie Devs • Juegos indie en Roblox: Moonlit Clearing Tarot y más',
+    description: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Moonlit Clearing Tarot ya está disponible; Grow a Shroom Arena y Sanctum Obscura están en desarrollo. Sigue a @pyxiedevs en todas partes.',
     skip: 'Saltar al contenido',
     navLabel: 'Principal',
     navWhat: 'Qué hacemos',
     navGames: 'Juegos',
     navJoin: 'Únete',
+    navSocials: 'Redes',
     langLabel: 'Idioma',
     eyebrow: '▶ Estudio de juegos en Roblox',
     h1: 'Hacemos juegos en Roblox, <em>juntos</em>.',
-    lead: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Creamos nuestros propios juegos, compartimos lo que aprendemos en el camino y probamos todo con nuestra comunidad en Discord.',
+    lead: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Creamos nuestros propios juegos, compartimos lo que aprendemos en el camino y probamos todo con nuestra comunidad en Discord. Nuestro primer juego, Moonlit Clearing Tarot, ya está disponible.',
     roblox: 'Grupo en Roblox',
     discord: 'Entra a nuestro Discord',
     soon: 'pronto',
@@ -85,7 +112,7 @@ const COPY = {
       ['flask', 'Pruebas abiertas', 'Las versiones nuevas llegan primero a nuestro Discord. Los jugadores ayudan a dar forma a cada actualización.'],
     ],
     gamesTitle: 'Nuestros juegos',
-    gamesLead: 'Lo que estamos construyendo ahora mismo.',
+    gamesLead: 'Un juego disponible y dos en el horno. Esto es lo que llevamos construido.',
     projectStatus: 'En desarrollo · Alpha',
     projectTagline: 'De las cenizas de la humanidad nació una chispa de esperanza. O de venganza.',
     projectSummary: 'Un roguelike de terror en mundo abierto en Roblox, con combate de construcción de mazos. Exploras el mundo en vista isométrica, bajas a las mazmorras en primera persona y luchas en un tablero 3D con cartas sacadas de la esencia de los enemigos que derrotas.',
@@ -98,7 +125,32 @@ const COPY = {
     trailerReplay: 'Ver de nuevo',
     trailerFallback: 'Tu navegador no puede reproducir este video.',
     trailerDownload: 'Descargar el tráiler',
-    trailers: { rocklings: ['El baile de los rocklings', 'Los rocklings se adueñan de la pista de baile en una cueva de vóxeles.'] },
+    trailers: {
+      rocklings: ['El baile de los rocklings', 'Los rocklings se adueñan de la pista de baile en una cueva de vóxeles.'],
+      moonlit: ['Tráiler de Moonlit Clearing Tarot', 'Un claro acogedor bajo la luna donde una hadita lee tus cartas.'],
+      grow: ['Teaser de Grow a Shroom Arena', 'Teaser de arte principal: una heroína diminuta montando un champiñón muy decidido.'],
+    },
+    trailerBadge: 'TRÁILER',
+    teaserBadge: 'TEASER',
+    playNow: 'Jugar en Roblox',
+    moonlitStatus: 'Disponible en Roblox · 16+',
+    moonlitTagline: 'Saca tu carta gratis del día: tres cartas, una elección.',
+    moonlitSummary: 'Un claro acogedor en el bosque bajo la luna, donde una hadita lee tus cartas. Haz tu lectura de tarot diaria gratis — pasado, presente y futuro —, colecciona los 22 Arcanos Mayores en tu álbum y pasa el rato con amigos junto al lago: baila, haz fotos y relájate mientras una hada te acompaña.',
+    moonlitScope: 'Ya disponible para hasta 15 jugadores, en inglés con localización en portugués y español. Gana pétalos solo por jugar y desbloquea cosméticos acogedores. Sin suerte pagada y sin presión: la lectura siempre es gratis.',
+    moonlitTags: ['Acogedor', 'Tarot', 'Social', 'Colección'],
+    moonlitAlt: 'Arte de Moonlit Clearing Tarot: Pyxie con una carta de tarot brillante junto a una mesa con tres cartas de luna, una bola de cristal y un gato negro bajo la luna llena',
+    moonlitIconAlt: 'Icono de Moonlit Clearing Tarot: Pyxie con una carta de sol y luna frente a una luna creciente',
+    growStatus: 'En desarrollo · Pruebas privadas',
+    growTagline: 'Plántalo. Cómetelo. Pelea con él.',
+    growSummary: 'Un juego de arena y cultivo de champiñones: planta semillas, cosecha champiñones con rarezas y mutaciones, cómelos para ganar poder y enfréntate a oleadas PvE y jefes en la arena. Fusiona champiñones para hacerlos más fuertes, completa tu bestiario y tu libro de fusiones, y renace para crecer aún más rápido.',
+    growScope: 'Ahora mismo en desarrollo privado, alrededor de ocho casas champiñón, una plaza central y una tienda de semillas rotativa: tan simple que se entiende en diez segundos, con combate de tres botones. Aún sin fecha de lanzamiento: las convocatorias de prueba llegan primero a nuestro Discord.',
+    growTags: ['Cultivo', 'Arena PvE', 'Mutaciones', 'Renacimiento'],
+    growAlt: 'Arte de Grow a Shroom Arena: una heroína con sombrero de champiñón y una espada, montando un champiñón morado gigante en una aldea pixel art',
+    growIconAlt: 'Icono de Grow a Shroom Arena: la heroína montando el champiñón morado gigante',
+    growBadgesAlt: 'Iconos de insignias de Grow a Shroom Arena: primera cosecha, primera arena superada, primera fusión y cazadora de jefes',
+    growBadgeNames: ['Insignia Primera Cosecha', 'Insignia Primera Arena Superada', 'Insignia Primera Fusión', 'Insignia Cazadora de Jefes'],
+    socialsTitle: 'Sigue a Pyxie Devs',
+    socialsLead: 'Tráilers, devlogs y convocatorias de prueba: siempre @pyxiedevs.',
     joinTitle: 'Únete al equipo',
     joinText: 'Scripters, builders, artistas, animadores y jugadores a los que les encanta romper cosas (a propósito). Si quieres hacer juegos, aquí hay lugar para ti.',
     mascotTitle: 'Conoce a Pyxie',
@@ -107,17 +159,18 @@ const COPY = {
     footer: 'Pyxie Devs es un grupo independiente y no está afiliado a Roblox Corporation.',
   },
   pt: {
-    title: 'Pyxie Devs: Estúdio Indie de Jogos Roblox & Sanctum Obscura',
-    description: 'Conheça a Pyxie Devs: criamos jogos autorais no Roblox como Sanctum Obscura, sistemas em Luau e testes abertos com a comunidade no Discord.',
+    title: 'Pyxie Devs: Jogos Indie no Roblox — Moonlit Clearing Tarot e mais',
+    description: 'Conheça a Pyxie Devs: Moonlit Clearing Tarot já está no ar no Roblox; Grow a Shroom Arena e Sanctum Obscura estão em desenvolvimento. Siga @pyxiedevs em tudo.',
     skip: 'Pular para o conteúdo',
     navLabel: 'Principal',
     navWhat: 'O que fazemos',
     navGames: 'Jogos',
     navJoin: 'Participar',
+    navSocials: 'Redes',
     langLabel: 'Idioma',
     eyebrow: '▶ Estúdio de jogos no Roblox',
     h1: 'Fazemos jogos no Roblox, <em>juntos</em>.',
-    lead: 'A Pyxie Devs é um grupo indie de desenvolvimento no Roblox. Criamos nossos próprios jogos, dividimos o que aprendemos no caminho e testamos tudo com a nossa comunidade no Discord.',
+    lead: 'A Pyxie Devs é um grupo indie de desenvolvimento no Roblox. Criamos nossos próprios jogos, dividimos o que aprendemos no caminho e testamos tudo com a nossa comunidade no Discord. Nosso primeiro jogo, Moonlit Clearing Tarot, já está no ar.',
     roblox: 'Grupo no Roblox',
     discord: 'Entrar no nosso Discord',
     soon: 'em breve',
@@ -133,7 +186,7 @@ const COPY = {
       ['flask', 'Testes abertos', 'Versões novas chegam primeiro no nosso Discord. Quem joga ajuda a moldar cada atualização.'],
     ],
     gamesTitle: 'Nossos jogos',
-    gamesLead: 'O que estamos construindo agora.',
+    gamesLead: 'Um jogo no ar e dois no forno. É isso que a gente já construiu.',
     projectStatus: 'Em andamento · Alpha',
     projectTagline: 'Das cinzas da humanidade nasceu uma centelha de esperança. Ou de vingança.',
     projectSummary: 'Um roguelike de terror em mundo aberto no Roblox, com combate de deck-builder. Você explora o mundo em visão isométrica, desce às masmorras em primeira pessoa e luta num tabuleiro 3D com cartas tiradas da essência dos inimigos que derrota.',
@@ -146,7 +199,32 @@ const COPY = {
     trailerReplay: 'Ver de novo',
     trailerFallback: 'Seu navegador não consegue tocar este vídeo.',
     trailerDownload: 'Baixar o trailer',
-    trailers: { rocklings: ['A dança dos rocklings', 'Os rocklings tomam conta da pista de dança numa caverna de voxel.'] },
+    trailers: {
+      rocklings: ['A dança dos rocklings', 'Os rocklings tomam conta da pista de dança numa caverna de voxel.'],
+      moonlit: ['Trailer do Moonlit Clearing Tarot', 'Uma clareira aconchegante sob a lua, onde uma fadinha lê suas cartas.'],
+      grow: ['Teaser do Grow a Shroom Arena', 'Teaser da arte principal: uma heroína pequenininha montada num cogumelo bem decidido.'],
+    },
+    trailerBadge: 'TRAILER',
+    teaserBadge: 'TEASER',
+    playNow: 'Jogar no Roblox',
+    moonlitStatus: 'No ar no Roblox · 16+',
+    moonlitTagline: 'Tire sua carta grátis do dia — três cartas, uma escolha.',
+    moonlitSummary: 'Uma clareira aconchegante na floresta sob a lua, onde uma fadinha lê suas cartas. Faça sua tiragem diária de tarô grátis — passado, presente e futuro —, colecione os 22 Arcanos Maiores no álbum e fique de boa com amigos à beira do lago: dance, tire fotos e relaxe com uma fada companheira te seguindo.',
+    moonlitScope: 'Já no ar para até 15 jogadores, em inglês com localização em português e espanhol. Ganhe pétalas só jogando e desbloqueie cosméticos aconchegantes. Sem sorte paga e sem pressão — a tiragem é sempre grátis.',
+    moonlitTags: ['Cozy', 'Tarô', 'Social', 'Coleção'],
+    moonlitAlt: 'Arte do Moonlit Clearing Tarot: a Pyxie segurando uma carta de tarô brilhante ao lado de uma mesa com três cartas de lua, uma bola de cristal e um gato preto sob a lua cheia',
+    moonlitIconAlt: 'Ícone do Moonlit Clearing Tarot: a Pyxie segurando uma carta de sol e lua na frente de uma lua crescente',
+    growStatus: 'Em desenvolvimento · Testes privados',
+    growTagline: 'Plante. Coma. Lute com ele.',
+    growSummary: 'Um jogo de arena e cultivo de cogumelos: plante sementes, colha cogumelos com raridades e mutações, coma para ganhar poder e encare ondas PvE e chefões na arena. Funda cogumelos para deixá-los mais fortes, complete seu bestiário e seu livro de fusões e renasça para crescer ainda mais rápido.',
+    growScope: 'Agora em desenvolvimento privado, ao redor de oito casas cogumelo, uma praça central e uma loja de sementes rotativa — simples de entender em dez segundos, com combate de três botões. Ainda sem data de lançamento: as chamadas de teste chegam primeiro no nosso Discord.',
+    growTags: ['Cultivo', 'Arena PvE', 'Mutações', 'Rebirth'],
+    growAlt: 'Arte do Grow a Shroom Arena: uma heroína de chapéu de cogumelo com uma espada, montada num cogumelão roxo numa vila em pixel art',
+    growIconAlt: 'Ícone do Grow a Shroom Arena: a heroína montada no cogumelão roxo',
+    growBadgesAlt: 'Ícones das conquistas do Grow a Shroom Arena: primeira colheita, primeira arena vencida, primeira fusão e caçadora de chefões',
+    growBadgeNames: ['Conquista Primeira Colheita', 'Conquista Primeira Arena Vencida', 'Conquista Primeira Fusão', 'Conquista Caçadora de Chefões'],
+    socialsTitle: 'Siga a Pyxie Devs',
+    socialsLead: 'Trailers, devlogs e chamadas de teste — sempre @pyxiedevs.',
     joinTitle: 'Faça parte da equipe',
     joinText: 'Scripters, builders, artistas, animadores e jogadores que adoram quebrar coisas (de propósito). Se você quer fazer jogos, tem lugar para você.',
     mascotTitle: 'Conheça a Pyxie',
@@ -200,6 +278,47 @@ const SANCTUM = {
   ],
 };
 
+// Jogos novos. Moonlit está público no Roblox; Grow segue privado, sem link de place.
+const MOONLIT = {
+  name: 'Moonlit Clearing Tarot',
+  url: 'https://www.roblox.com/games/71861662579688/Moonlit-Clearing-Tarot-Daily-Reading-Cozy-Hangout',
+  icon: '/assets/devs/moonlit/icon.webp',
+  cover: '/assets/devs/moonlit/cover.webp',
+  coverJpg: '/assets/devs/moonlit/cover.jpg',
+  trailer: {
+    id: 'moonlit',
+    src: '/assets/devs/moonlit/trailer.mp4',
+    poster: '/assets/devs/moonlit/cover.webp',
+    posterJpg: '/assets/devs/moonlit/cover.jpg',
+    seconds: 30,
+    uploadDate: '2026-12-18T19:00:00-03:00',
+  },
+};
+
+const GROW = {
+  name: 'Grow a Shroom Arena',
+  icon: '/assets/devs/grow/icon.webp',
+  cover: '/assets/devs/grow/cover.webp',
+  coverJpg: '/assets/devs/grow/cover.jpg',
+  badges: ['badge-first-harvest', 'badge-first-arena-clear', 'badge-first-fusion', 'badge-boss-slayer'],
+  trailer: {
+    id: 'grow',
+    src: '/assets/devs/grow/teaser.mp4',
+    poster: '/assets/devs/grow/cover.webp',
+    posterJpg: '/assets/devs/grow/cover.jpg',
+    seconds: 8,
+    uploadDate: '2026-12-19T12:00:00-03:00',
+  },
+};
+
+// Redes oficiais da Pyxie Devs (inglês). Discord e Roblox passam pelas saídas /devs/*.
+const SOCIALS = [
+  ['Instagram', '@pyxiedevs', 'https://www.instagram.com/pyxiedevs/'],
+  ['TikTok', '@pyxiedevs', 'https://www.tiktok.com/@pyxiedevs'],
+  ['YouTube', '@PyxieDevs', 'https://www.youtube.com/@PyxieDevs'],
+  ['Facebook', 'Pyxie Devs', 'https://www.facebook.com/profile.php?id=61597063451038'],
+];
+
 function clock(seconds) {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -228,7 +347,7 @@ function renderProject(c) {
       <article class="project reveal" aria-labelledby="sanctumTitle">
         <div class="project-media">
           <div class="player" data-player>
-            <span class="player-badge" aria-hidden="true">TRAILER</span>
+            <span class="player-badge" aria-hidden="true">${escapeHtml(c.trailerBadge)}</span>
             <video class="player-video" controls playsinline preload="none" poster="${first.poster}" aria-label="${escapeHtml(`${SANCTUM.name}: ${firstTitle}`)}">
               <source src="${first.src}" type="video/mp4" />
               <p>${escapeHtml(c.trailerFallback)} <a href="${first.src}" download>${escapeHtml(c.trailerDownload)}</a></p>
@@ -253,6 +372,103 @@ function renderProject(c) {
           <p>${escapeHtml(c.loreText)}</p>
         </div>
       </article>`;
+}
+
+function renderPlayer(c, gameName, trailer, badge) {
+  const [title] = c.trailers[trailer.id] || [trailer.id];
+  const label = `${title} · ${clock(trailer.seconds)}`;
+  return `
+          <div class="player" data-player>
+            <span class="player-badge" aria-hidden="true">${escapeHtml(badge)}</span>
+            <video class="player-video" controls playsinline preload="none" poster="${trailer.poster}" aria-label="${escapeHtml(`${gameName}: ${title}`)}">
+              <source src="${trailer.src}" type="video/mp4" />
+              <p>${escapeHtml(c.trailerFallback)} <a href="${trailer.src}" download>${escapeHtml(c.trailerDownload)}</a></p>
+            </video>
+            <button type="button" class="player-play" data-play data-replay="${escapeHtml(c.trailerReplay)}" aria-label="${escapeHtml(`${c.trailerPlay}: ${title}`)}">
+              <span class="player-icon">${PLAY_ICON}</span>
+              <span class="player-text"><strong>${escapeHtml(c.trailerPlay)}</strong><small data-label>${escapeHtml(label)}</small></span>
+            </button>
+          </div>`;
+}
+
+function renderGame(c, game, copy) {
+  const tags = copy.tags.map((t) => `<li>${escapeHtml(t)}</li>`).join('');
+  const cta = game.url
+    ? `<div class="hero-actions project-cta"><a class="btn btn--violet" href="${game.url}" target="_blank" rel="noopener">${escapeHtml(c.playNow)}</a></div>`
+    : '';
+  const gallery = game.badges
+    ? `<div class="game-badges">${game.badges.map((b, i) => `<img src="/assets/devs/grow/${b}.webp" width="160" height="160" alt="${escapeHtml(copy.badgeNames[i] || copy.badgesAlt)}" loading="lazy" />`).join('')}</div>`
+    : `<img class="game-cover" src="${game.cover}" width="1280" height="720" alt="${escapeHtml(copy.alt)}" loading="lazy" />`;
+  return `
+      <article class="project project--${copy.modifier} reveal" aria-labelledby="${copy.titleId}">
+        <div class="project-media">${renderPlayer(c, game.name, game.trailer, copy.badge)}
+          ${gallery}
+        </div>
+        <div class="project-info">
+          <p class="project-status"><span class="dot" aria-hidden="true"></span>${escapeHtml(copy.status)}</p>
+          <div class="project-head">
+            <img class="project-icon" src="${game.icon}" width="256" height="256" alt="${escapeHtml(copy.iconAlt)}" loading="lazy" />
+            <h3 id="${copy.titleId}" class="project-title">${escapeHtml(game.name)}</h3>
+          </div>
+          <p class="project-tagline">“${escapeHtml(copy.tagline)}”</p>
+          <p>${escapeHtml(copy.summary)}</p>
+          <p>${escapeHtml(copy.scope)}</p>
+          <ul class="project-tags">${tags}</ul>${cta}
+        </div>
+      </article>`;
+}
+
+function renderGames(c) {
+  const moonlit = renderGame(c, MOONLIT, {
+    modifier: 'moonlit', titleId: 'moonlitTitle', badge: c.trailerBadge,
+    status: c.moonlitStatus, tagline: c.moonlitTagline, summary: c.moonlitSummary,
+    scope: c.moonlitScope, tags: c.moonlitTags, alt: c.moonlitAlt, iconAlt: c.moonlitIconAlt,
+  });
+  const grow = renderGame(c, GROW, {
+    modifier: 'grow', titleId: 'growTitle', badge: c.teaserBadge,
+    status: c.growStatus, tagline: c.growTagline, summary: c.growSummary,
+    scope: c.growScope, tags: c.growTags, alt: c.growAlt, iconAlt: c.growIconAlt, badgesAlt: c.growBadgesAlt, badgeNames: c.growBadgeNames,
+  });
+  return `${moonlit}${grow}${renderProject(c)}`;
+}
+
+function gameJsonLd(c, lang, game, copy) {
+  const trailer = game.trailer;
+  return {
+    '@type': 'VideoGame',
+    '@id': `${SITE_ORIGIN}/devs#${copy.titleId.replace('Title', '')}`,
+    name: game.name,
+    ...(game.url ? { url: game.url } : {}),
+    inLanguage: LANGS[lang].htmlLang,
+    description: `${copy.summary} ${copy.scope}`,
+    genre: copy.tags,
+    gamePlatform: 'Roblox',
+    author: { '@id': `${SITE_ORIGIN}/devs#org` },
+    image: `${SITE_ORIGIN}${game.coverJpg}`,
+    trailer: {
+      '@type': 'VideoObject',
+      name: `${game.name}: ${(c.trailers[trailer.id] || [trailer.id])[0]}`,
+      description: (c.trailers[trailer.id] || ['', ''])[1],
+      thumbnailUrl: `${SITE_ORIGIN}${trailer.posterJpg}`,
+      contentUrl: `${SITE_ORIGIN}${trailer.src}`,
+      embedUrl: `${SITE_ORIGIN}${LANGS[lang].path}#${copy.titleId}`,
+      uploadDate: trailer.uploadDate,
+      duration: `PT${trailer.seconds}S`,
+    },
+  };
+}
+
+function renderSocials(c, links, from) {
+  const items = SOCIALS.map(([name, handle, url]) => `
+          <a class="social-card" href="${url}" target="_blank" rel="noopener me">
+            <strong>${escapeHtml(name)}</strong><span>${escapeHtml(handle)}</span>
+          </a>`).join('');
+  const exits = ['discord', 'roblox'].filter((k) => links[k]).map((k) => `
+          <a class="social-card" href="/devs/${k}${from}" target="_blank" rel="noopener">
+            <strong>${k === 'discord' ? 'Discord' : 'Roblox'}</strong><span>Pyxie Devs</span>
+          </a>`).join('');
+  return `<div class="socials-grid">${items}${exits}
+        </div>`;
 }
 
 function projectJsonLd(c, lang) {
@@ -344,7 +560,10 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
         logo: `${SITE_ORIGIN}/assets/brand/pyxie-devs-logo.png?v=4`,
         description: c.description,
         knowsAbout: ['Roblox', 'Luau', 'Game development'],
+        sameAs: SOCIALS.map(([, , url]) => url),
       },
+      gameJsonLd(c, L, MOONLIT, { titleId: 'moonlitTitle', summary: c.moonlitSummary, scope: c.moonlitScope, tags: c.moonlitTags }),
+      gameJsonLd(c, L, GROW, { titleId: 'growTitle', summary: c.growSummary, scope: c.growScope, tags: c.growTags }),
       projectJsonLd(c, L),
     ],
   };
@@ -442,6 +661,23 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
     .project-lore p { margin-top: .6rem; color: #d9cfee; max-width: 92ch; line-height: 1.7; }
     @media (max-width: 900px) { .project { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { .project-status .dot { animation: none; } .player-icon, .player-play, .player-badge { transition: none; } }
+    .project--moonlit { --sanctum-gold: #ff8fb3; --sanctum-wine: #3b1d7a; background: linear-gradient(160deg, #1d1038 0%, #120a26 60%, #2b0c2e 100%); }
+    .project--grow { --sanctum-gold: #7ee2a8; --sanctum-wine: #14532d; background: linear-gradient(160deg, #0d2418 0%, #0a1a20 60%, #14261a 100%); border-color: #1f4d3a; }
+    .project--grow .player { border-color: #1f7a4d; box-shadow: 0 0 0 4px #06120c, 0 24px 60px -24px rgba(46, 204, 113, .45); }
+    .project-head { display: flex; align-items: center; gap: .9rem; margin-top: .8rem; }
+    .project-head .project-title { margin-top: 0; }
+    .project-icon { width: 72px; height: 72px; border-radius: 14px; border: 2px solid #4c2c95; flex: none; }
+    .project-cta { margin-top: 1.1rem; }
+    .game-cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-top: .8rem; border: 2px solid #2d1d4f; border-radius: 4px; }
+    .game-badges { display: flex; gap: .6rem; margin-top: .8rem; }
+    .game-badges img { width: min(22%, 96px); height: auto; aspect-ratio: 1; border-radius: 12px; border: 2px solid #1f4d3a; background: #0a1a20; }
+    .socials-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.75rem; }
+    @media (max-width: 820px) { .socials-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .socials-grid { grid-template-columns: 1fr; } }
+    .social-card { display: grid; gap: .2rem; padding: 1.1rem 1.25rem; background: #160d29; border: 2px solid #2d1d4f; border-radius: 4px; box-shadow: 6px 6px 0 #05020a; color: #fff; text-decoration: none; transition: transform .15s, border-color .15s; }
+    .social-card:hover, .social-card:focus-visible { transform: translate(-2px, -2px); border-color: var(--violet); }
+    .social-card strong { font-family: var(--font-title); font-size: 1.1rem; font-weight: 800; }
+    .social-card span { color: var(--muted); font-family: var(--font-mono); font-size: .85rem; }
     .join { margin-top: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: 6px;
       background: linear-gradient(120deg, #3b1d7a, #1c0f38); border: 2px solid #4c2c95; box-shadow: 8px 8px 0 #05020a; }
     .join p { color: #e4dafb; max-width: 60ch; }
@@ -465,6 +701,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
       <nav class="nav" aria-label="${escapeHtml(c.navLabel)}">
         <a class="nav-link" href="#games">${escapeHtml(c.navGames)}</a>
         <a class="nav-link" href="#what">${escapeHtml(c.navWhat)}</a>
+        <a class="nav-link" href="#socials">${escapeHtml(c.navSocials)}</a>
         <a class="nav-link" href="#join">${escapeHtml(c.navJoin)}</a>
         <span class="lang-switch" role="group" aria-label="${escapeHtml(c.langLabel)}">${langSwitch}</span>
       </nav>
@@ -493,7 +730,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
 
     <section class="wrap section" id="games" aria-labelledby="gamesTitle">
       <h2 id="gamesTitle">${escapeHtml(c.gamesTitle)}</h2>
-      <p class="sub">${escapeHtml(c.gamesLead)}</p>${renderProject(c)}
+      <p class="sub">${escapeHtml(c.gamesLead)}</p>${renderGames(c)}
     </section>
 
     <section class="wrap section" id="what" aria-labelledby="whatTitle">
@@ -501,6 +738,12 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
       <p class="sub">${escapeHtml(c.whatLead)}</p>
       <div class="pgrid">${cards}
       </div>
+    </section>
+
+    <section class="wrap section" id="socials" aria-labelledby="socialsTitle">
+      <h2 id="socialsTitle">${escapeHtml(c.socialsTitle)}</h2>
+      <p class="sub">${escapeHtml(c.socialsLead)}</p>
+      ${renderSocials(c, links, from)}
     </section>
 
     <section class="wrap section" id="join" aria-labelledby="joinTitle">

@@ -71,13 +71,25 @@
         "name": "Pyxie",
         "url": "https://pyxie.com.br/",
         "logo": "https://pyxie.com.br/assets/brand/pyxie-hero.png",
+        "sameAs": [
+          "https://www.instagram.com/pyxiebrasil/",
+          "https://www.tiktok.com/@pyxiebr",
+          "https://www.youtube.com/@PyxieBr",
+          "https://www.facebook.com/profile.php?id=61597104699310"
+        ],
         "subOrganization": [
           {
             "@type": "Organization",
             "name": "Pyxie Devs",
             "url": "https://pyxie.com.br/devs",
             "logo": "https://pyxie.com.br/assets/brand/pyxie-devs-logo.png?v=4",
-            "description": "Grupo independente de desenvolvimento de jogos no Roblox."
+            "description": "Grupo independente de desenvolvimento de jogos no Roblox.",
+            "sameAs": [
+              "https://www.instagram.com/pyxiedevs/",
+              "https://www.tiktok.com/@pyxiedevs",
+              "https://www.youtube.com/@PyxieDevs",
+              "https://www.facebook.com/profile.php?id=61597063451038"
+            ]
           },
           {
             "@type": "Organization",
@@ -171,6 +183,22 @@
     .care { font-size: .85rem; color: var(--muted); border-left: 3px solid var(--pink-soft); padding-left: .75rem; }
     .care strong { color: #fff; }
 
+    .socials { margin-top: 3rem; }
+    .socials h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; margin-bottom: .5rem; }
+    .socials .lead { color: var(--muted); max-width: 60ch; }
+    .social-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-top: 1.5rem; }
+    @media (max-width: 900px) { .social-groups { grid-template-columns: 1fr; } }
+    .social-group { border-radius: 24px; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--card-border); }
+    .social-group--devs { background: linear-gradient(160deg, #1d1236 0%, #120a22 100%); }
+    .social-group--br { background: linear-gradient(160deg, #2b0c22 0%, #160a1c 100%); }
+    .social-group h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: 1rem; }
+    .social-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+    @media (max-width: 480px) { .social-links { grid-template-columns: 1fr; } }
+    .social-links a { display: grid; gap: .1rem; padding: .8rem 1rem; border-radius: 14px; text-decoration: none; color: #fff; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); transition: background .15s, transform .15s; }
+    .social-links a:hover, .social-links a:focus-visible { background: rgba(255,255,255,.1); transform: translateY(-2px); }
+    .social-links strong { font-size: .98rem; }
+    .social-links span { color: var(--muted); font-size: .85rem; }
+
     .mascot-band { display: grid; grid-template-columns: auto 1fr; gap: 2rem; align-items: center; margin-top: 4rem; }
     .mascot-band h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; margin-bottom: .75rem; }
     .mascot-band p { color: var(--muted); max-width: 60ch; }
@@ -208,7 +236,7 @@
       "devs.tag": "Roblox game studio",
       "devs.logoAlt": "Pyxie Devs logo: Pyxie as a purple cat-bat-fairy with fairy wings, in pixel art",
       "devs.title": "Pyxie Devs",
-      "devs.text": "An indie Roblox development group. We make our own games, share what we learn and playtest everything with our community on Discord.",
+      "devs.text": "An indie Roblox development group. Moonlit Clearing Tarot is live now, with Grow a Shroom Arena and Sanctum Obscura in development.",
       "devs.langs": "Site in English, Spanish and Portuguese",
       "devs.cta": "Visit Pyxie Devs",
       "cringe.tag": "Self-help community · Brazilian Portuguese",
@@ -243,6 +271,10 @@
       "mascot.s2": "Pyxie worried",
       "mascot.s3": "Pyxie annoyed",
       "mascot.s4": "Pyxie celebrating a victory",
+      "socials.title": "Our socials",
+      "socials.lead": "Game trailers and devlogs in English with Pyxie Devs; community, memes and picks in Portuguese with Pyxie Brasil.",
+      "socials.devs": "Pyxie Devs · games (EN)",
+      "socials.br": "Pyxie Brasil · community (PT-BR)",
       "footer.bot": "Pyxie's Discord bot is private and reserved for our own projects.",
       "footer.terms": "Terms",
       "footer.privacy": "Privacy",
@@ -306,7 +338,7 @@
         <span class="tag" data-i18n="devs.tag">Estúdio de jogos no Roblox</span>
         <img class="devs-logo" src="/assets/brand/pyxie-devs-logo.svg?v=4" width="684" height="232" alt="Logo da Pyxie Devs: a Pyxie como gata-morcego-fada roxa com asas de fada, em pixel art" data-i18n-alt="devs.logoAlt" />
         <h2 class="sr-only" data-i18n="devs.title">Pyxie Devs</h2>
-        <p data-i18n="devs.text">Um grupo independente de desenvolvimento no Roblox. Fazemos nossos próprios jogos, dividimos o que aprendemos e testamos tudo com a comunidade no Discord.</p>
+        <p data-i18n="devs.text">Um grupo independente de desenvolvimento no Roblox. O Moonlit Clearing Tarot já está no ar, com Grow a Shroom Arena e Sanctum Obscura em desenvolvimento.</p>
         <div class="langs" aria-label="Site em inglês, espanhol e português" data-i18n-aria="devs.langs"><span>EN</span><span>ES</span><span>PT</span></div>
         <div class="actions">
           <a class="btn btn--violet" href="/devs/pt" data-href-en="/devs" data-i18n="devs.cta">Conhecer a Pyxie Devs</a>
@@ -342,6 +374,31 @@
           <a class="btn btn--ghost" href="/cringelandia" data-href-en="/en/cringelandia" data-i18n="cringe.about">Saber mais</a>
         </div>
       </article>
+    </section>
+
+    <section class="wrap socials reveal" id="redes" aria-labelledby="socialsTitle">
+      <h2 id="socialsTitle" data-i18n="socials.title">Nossas redes sociais</h2>
+      <p class="lead" data-i18n="socials.lead">Trailers e devlogs dos jogos em inglês com a Pyxie Devs; comunidade, memes e achadinhos em português com a Pyxie Brasil.</p>
+      <div class="social-groups">
+        <article class="social-group social-group--devs">
+          <h3 data-i18n="socials.devs">Pyxie Devs · jogos (EN)</h3>
+          <div class="social-links">
+            <a href="https://www.instagram.com/pyxiedevs/" target="_blank" rel="noopener me"><strong>Instagram</strong><span>@pyxiedevs</span></a>
+            <a href="https://www.tiktok.com/@pyxiedevs" target="_blank" rel="noopener me"><strong>TikTok</strong><span>@pyxiedevs</span></a>
+            <a href="https://www.youtube.com/@PyxieDevs" target="_blank" rel="noopener me"><strong>YouTube</strong><span>@PyxieDevs</span></a>
+            <a href="https://www.facebook.com/profile.php?id=61597063451038" target="_blank" rel="noopener me"><strong>Facebook</strong><span>Pyxie Devs</span></a>
+          </div>
+        </article>
+        <article class="social-group social-group--br">
+          <h3 data-i18n="socials.br">Pyxie Brasil · comunidade (PT-BR)</h3>
+          <div class="social-links">
+            <a href="https://www.instagram.com/pyxiebrasil/" target="_blank" rel="noopener me"><strong>Instagram</strong><span>@pyxiebrasil</span></a>
+            <a href="https://www.tiktok.com/@pyxiebr" target="_blank" rel="noopener me"><strong>TikTok</strong><span>@pyxiebr</span></a>
+            <a href="https://www.youtube.com/@PyxieBr" target="_blank" rel="noopener me"><strong>YouTube</strong><span>@PyxieBr</span></a>
+            <a href="https://www.facebook.com/profile.php?id=61597104699310" target="_blank" rel="noopener me"><strong>Facebook</strong><span>Pyxie Brasil</span></a>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="wrap mascot-band reveal" aria-labelledby="mascotTitle">
