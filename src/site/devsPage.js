@@ -11,17 +11,18 @@ const DEFAULT_LANG = 'en';
 
 const COPY = {
   en: {
-    title: 'Pyxie Devs • Indie Roblox games: Moonlit Clearing Tarot & more',
-    description: 'Pyxie Devs is an indie Roblox development group. Moonlit Clearing Tarot is live now; Grow a Shroom Arena and Sanctum Obscura are in development. Follow @pyxiedevs everywhere.',
+    title: 'Pyxie Devs — Indie Roblox Studio | Moonlit Clearing Tarot',
+    description: 'Pyxie Devs is an indie Roblox studio. Play Moonlit Clearing Tarot now; Grow a Shroom Arena and Sanctum Obscura are in development. Follow @pyxiedevs.',
     skip: 'Skip to content',
     navLabel: 'Main',
     navWhat: 'What we do',
     navGames: 'Games',
     navJoin: 'Join',
     navSocials: 'Socials',
+    navFaq: 'FAQ',
     langLabel: 'Language',
     eyebrow: '▶ Roblox game studio',
-    h1: 'We build Roblox games, <em>together</em>.',
+    h1: 'Pyxie Devs builds Roblox games, <em>together</em>.',
     lead: 'Pyxie Devs is an indie Roblox development group. We make our own games, share what we learn along the way and playtest everything with our community on Discord. Our first game, Moonlit Clearing Tarot, is live now.',
     roblox: 'Roblox group',
     discord: 'Join our Discord',
@@ -84,20 +85,40 @@ const COPY = {
     mascotTitle: 'Meet Pyxie',
     mascotText: 'Pyxie is our official mascot. She lives on our Discord, shows up in our games and pretends she isn\'t excited about every new update.',
     stickers: ['Pyxie smiling', 'Pyxie laughing', 'Pyxie annoyed', 'Pyxie celebrating a victory'],
+    heroPlay: 'Play Moonlit Clearing Tarot',
+    statsLabel: 'Pyxie Devs at a glance',
+    stats: [
+      ['1', 'game live now'],
+      ['2', 'games in development'],
+      ['3', 'languages: EN · ES · PT'],
+      ['16+', 'Moonlit audience'],
+    ],
+    catalogLabel: 'Game catalog',
+    catalogJump: 'Jump to',
+    faqTitle: 'Questions, answered',
+    faqLead: 'What is live, what is still cooking, and how to playtest with us.',
+    faqs: [
+      ['What can I play today?', 'Moonlit Clearing Tarot is live on Roblox for ages 16+. Draw a free daily three-card tarot reading, collect all 22 Major Arcana and hang out with up to 15 players in a cozy moonlit clearing.'],
+      ['Is the daily tarot reading free?', 'Yes — the reading is always free, with no paid luck. You earn petals just by playing and unlock cozy cosmetics along the way.'],
+      ['When does Grow a Shroom Arena launch?', 'There is no release date yet. It is in private development and testing, so there is no public link for now. Playtest calls land on our Discord first.'],
+      ['What is Sanctum Obscura?', 'Our horror roguelike in alpha: an open world on Roblox with deck-building combat, isometric exploration on the surface and first-person dungeons below. The trailer on this page shows where it is heading.'],
+      ['How do I join playtests or the team?', 'Join our Discord and follow @pyxiedevs on socials. Scripters, builders, artists, animators and players who love breaking builds on purpose are all welcome.'],
+    ],
     footer: 'Pyxie Devs is an independent group and is not affiliated with Roblox Corporation.',
   },
   es: {
-    title: 'Pyxie Devs • Juegos indie en Roblox: Moonlit Clearing Tarot y más',
-    description: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Moonlit Clearing Tarot ya está disponible; Grow a Shroom Arena y Sanctum Obscura están en desarrollo. Sigue a @pyxiedevs en todas partes.',
+    title: 'Pyxie Devs — Estudio indie en Roblox | Moonlit Clearing Tarot',
+    description: 'Pyxie Devs es un estudio indie en Roblox. Juega Moonlit Clearing Tarot ya; Grow a Shroom Arena y Sanctum Obscura están en desarrollo. Sigue a @pyxiedevs.',
     skip: 'Saltar al contenido',
     navLabel: 'Principal',
     navWhat: 'Qué hacemos',
     navGames: 'Juegos',
     navJoin: 'Únete',
     navSocials: 'Redes',
+    navFaq: 'Preguntas',
     langLabel: 'Idioma',
     eyebrow: '▶ Estudio de juegos en Roblox',
-    h1: 'Hacemos juegos en Roblox, <em>juntos</em>.',
+    h1: 'Pyxie Devs hace juegos en Roblox, <em>juntos</em>.',
     lead: 'Pyxie Devs es un grupo indie de desarrollo en Roblox. Creamos nuestros propios juegos, compartimos lo que aprendemos en el camino y probamos todo con nuestra comunidad en Discord. Nuestro primer juego, Moonlit Clearing Tarot, ya está disponible.',
     roblox: 'Grupo en Roblox',
     discord: 'Entra a nuestro Discord',
@@ -160,20 +181,40 @@ const COPY = {
     mascotTitle: 'Conoce a Pyxie',
     mascotText: 'Pyxie es nuestra mascota oficial. Vive en nuestro Discord, aparece en nuestros juegos y finge que no le emociona cada actualización nueva.',
     stickers: ['Pyxie sonriendo', 'Pyxie riendo', 'Pyxie enojada', 'Pyxie celebrando una victoria'],
+    heroPlay: 'Jugar Moonlit Clearing Tarot',
+    statsLabel: 'Pyxie Devs de un vistazo',
+    stats: [
+      ['1', 'juego disponible'],
+      ['2', 'juegos en desarrollo'],
+      ['3', 'idiomas: EN · ES · PT'],
+      ['16+', 'público de Moonlit'],
+    ],
+    catalogLabel: 'Catálogo de juegos',
+    catalogJump: 'Ir a',
+    faqTitle: 'Preguntas, respondidas',
+    faqLead: 'Qué está disponible, qué sigue en el horno y cómo probar con nosotros.',
+    faqs: [
+      ['¿Qué puedo jugar hoy?', 'Moonlit Clearing Tarot ya está disponible en Roblox para mayores de 16 años. Haz tu lectura de tarot diaria gratis de tres cartas, colecciona los 22 Arcanos Mayores y pasa el rato con hasta 15 jugadores en un claro acogedor bajo la luna.'],
+      ['¿La lectura diaria de tarot es gratis?', 'Sí: la lectura siempre es gratis, sin suerte pagada. Ganas pétalos solo por jugar y desbloqueas cosméticos acogedores en el camino.'],
+      ['¿Cuándo sale Grow a Shroom Arena?', 'Aún no hay fecha de lanzamiento. Está en desarrollo y pruebas privadas, así que por ahora no hay enlace público. Las convocatorias de prueba llegan primero a nuestro Discord.'],
+      ['¿Qué es Sanctum Obscura?', 'Nuestro roguelike de terror en alpha: un mundo abierto en Roblox con combate de construcción de mazos, exploración isométrica en la superficie y mazmorras en primera persona. El tráiler de esta página muestra hacia dónde va.'],
+      ['¿Cómo me uno a las pruebas o al equipo?', 'Entra a nuestro Discord y sigue a @pyxiedevs en redes. Scripters, builders, artistas, animadores y jugadores a los que les encanta romper versiones a propósito son bienvenidos.'],
+    ],
     footer: 'Pyxie Devs es un grupo independiente y no está afiliado a Roblox Corporation.',
   },
   pt: {
-    title: 'Pyxie Devs: Jogos Indie no Roblox — Moonlit Clearing Tarot e mais',
-    description: 'Conheça a Pyxie Devs: Moonlit Clearing Tarot já está no ar no Roblox; Grow a Shroom Arena e Sanctum Obscura estão em desenvolvimento. Siga @pyxiedevs em tudo.',
+    title: 'Pyxie Devs — Estúdio indie no Roblox | Moonlit Clearing Tarot',
+    description: 'A Pyxie Devs é um estúdio indie no Roblox. Jogue Moonlit Clearing Tarot agora; Grow a Shroom Arena e Sanctum Obscura estão em desenvolvimento.',
     skip: 'Pular para o conteúdo',
     navLabel: 'Principal',
     navWhat: 'O que fazemos',
     navGames: 'Jogos',
     navJoin: 'Participar',
     navSocials: 'Redes',
+    navFaq: 'Perguntas',
     langLabel: 'Idioma',
     eyebrow: '▶ Estúdio de jogos no Roblox',
-    h1: 'Fazemos jogos no Roblox, <em>juntos</em>.',
+    h1: 'A Pyxie Devs faz jogos no Roblox, <em>juntos</em>.',
     lead: 'A Pyxie Devs é um grupo indie de desenvolvimento no Roblox. Criamos nossos próprios jogos, dividimos o que aprendemos no caminho e testamos tudo com a nossa comunidade no Discord. Nosso primeiro jogo, Moonlit Clearing Tarot, já está no ar.',
     roblox: 'Grupo no Roblox',
     discord: 'Entrar no nosso Discord',
@@ -236,6 +277,25 @@ const COPY = {
     mascotTitle: 'Conheça a Pyxie',
     mascotText: 'A Pyxie é a nossa mascote oficial. Ela mora no nosso Discord, aparece nos nossos jogos e finge que não fica animada com cada atualização nova.',
     stickers: ['Pyxie sorrindo', 'Pyxie rindo', 'Pyxie emburrada', 'Pyxie comemorando uma vitória'],
+    heroPlay: 'Jogar Moonlit Clearing Tarot',
+    statsLabel: 'A Pyxie Devs num relance',
+    stats: [
+      ['1', 'jogo no ar'],
+      ['2', 'jogos em desenvolvimento'],
+      ['3', 'idiomas: EN · ES · PT'],
+      ['16+', 'público do Moonlit'],
+    ],
+    catalogLabel: 'Catálogo de jogos',
+    catalogJump: 'Ir para',
+    faqTitle: 'Perguntas, respondidas',
+    faqLead: 'O que já está no ar, o que ainda está no forno e como testar com a gente.',
+    faqs: [
+      ['O que já dá para jogar hoje?', 'Moonlit Clearing Tarot já está no ar no Roblox para maiores de 16 anos. Faça sua tiragem diária de tarô grátis com três cartas, colecione os 22 Arcanos Maiores e fique de boa com até 15 jogadores numa clareira aconchegante sob a lua.'],
+      ['A tiragem diária de tarô é grátis?', 'Sim: a tiragem é sempre grátis, sem sorte paga. Você ganha pétalas só jogando e desbloqueia cosméticos aconchegantes no caminho.'],
+      ['Quando o Grow a Shroom Arena lança?', 'Ainda não tem data de lançamento. Ele está em desenvolvimento e testes privados, então por enquanto não há link público. As chamadas de teste chegam primeiro no nosso Discord.'],
+      ['O que é Sanctum Obscura?', 'Nosso roguelike de terror em alpha: mundo aberto no Roblox com combate de deck-builder, exploração isométrica na superfície e masmorras em primeira pessoa. O trailer nesta página mostra para onde ele está indo.'],
+      ['Como participo dos testes ou da equipe?', 'Entre no nosso Discord e siga @pyxiedevs nas redes. Scripters, builders, artistas, animadores e jogadores que adoram quebrar build de propósito são bem-vindos.'],
+    ],
     footer: 'A Pyxie Devs é um grupo independente e não tem vínculo com a Roblox Corporation.',
   },
 };
@@ -351,7 +411,7 @@ function renderProject(c) {
   const tags = c.projectTags.map((t) => `<li>${escapeHtml(t)}</li>`).join('');
 
   return `
-      <article class="project reveal" aria-labelledby="sanctumTitle">
+      <article class="project reveal" id="sanctum" aria-labelledby="sanctumTitle">
         <div class="project-media">
           <div class="player" data-player>
             <span class="player-badge" aria-hidden="true">${escapeHtml(c.trailerBadge)}</span>
@@ -408,7 +468,7 @@ function renderGame(c, game, copy) {
       + `<div class="game-gallery" role="group" aria-label="${escapeHtml(copy.galleryLabel)}">${game.gallery.map((g, i) => `<img class="${i === 0 ? 'game-gallery-wide' : ''}" src="/assets/devs/grow/${g}.webp" width="${i === 0 ? 640 : 256}" height="${i === 0 ? 360 : 256}" alt="${escapeHtml(copy.galleryNames[i] || copy.galleryLabel)}" loading="lazy" />`).join('')}</div>`
     : '';
   return `
-      <article class="project project--${copy.modifier} reveal" aria-labelledby="${copy.titleId}">
+      <article class="project project--${copy.modifier} reveal" id="${copy.modifier}" aria-labelledby="${copy.titleId}">
         <div class="project-media">${renderPlayer(c, game.name, game.trailer, copy.badge)}
           ${gallery}
         </div>
@@ -440,6 +500,38 @@ function renderGames(c) {
   return `${moonlit}${grow}${renderProject(c)}`;
 }
 
+// Catálogo escaneável: status honesto de cada jogo e salto direto para a seção dele.
+function renderCatalog(c) {
+  const items = [
+    { id: 'moonlit', name: MOONLIT.name, status: c.moonlitStatus, tags: c.moonlitTags, img: MOONLIT.icon, alt: c.moonlitIconAlt },
+    { id: 'grow', name: GROW.name, status: c.growStatus, tags: c.growTags, img: GROW.icon, alt: c.growIconAlt },
+    { id: 'sanctum', name: SANCTUM.name, status: c.projectStatus, tags: c.projectTags, img: SANCTUM.trailers[0].poster, alt: (c.trailers.rocklings || [SANCTUM.name])[0] },
+  ];
+  return `<nav class="catalog" aria-label="${escapeHtml(c.catalogLabel)}">${items.map((g) => `
+        <a class="catalog-card catalog-card--${g.id}" href="#${g.id}" aria-label="${escapeHtml(`${c.catalogJump} ${g.name}`)}">
+          <img src="${g.img}" width="256" height="256" alt="${escapeHtml(g.alt)}" loading="lazy" />
+          <span class="catalog-text"><strong>${escapeHtml(g.name)}</strong>
+          <span class="catalog-status">${escapeHtml(g.status)}</span>
+          <span class="catalog-tags">${g.tags.slice(0, 3).map(escapeHtml).join(' · ')}</span></span>
+          <span class="catalog-arrow" aria-hidden="true">↓</span>
+        </a>`).join('')}
+      </nav>`;
+}
+
+function renderStats(c) {
+  return `<section class="wrap stats reveal" aria-label="${escapeHtml(c.statsLabel)}">
+      <ul>${c.stats.map(([value, label]) => `<li><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></li>`).join('')}</ul>
+    </section>`;
+}
+
+function renderFaq(c) {
+  return c.faqs.map(([q, a]) => `
+        <details class="faq-item reveal">
+          <summary>${escapeHtml(q)}</summary>
+          <p>${escapeHtml(a)}</p>
+        </details>`).join('');
+}
+
 function gameJsonLd(c, lang, game, copy) {
   const trailer = game.trailer;
   return {
@@ -451,7 +543,12 @@ function gameJsonLd(c, lang, game, copy) {
     description: `${copy.summary} ${copy.scope}`,
     genre: copy.tags,
     gamePlatform: 'Roblox',
+    applicationCategory: 'Game',
+    ...(copy.datePublished ? { datePublished: copy.datePublished } : {}),
+    ...(copy.maxPlayers ? { numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: copy.maxPlayers } } : {}),
+    ...(copy.minAge ? { audience: { '@type': 'PeopleAudience', suggestedMinAge: copy.minAge } } : {}),
     author: { '@id': `${SITE_ORIGIN}/devs#org` },
+    publisher: { '@id': `${SITE_ORIGIN}/devs#org` },
     image: `${SITE_ORIGIN}${game.coverJpg}`,
     trailer: {
       '@type': 'VideoObject',
@@ -543,6 +640,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
     return `<a class="btn ${cls}" aria-disabled="true" role="link">${escapeHtml(label)} <span class="soon">${escapeHtml(c.soon)}</span></a>`;
   };
   const ctas = `${button('roblox', 'btn--violet', c.roblox)}\n          ${button('discord', 'btn--ghost', c.discord)}`;
+  const heroCtas = `<a class="btn btn--pink" href="${MOONLIT.url}" target="_blank" rel="noopener">${escapeHtml(c.heroPlay)}</a>\n          ${button('discord', 'btn--ghost', c.discord)}`;
 
   const alternates = Object.entries(LANGS)
     .map(([, v]) => `<link rel="alternate" hreflang="${v.hreflang}" href="${SITE_ORIGIN}${v.path}" />`)
@@ -553,7 +651,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
     .map(([, v]) => `<meta property="og:locale:alternate" content="${v.locale}" />`)
     .join('\n  ');
   const langSwitch = Object.entries(LANGS)
-    .map(([k, v]) => `<a href="${v.path}" hreflang="${v.hreflang}" lang="${v.htmlLang}" title="${v.name}" aria-current="${k === L}">${v.label}</a>`)
+    .map(([k, v]) => `<a href="${v.path}" hreflang="${v.hreflang}" lang="${v.htmlLang}" title="${v.name}" ${k === L ? ' aria-current="page"' : ''}>${v.label}</a>`)
     .join('');
 
   const cards = c.cards
@@ -581,9 +679,39 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
         logo: `${SITE_ORIGIN}/assets/brand/pyxie-devs-logo.png?v=4`,
         description: c.description,
         knowsAbout: ['Roblox', 'Luau', 'Game development'],
-        sameAs: SOCIALS.map(([, , url]) => url),
+        sameAs: [...SOCIALS.map(([, , url]) => url), links.roblox, links.discord].filter(Boolean),
       },
-      gameJsonLd(c, L, MOONLIT, { titleId: 'moonlitTitle', summary: c.moonlitSummary, scope: c.moonlitScope, tags: c.moonlitTags }),
+      {
+        '@type': 'WebPage',
+        '@id': `${canonical}#webpage`,
+        url: canonical,
+        name: c.title,
+        description: c.description,
+        inLanguage: meta.htmlLang,
+        isPartOf: { '@type': 'WebSite', name: 'Pyxie Devs', url: urlFor(DEFAULT_LANG) },
+        about: { '@id': `${SITE_ORIGIN}/devs#org` },
+        primaryImageOfPage: `${SITE_ORIGIN}/assets/brand/og-devs.png?v=4`,
+      },
+      {
+        '@type': 'ItemList',
+        name: c.catalogLabel,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, item: { '@id': `${SITE_ORIGIN}/devs#moonlit` } },
+          { '@type': 'ListItem', position: 2, item: { '@id': `${SITE_ORIGIN}/devs#grow` } },
+          { '@type': 'ListItem', position: 3, item: { '@id': `${SITE_ORIGIN}/devs#sanctum-obscura` } },
+        ],
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${canonical}#faq`,
+        inLanguage: meta.htmlLang,
+        mainEntity: c.faqs.map(([q, a]) => ({
+          '@type': 'Question',
+          name: q,
+          acceptedAnswer: { '@type': 'Answer', text: a },
+        })),
+      },
+      gameJsonLd(c, L, MOONLIT, { titleId: 'moonlitTitle', summary: c.moonlitSummary, scope: c.moonlitScope, tags: c.moonlitTags, datePublished: '2026-12-18', maxPlayers: 15, minAge: 16 }),
       gameJsonLd(c, L, GROW, { titleId: 'growTitle', summary: c.growSummary, scope: c.growScope, tags: c.growTags }),
       projectJsonLd(c, L),
     ],
@@ -611,6 +739,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="${escapeHtml(c.logoAlt)}" />
+  <meta property="og:image:type" content="image/png" />
   <meta property="og:site_name" content="Pyxie Devs" />
   <meta property="og:locale" content="${meta.locale}" />
   ${ogAlternates}
@@ -618,6 +747,8 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
   <meta name="twitter:title" content="${escapeHtml(c.title)}" />
   <meta name="twitter:description" content="${escapeHtml(c.description)}" />
   <meta name="twitter:image" content="${SITE_ORIGIN}/assets/brand/og-devs.png?v=4" />
+  <meta name="twitter:image:alt" content="${escapeHtml(c.logoAlt)}" />
+  <meta name="author" content="Pyxie Devs" />
   <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
   <link rel="icon" type="image/png" href="/assets/brand/pyxie-devs-icon.png?v=3" />
   <link rel="preload" as="image" href="/assets/brand/pyxie-hero.webp" type="image/webp" />
@@ -716,6 +847,32 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
     .meet .stickers { margin-top: 1.25rem; justify-content: flex-start; }
     .meet .pixel { width: 150px; image-rendering: pixelated; }
     @media (max-width: 700px) { .meet { grid-template-columns: 1fr; text-align: center; } .meet .pixel { margin-inline: auto; grid-row: 1; } .meet .stickers { justify-content: center; } .meet p { margin-inline: auto; } }
+    .stats { margin-top: 1rem; }
+    .stats ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; list-style: none; padding: 0; margin: 0; }
+    .stats li { display: grid; gap: .2rem; padding: 1.1rem 1.25rem; background: #160d29; border: 2px solid #2d1d4f; border-left: 6px solid var(--pink); border-radius: 4px; box-shadow: 6px 6px 0 #05020a; }
+    .stats strong { font-family: var(--font-title); font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 900; color: #fff; text-shadow: 3px 3px 0 #2a1650; }
+    .stats span { color: var(--muted); font-family: var(--font-mono); font-size: .82rem; }
+    @media (max-width: 820px) { .stats ul { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 420px) { .stats ul { grid-template-columns: 1fr; } }
+    .catalog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.75rem; }
+    @media (max-width: 900px) { .catalog { grid-template-columns: 1fr; } }
+    .catalog-card { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.1rem; background: #160d29; border: 2px solid #2d1d4f; border-radius: 4px; box-shadow: 6px 6px 0 #05020a; color: #fff; text-decoration: none; transition: transform .15s, border-color .15s; }
+    .catalog-card:hover, .catalog-card:focus-visible { transform: translate(-2px, -2px); border-color: var(--pink); }
+    .catalog-card img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 12px; border: 2px solid #4c2c95; }
+    .catalog-card--grow img { border-color: #1f7a4d; }
+    .catalog-text { display: grid; gap: .2rem; min-width: 0; }
+    .catalog-text strong { font-family: var(--font-title); font-size: 1.05rem; font-weight: 800; }
+    .catalog-status { color: var(--pink-soft); font-family: var(--font-mono); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .catalog-card--grow .catalog-status { color: #7ee2a8; }
+    .catalog-card--sanctum .catalog-status { color: #e3c27a; }
+    .catalog-tags { color: var(--muted); font-size: .85rem; }
+    .catalog-arrow { margin-left: auto; color: var(--violet-soft); font-weight: 900; }
+    .faq-list { display: grid; gap: .8rem; margin-top: 1.75rem; }
+    .faq-item { background: #160d29; border: 2px solid #2d1d4f; border-radius: 4px; box-shadow: 6px 6px 0 #05020a; padding: 0 1.25rem; }
+    .faq-item summary { cursor: pointer; padding: 1.05rem 0; font-family: var(--font-title); font-weight: 800; color: #fff; }
+    .faq-item summary::marker { color: var(--pink); }
+    .faq-item p { color: var(--muted); padding-bottom: 1.15rem; max-width: 78ch; line-height: 1.65; }
+    @media (prefers-reduced-motion: reduce) { .catalog-card { transition: none; } }
   </style>
 </head>
 <body>
@@ -731,6 +888,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
         <a class="nav-link" href="#games">${escapeHtml(c.navGames)}</a>
         <a class="nav-link" href="#what">${escapeHtml(c.navWhat)}</a>
         <a class="nav-link" href="#socials">${escapeHtml(c.navSocials)}</a>
+        <a class="nav-link" href="#faq">${escapeHtml(c.navFaq)}</a>
         <a class="nav-link" href="#join">${escapeHtml(c.navJoin)}</a>
         <span class="lang-switch" role="group" aria-label="${escapeHtml(c.langLabel)}">${langSwitch}</span>
       </nav>
@@ -745,7 +903,7 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
         <h1>${c.h1}</h1>
         <p class="lead">${escapeHtml(c.lead)}</p>
         <div class="hero-actions">
-          ${ctas}
+          ${heroCtas}
         </div>
       </div>
       <figure class="mascot" style="margin:0">
@@ -757,9 +915,12 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
       </figure>
     </section>
 
+    ${renderStats(c)}
+
     <section class="wrap section" id="games" aria-labelledby="gamesTitle">
       <h2 id="gamesTitle">${escapeHtml(c.gamesTitle)}</h2>
-      <p class="sub">${escapeHtml(c.gamesLead)}</p>${renderGames(c)}
+      <p class="sub">${escapeHtml(c.gamesLead)}</p>
+      ${renderCatalog(c)}${renderGames(c)}
     </section>
 
     <section class="wrap section" id="what" aria-labelledby="whatTitle">
@@ -773,6 +934,13 @@ function renderDevsPage({ lang = DEFAULT_LANG, links = {} } = {}) {
       <h2 id="socialsTitle">${escapeHtml(c.socialsTitle)}</h2>
       <p class="sub">${escapeHtml(c.socialsLead)}</p>
       ${renderSocials(c, links, from)}
+    </section>
+
+    <section class="wrap section" id="faq" aria-labelledby="faqTitle">
+      <h2 id="faqTitle">${escapeHtml(c.faqTitle)}</h2>
+      <p class="sub">${escapeHtml(c.faqLead)}</p>
+      <div class="faq-list">${renderFaq(c)}
+      </div>
     </section>
 
     <section class="wrap section" id="join" aria-labelledby="joinTitle">

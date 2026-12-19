@@ -64,6 +64,21 @@ const renderer = require('../src/modules/hyperfokus/renderer');
     }
     assert.ok(!/pyxiebrasil|@pyxiebr[^a-z]|@PyxieBr[^a-z]/.test(html), `${lang}: redes BR fora da página EN dos Devs`);
     assert.ok((html.match(/class="social-icon /g) || []).length >= 4, `${lang}: ícones nas redes sociais`);
+    // Estrutura de estúdio: ação principal no hero, números honestos, catálogo e FAQ.
+    assert.ok(html.indexOf(COPY[lang].heroPlay) > -1 && html.indexOf(COPY[lang].heroPlay) < html.indexOf('id="games"'), `${lang}: hero leva direto para jogar o Moonlit`);
+    assert.ok(html.includes('class="wrap stats') && COPY[lang].stats.every(([, label]) => html.includes(label)), `${lang}: faixa de números do estúdio`);
+    for (const anchor of ['moonlit', 'grow', 'sanctum']) {
+      assert.ok(html.includes(`href="#${anchor}"`) && html.includes(`id="${anchor}"`), `${lang}: catálogo salta para #${anchor}`);
+    }
+    assert.equal((html.match(/<details class="faq-item/g) || []).length, COPY[lang].faqs.length, `${lang}: FAQ visível completo`);
+    const ld = JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/)[1]);
+    const faqLd = ld['@graph'].find((x) => x['@type'] === 'FAQPage');
+    assert.ok(faqLd && faqLd.mainEntity.length === COPY[lang].faqs.length, `${lang}: FAQPage espelha o FAQ visível`);
+    assert.ok(ld['@graph'].some((x) => x['@type'] === 'WebPage') && ld['@graph'].some((x) => x['@type'] === 'ItemList'), `${lang}: WebPage e catálogo no JSON-LD`);
+    assert.ok(COPY[lang].title.length <= 62 && COPY[lang].description.length <= 160, `${lang}: title/meta dentro do tamanho de snippet`);
+    assert.ok(html.includes('twitter:image:alt') && html.includes('og:image:type'), `${lang}: imagem social descrita`);
+    assert.ok(!html.includes('aria-current="false"'), `${lang}: aria-current só na página atual`);
+    assert.ok(!/roblox\.com\/games\/(?!71861662579688)/.test(html), `${lang}: nenhum link de place além do Moonlit público`);
     assert.equal((html.match(/badge-[a-z0-9-]+\.webp/g) || []).length, 8, `${lang}: 8 conquistas do Grow`);
     for (const asset of ['/assets/devs/moonlit/trailer.mp4', '/assets/devs/moonlit/cover.webp', '/assets/devs/moonlit/icon.webp', '/assets/devs/grow/teaser.mp4', '/assets/devs/grow/cover.webp', '/assets/devs/grow/icon.webp', '/assets/devs/grow/thumb.webp', '/assets/devs/grow/icon-square.webp', '/assets/devs/grow/badge-welcome.webp', '/assets/devs/grow/badge-shroom-collector.webp', '/assets/devs/grow/shroom-premium-auroracap.webp']) {
       assert.ok(html.includes(asset), `${lang}: mídia ${asset} na página`);
