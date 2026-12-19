@@ -15,11 +15,20 @@ function trackAttrs(post, origem) {
 
 const BASE_URL_DEFAULT = 'https://pyxie.com.br';
 
-// Overrides de snippet (Pulso Diário SEO 14/12/2026): título/meta para reviews em página 1 com CTR 0.
+// Overrides de snippet (Pulso Diário SEO): título/meta para reviews em página 1 com CTR baixo,
+// casando a pergunta que o GSC mostra ("é boa?") em vez do genérico "vale a pena?".
 const REVIEW_SEO_OVERRIDES = {
   'garrafa-termica-watersy-500ml-vale-a-pena': {
-    title: 'Garrafa Térmica Watersy 500ml Vale a Pena? Review | Pyxie',
-    description: 'A garrafa térmica Watersy 500ml da Shopee conserva mesmo a temperatura? Veja prós, contras, vedação real e link verificado nos Achadinhos da Pyxie.',
+    title: 'Garrafa Watersy 500ml É Boa? Teste Real na Shopee | Pyxie',
+    description: 'A garrafa térmica Watersy 500ml é boa e segura o gelo mesmo? Confira nossa avaliação sincera de vedação, prós, contras e link verificado na Shopee.',
+  },
+  'fone-bluetooth-inova-fon-12967-vale-a-pena': {
+    title: 'Fones Inova São Bons? Review FON-12967 na Shopee | Pyxie',
+    description: 'Quer saber se os fones de ouvido Inova são bons? Testamos o Bluetooth FON-12967 da Shopee: som, bateria, conforto, prós, contras e oferta verificada.',
+  },
+  'vela-led-eletronica-efeito-chama-vale-a-pena': {
+    title: 'Vela LED Efeito Chama da Shopee Vale a Pena? Review | Pyxie',
+    description: 'A vela LED eletrônica com efeito chama da Shopee parece real? Veja duração da bateria, segurança, prós, contras e oferta verificada na Pyxie.',
   },
 };
 

@@ -177,6 +177,9 @@ const ctrChecks = [
   ['pajem-de-ouros', 'en', 'Page of Pentacles: Love, Reversed (Rx) & Yes or No'],
   ['rainha-de-espadas', 'en', 'Queen of Swords: Upright, Reversed (Rx) & Yes/No'],
   ['rei-de-paus', 'en', 'King of Wands Reversed & Upright Tarot Card Meaning'],
+  ['os-namorados', 'pt', 'Os Namorados no Tarot: Amor, Invertida e Sim/Não | Pyxie'],
+  ['dois-de-copas', 'en', 'Two of Cups Tarot: Love, Reversed & Yes or No | Pyxie'],
+  ['cavaleiro-de-espadas', 'en', 'Knight of Swords Tarot: Love, Reversed & Yes/No | Pyxie'],
 ];
 for (const [slug, lang, expectedTitle] of ctrChecks) {
   const card = getCardBySlug(slug);

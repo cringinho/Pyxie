@@ -3,6 +3,16 @@ const { resolveLocalCoverUrl } = require('./imageCards');
 
 const SITE_URL = 'https://pyxie.com.br';
 
+// Overrides de snippet (Pulso Diário SEO): artigo em página 1 com CTR 0 ganha título/meta
+// com a intenção da busca, sem reescrever o artigo no banco. Só PT: o EN sem tradução
+// aponta canonical para o PT e não deve herdar título em português.
+const ARTICLE_SEO_OVERRIDES = {
+  'amizades-discord-vs-solidao-escola-comunidade-segura': {
+    title: 'Solidão Escolar e Amizades no Discord (TEA/TDAH) | Pyxie',
+    description: 'Como comunidades seguras no Discord ajudam jovens autistas e com TDAH a vencer a solidão escolar, fazer amigos reais e encontrar acolhimento no Hyperfokus.',
+  },
+};
+
 /**
  * Resolve a URL pública da imagem hero 16:9 (1200x675) de um artigo para Google Discover, RSS e cards.
  * Prioriza capas permanentes em /assets/hyperfokus/covers/, ignora URLs expiráveis do Discord CDN
@@ -94,8 +104,9 @@ function buildArticleSeo({ article, lang = 'pt' }) {
   // a URL /en/... aponta para o original em PT (sem duplicata no índice).
   const canonical = isEn && hasEnTranslation ? hreflangEn : ptUrl;
 
-  const title = article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
-  const description = article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
+  const override = !isEn ? ARTICLE_SEO_OVERRIDES[slug] : null;
+  const title = override?.title || article.seoTitle || `${article.title} • Pyxie Hyperfokus`;
+  const description = override?.description || article.metaDescription || (article.contentMarkdown || '').slice(0, 155).replace(/[#*`\n]/g, ' ').trim();
   const coverImage = `${SITE_URL}/api/hyperfokus/og/${article.id}`;
   const discoverImage = resolveArticleDiscoverUrl(article);
   const publishedIso = article.publishedAt ? new Date(article.publishedAt).toISOString() : new Date().toISOString();

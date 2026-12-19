@@ -98,11 +98,27 @@
   }
 
   function save(state) {
+    var wasGranted = choice === 'granted';
+    choice = state;
     try {
       localStorage.setItem(KEY, state);
     } catch (_) {}
     gtag('consent', 'update', signals(state));
     gtag('set', 'ads_data_redaction', state !== 'granted');
+    // O page_view da carga saiu com consentimento negado (ping sem cookie, fora dos
+    // relatórios padrão do GA4). Quem aceita no banner ganha o page_view de verdade
+    // uma única vez, já com a redação de slug sensível aplicada quando houver.
+    if (state === 'granted' && !wasGranted) {
+      if (redactedPath) {
+        gtag('event', 'page_view', {
+          page_location: window.location.origin + redactedPath,
+          page_path: redactedPath,
+          page_title: 'Hyperfokus | Pyxie',
+        });
+      } else {
+        gtag('event', 'page_view');
+      }
+    }
     window.adsbygoogle.requestNonPersonalizedAds = state === 'granted' ? 0 : 1;
     var el = document.getElementById('pyxie-consent');
     if (el) el.parentNode.removeChild(el);

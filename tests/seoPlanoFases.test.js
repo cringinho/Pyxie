@@ -86,6 +86,27 @@ const root = path.join(__dirname, '..');
     } finally {
       collections.setPostsProvider(null);
     }
+    // Snippets do Pulso SEO: review em página 1 usa a pergunta da busca no título/meta.
+    const { renderReviewPage } = require('../src/achadinhos/ssrRenderer');
+    const reviewFixture = (slug) => ({
+      id: 99, slug, name: 'Produto fixture', brand: 'Inova', category: 'Casa', categorySlug: 'casa',
+      seoTitle: 'Título genérico', metaDescription: 'Meta genérica.', editorialTitleH1: 'Produto fixture vale a pena?',
+      hookIntro: 'Intro.', verdict: 'Veredito.', whoShouldBuy: 'Quem precisa.', whoShouldSkip: 'Quem não precisa.',
+      pros: ['Pró'], cons: ['Contra'], faq: [], currentPrice: 29.9, originalPrice: 49.9, discountPercent: 40,
+      temperature: 10, tier: 'promo', coverPath: '/media/x.webp', ogPath: '', galleryPaths: [],
+      publishedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z',
+      technicalAnalysisMarkdown: '', video: null, priceDropBadge: false,
+    });
+    for (const [slug, expectedTitle] of [
+      ['fone-bluetooth-inova-fon-12967-vale-a-pena', 'Fones Inova São Bons? Review FON-12967 na Shopee | Pyxie'],
+      ['vela-led-eletronica-efeito-chama-vale-a-pena', 'Vela LED Efeito Chama da Shopee Vale a Pena? Review | Pyxie'],
+      ['garrafa-termica-watersy-500ml-vale-a-pena', 'Garrafa Watersy 500ml É Boa? Teste Real na Shopee | Pyxie'],
+    ]) {
+      const html = renderReviewPage({ post: reviewFixture(slug) });
+      assert.ok(html.includes(`<title>${expectedTitle}</title>`), `${slug}: título SEO do pulso`);
+      assert.ok(html.includes('/js/consent.js') && html.indexOf('/js/consent.js') < html.indexOf('gtag/js'), `${slug}: consent antes do GA4`);
+      assert.ok(html.includes('click_achadinho_shopee') || html.includes('achadinhos-track.js'), `${slug}: rastreio de clique Shopee presente`);
+    }
     console.log('  ✅ 2. Achadinhos: coleções PT/EN, bloco contextual com blacklist e rastreio GA4.');
   }
 

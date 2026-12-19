@@ -454,6 +454,18 @@ const bilingualSeo = seoEngine.buildArticleSeo({
   lang: 'en',
 });
 assert.equal(bilingualSeo.hreflangs.length, 3, 'Artigo com tradução EN deve emitir pt-BR, en e x-default');
+// Override de snippet do Pulso SEO: título/meta da intenção de busca só no PT.
+const friendsSeo = seoEngine.buildArticleSeo({
+  article: { ...sampleArt, slug: 'amizades-discord-vs-solidao-escola-comunidade-segura' },
+  lang: 'pt',
+});
+assert.equal(friendsSeo.title, 'Solidão Escolar e Amizades no Discord (TEA/TDAH) | Pyxie');
+assert.ok(friendsSeo.description.includes('solidão escolar'));
+const friendsSeoEn = seoEngine.buildArticleSeo({
+  article: { ...sampleArt, slug: 'amizades-discord-vs-solidao-escola-comunidade-segura' },
+  lang: 'en',
+});
+assert.notEqual(friendsSeoEn.title, friendsSeo.title, 'override PT não vaza para o EN');
 const graph = articleSeo.jsonLd['@graph'];
 const blogPosting = graph.find((g) => g['@type'] === 'BlogPosting');
 assert.ok(blogPosting, 'JSON-LD deve conter esquema BlogPosting');

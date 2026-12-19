@@ -83,6 +83,18 @@ const SEO_OVERRIDES = {
     title: 'King of Wands Reversed & Upright Tarot Card Meaning',
     description: "Uncover the King of Wands reversed and upright Tarot meaning: impulsiveness, bold leadership, love dynamics, and practical advice on Pyxie's guide.",
   },
+  'pt:os-namorados': {
+    title: 'Os Namorados no Tarot: Amor, Invertida e Sim/Não | Pyxie',
+    description: 'Veja o significado da carta Os Namorados no Tarot no amor, escolhas difíceis, posição invertida e leitura de Sim ou Não no guia interativo da Pyxie.',
+  },
+  'en:dois-de-copas': {
+    title: 'Two of Cups Tarot: Love, Reversed & Yes or No | Pyxie',
+    description: 'Discover the Two of Cups tarot meaning upright and reversed: love, soulmate connection, reconciliation, career partnerships, and Yes or No on Pyxie.',
+  },
+  'en:cavaleiro-de-espadas': {
+    title: 'Knight of Swords Tarot: Love, Reversed & Yes/No | Pyxie',
+    description: 'Explore the Knight of Swords tarot meaning upright and reversed: love feelings, fast action, impulsiveness, career ambition, and Yes or No on Pyxie.',
+  },
 };
 
 const COPY = {
