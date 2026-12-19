@@ -398,7 +398,7 @@ function renderGame(c, game, copy) {
     : '';
   const gallery = game.badges
     ? `<div class="game-badges">${game.badges.map((b, i) => `<img src="/assets/devs/grow/${b}.webp" width="160" height="160" alt="${escapeHtml(copy.badgeNames[i] || copy.badgesAlt)}" loading="lazy" />`).join('')}</div>`
-    : `<img class="game-cover" src="${game.cover}" width="1280" height="720" alt="${escapeHtml(copy.alt)}" loading="lazy" />`;
+    : '';
   return `
       <article class="project project--${copy.modifier} reveal" aria-labelledby="${copy.titleId}">
         <div class="project-media">${renderPlayer(c, game.name, game.trailer, copy.badge)}
