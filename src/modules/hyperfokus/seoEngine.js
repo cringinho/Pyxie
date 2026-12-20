@@ -249,10 +249,10 @@ function buildHomeSeo({ lang = 'pt', tag = null } = {}) {
   const canonical = isEn ? enUrlFor(ptUrl) : ptUrl;
   const title = tag
     ? (isEn ? `Hyperfokus: #${tag} • Pyxie Portal` : `Hiperfocos sobre #${tag} • Blog da Pyxie`)
-    : (isEn ? 'Pyxie Hyperfokus • Community Editorial Portal & Authentic Stories' : 'Pyxie Hyperfokus • Portal Editorial da Comunidade & Hiperfocos Autênticos');
+    : (isEn ? 'Hyperfokus: ADHD, Autism & Neurodivergent Guides | Pyxie' : 'Pyxie Hyperfokus • Portal Editorial da Comunidade & Hiperfocos Autênticos');
 
   const description = isEn
-    ? 'In-depth community dossiers, neurodivergent hyperfocus, and sharp cultural or technical essays from the Cringelândia Discord sanctuary.'
+    ? 'Explore Hyperfokus by Pyxie: practical guides, sensory tools, and glossary entries on ADHD, autism, masking, and flexible neurodivergent routines.'
     : 'Portal editorial de hiperfocos, dossiês culturais e artigos aprofundados da comunidade da Cringelândia e Pyxie.';
 
   const publisherOrg = {

@@ -805,6 +805,9 @@ self.addEventListener('notificationclick', function(event) {
       comparisons: post.comparisons || [],
       relatedPosts: db.getRelatedPosts(post, 3),
       microImpulsePosts: db.getMicroImpulsePosts(post.id, 4),
+      leaderPosts: ssrRenderer.LEADER_REVIEW_SLUGS.includes(post.slug)
+        ? ssrRenderer.LEADER_REVIEW_SLUGS.filter((s) => s !== post.slug).map((s) => db.getPostBySlug(s)).filter(Boolean)
+        : [],
     });
     res.setHeader('Content-Type', 'text/html; charset=UTF-8');
     res.setHeader('Cache-Control', 'public, max-age=300');

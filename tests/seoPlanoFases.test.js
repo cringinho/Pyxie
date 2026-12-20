@@ -101,12 +101,41 @@ const root = path.join(__dirname, '..');
       ['fone-bluetooth-inova-fon-12967-vale-a-pena', 'Fones Inova São Bons? Review FON-12967 na Shopee | Pyxie'],
       ['vela-led-eletronica-efeito-chama-vale-a-pena', 'Vela LED Efeito Chama da Shopee Vale a Pena? Review | Pyxie'],
       ['garrafa-termica-watersy-500ml-vale-a-pena', 'Garrafa Watersy 500ml É Boa? Teste Real na Shopee | Pyxie'],
+      ['choker-gotica-argola-corrente-vale-a-pena', 'Choker Gótica Argola e Corrente Vale a Pena? Review | Pyxie'],
     ]) {
       const html = renderReviewPage({ post: reviewFixture(slug) });
       assert.ok(html.includes(`<title>${expectedTitle}</title>`), `${slug}: título SEO do pulso`);
       assert.ok(html.includes('/js/consent.js') && html.indexOf('/js/consent.js') < html.indexOf('gtag/js'), `${slug}: consent antes do GA4`);
       assert.ok(html.includes('click_achadinho_shopee') || html.includes('achadinhos-track.js'), `${slug}: rastreio de clique Shopee presente`);
     }
+    // Malha cruzada dos líderes (Pulso 20/12): cada líder linka os outros dois.
+    const { LEADER_REVIEW_SLUGS } = require('../src/achadinhos/ssrRenderer');
+    assert.deepStrictEqual(LEADER_REVIEW_SLUGS, [
+      'fone-bluetooth-inova-fon-12967-vale-a-pena',
+      'garrafa-termica-watersy-500ml-vale-a-pena',
+      'caixa-de-som-inova-go-4-vale-a-pena',
+    ]);
+    const leaderFixture = (slug, id) => ({ ...reviewFixture(slug), id, editorialTitleH1: slug, category: 'Eletrônicos' });
+    const foneHtml = renderReviewPage({
+      post: leaderFixture(LEADER_REVIEW_SLUGS[0], 1),
+      leaderPosts: [leaderFixture(LEADER_REVIEW_SLUGS[1], 2), leaderFixture(LEADER_REVIEW_SLUGS[2], 3)],
+    });
+    assert.ok(foneHtml.includes('Veja também nos Achadinhos'), 'líder: card Veja também presente');
+    assert.ok(foneHtml.includes(`href="/achadinhos/${LEADER_REVIEW_SLUGS[1]}"`) && foneHtml.includes(`href="/achadinhos/${LEADER_REVIEW_SLUGS[2]}"`), 'líder: linka os outros dois');
+    const chokerHtml = renderReviewPage({ post: reviewFixture('choker-gotica-argola-corrente-vale-a-pena'), leaderPosts: [leaderFixture(LEADER_REVIEW_SLUGS[0], 1)] });
+    assert.ok(!chokerHtml.includes('Veja também nos Achadinhos'), 'não-líder: sem card da malha');
+
+    // Snippets do Pulso 20/12: /tarot PT, hub /en/hyperfokus e x-default da home.
+    const tarotHtml = fs.readFileSync(path.join(root, 'public/tarot.html'), 'utf8');
+    assert.ok(tarotHtml.includes('<title>Tirar Tarot Online Grátis: 78 Cartas e Significados | Pyxie</title>'), '/tarot: título do pulso');
+    assert.ok(tarotHtml.includes('content="Tire Tarot online grátis na Pyxie:'), '/tarot: meta do pulso');
+    const { buildHomeSeo } = require('../src/modules/hyperfokus/seoEngine');
+    const enHub = buildHomeSeo({ lang: 'en' });
+    assert.equal(enHub.title, 'Hyperfokus: ADHD, Autism & Neurodivergent Guides | Pyxie');
+    assert.ok(enHub.description.startsWith('Explore Hyperfokus by Pyxie:'), '/en/hyperfokus: meta do pulso');
+    const { getLocalizedHtml } = require('../src/utils/seoRenderer');
+    const homeHtml = getLocalizedHtml('index', 'pt', path.join(root, 'public'));
+    assert.ok(homeHtml.includes('hreflang="x-default" href="https://pyxie.com.br/"'), 'home: x-default aponta para /');
     console.log('  ✅ 2. Achadinhos: coleções PT/EN, bloco contextual com blacklist e rastreio GA4.');
   }
 

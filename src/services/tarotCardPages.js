@@ -32,8 +32,8 @@ const SEO_OVERRIDES = {
     description: "Strength Tarot card meaning (Arcana VIII): upright, reversed (Rx), Yes or No verdict, love, inner courage, and career advice in Pyxie's practical guide.",
   },
   'en:o-julgamento': {
-    title: 'Judgement Tarot Card Meaning (Arcana XX) | Pyxie',
-    description: "What does the Judgement Arcana mean in Tarot? Explore upright and reversed interpretations for love, career, and awakening with Pyxie's clear guide.",
+    title: 'Judgement Tarot Card: Reversed (Rx), Love & Yes/No | Pyxie',
+    description: "Explore the Judgement tarot card meaning upright and reversed (rx): awakening in love, second chances, career calling, and Yes or No on Pyxie.",
   },
   'en:pajem-de-ouros': {
     title: 'Page of Pentacles: Love, Reversed (Rx) & Yes or No',
@@ -68,8 +68,8 @@ const SEO_OVERRIDES = {
     description: "King of Pentacles Tarot meaning in love, reversed (Rx), and as a Yes or No card: stability, loyal love, and leadership. Quick answers in Pyxie's guide.",
   },
   'en:o-mago': {
-    title: 'The Magician: Love, Reversed (Rx) & Yes or No',
-    description: "The Magician Tarot card in love, reversed (Rx), and as a Yes or No answer: willpower, manifestation, and manipulation warnings. Quick answers from Pyxie.",
+    title: 'The Magician Tarot: Reversed (Rx), Love & Yes/No | Pyxie',
+    description: "Discover The Magician tarot meaning upright and reversed (rx): love feelings, manifestation, manipulation warnings, and Yes or No answers on Pyxie.",
   },
   'en:rainha-de-espadas': {
     title: 'Queen of Swords: Upright, Reversed (Rx) & Yes/No',

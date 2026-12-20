@@ -54,10 +54,10 @@ const SEO_CONFIG = {
     file: 'tarot.html',
     canonical: 'https://pyxie.com.br/tarot',
     pt: {
-      title: 'Tirar Carta de Tarot Online Grátis • Oráculo Mágico da Pyxie',
-      description: 'Tire sua Carta do Dia de Tarot online e grátis com a Pyxie. Conheça a mensagem dos 78 arcanos, receba um conselho e compartilhe seu destino.',
-      ogTitle: 'Tirar Carta de Tarot Online Grátis • Oráculo da Pyxie',
-      ogDesc: 'Tire sua carta do dia no Tarot dos 78 arcanos com conselhos místicos e interpretação mágica personalizada.',
+      title: 'Tirar Tarot Online Grátis: 78 Cartas e Significados | Pyxie',
+      description: 'Tire Tarot online grátis na Pyxie: leituras de amor, trabalho e Sim ou Não com as 78 cartas explicadas na posição normal e invertida, sem cadastro.',
+      ogTitle: 'Tirar Tarot Online Grátis: 78 Cartas e Significados | Pyxie',
+      ogDesc: 'Tire Tarot online grátis na Pyxie: leituras de amor, trabalho e Sim ou Não com as 78 cartas explicadas na posição normal e invertida, sem cadastro.',
       locale: 'pt_BR'
     },
     en: {

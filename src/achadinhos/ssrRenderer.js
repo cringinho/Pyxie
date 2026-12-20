@@ -26,11 +26,23 @@ const REVIEW_SEO_OVERRIDES = {
     title: 'Fones Inova São Bons? Review FON-12967 na Shopee | Pyxie',
     description: 'Quer saber se os fones de ouvido Inova são bons? Testamos o Bluetooth FON-12967 da Shopee: som, bateria, conforto, prós, contras e oferta verificada.',
   },
+  'choker-gotica-argola-corrente-vale-a-pena': {
+    title: 'Choker Gótica Argola e Corrente Vale a Pena? Review | Pyxie',
+    description: 'A choker gótica com argola e corrente da Shopee vale a pena? Veja acabamento, conforto, prós, contras e oferta verificada nos Achadinhos da Pyxie.',
+  },
   'vela-led-eletronica-efeito-chama-vale-a-pena': {
     title: 'Vela LED Efeito Chama da Shopee Vale a Pena? Review | Pyxie',
     description: 'A vela LED eletrônica com efeito chama da Shopee parece real? Veja duração da bateria, segurança, prós, contras e oferta verificada na Pyxie.',
   },
 };
+
+// Malha cruzada dos 3 reviews líderes de impressões (Pulso SEO 20/12/2026):
+// cada um linka os outros dois no card "Veja também nos Achadinhos".
+const LEADER_REVIEW_SLUGS = [
+  'fone-bluetooth-inova-fon-12967-vale-a-pena',
+  'garrafa-termica-watersy-500ml-vale-a-pena',
+  'caixa-de-som-inova-go-4-vale-a-pena',
+];
 
 function getBaseUrl() {
   return String(process.env.PUBLIC_BASE_URL || BASE_URL_DEFAULT).replace(/\/+$/, '');
@@ -1031,7 +1043,7 @@ function renderCategoryPage({ category, posts = [], categories = [], seasonalEve
   });
 }
 
-function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpulsePosts = [] }) {
+function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpulsePosts = [], leaderPosts = [] }) {
   const baseUrl = getBaseUrl();
   const canonicalUrl = `${baseUrl}/achadinhos/${post.slug}`;
   const seoOverride = REVIEW_SEO_OVERRIDES[post.slug];
@@ -1294,6 +1306,15 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       </section>
 
       ${
+        LEADER_REVIEW_SLUGS.includes(post.slug) && leaderPosts.filter((p) => p.slug !== post.slug).length > 0
+          ? `<section style="margin-top:2rem;">
+              <h2 class="article-h2">Veja também nos Achadinhos</h2>
+              <div class="ach-grid">${leaderPosts.filter((p) => p.slug !== post.slug).map(renderProductCard).join('')}</div>
+            </section>`
+          : ''
+      }
+
+      ${
         relatedPosts.length > 0
           ? `<section style="margin-top:2rem;">
               <h2 class="article-h2">Reviews relacionados em ${escapeHtml(post.category)}</h2>
@@ -1337,6 +1358,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
 }
 
 module.exports = {
+  LEADER_REVIEW_SLUGS,
   renderVitrinePage,
   renderCategoryPage,
   renderReviewPage,
