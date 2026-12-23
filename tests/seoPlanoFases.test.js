@@ -108,13 +108,25 @@ const root = path.join(__dirname, '..');
       assert.ok(html.includes('/js/consent.js') && html.indexOf('/js/consent.js') < html.indexOf('gtag/js'), `${slug}: consent antes do GA4`);
       assert.ok(html.includes('click_achadinho_shopee') || html.includes('achadinhos-track.js'), `${slug}: rastreio de clique Shopee presente`);
     }
-    // Malha cruzada dos líderes (Pulso 20/12): cada líder linka os outros dois.
+    // Malha cruzada dos líderes (Pulso 20/12, ampliada 23/12 com Tech Top 5):
+    // cada líder linka os demais, smartwatch/controle interligados com Inova.
     const { LEADER_REVIEW_SLUGS } = require('../src/achadinhos/ssrRenderer');
     assert.deepStrictEqual(LEADER_REVIEW_SLUGS, [
       'fone-bluetooth-inova-fon-12967-vale-a-pena',
       'garrafa-termica-watersy-500ml-vale-a-pena',
       'caixa-de-som-inova-go-4-vale-a-pena',
+      'smartwatch-x9-pro-45mm-vale-a-pena',
+      'controle-bluetooth-ipega-pg-9021-vale-a-pena',
     ]);
+    for (const [slug, expectedTitle] of [
+      ['smartwatch-x9-pro-45mm-vale-a-pena', 'Smartwatch X9 Pro 45mm É Bom? Review na Shopee | Pyxie'],
+      ['controle-bluetooth-ipega-pg-9021-vale-a-pena', 'Controle Ipega PG-9021 É Bom? Review Bluetooth | Pyxie'],
+    ]) {
+      const html = renderReviewPage({ post: reviewFixture(slug) });
+      assert.ok(html.includes(`<title>${expectedTitle}</title>`), `${slug}: título SEO do pulso 23/12`);
+      assert.ok(html.includes('Veredito em 10 segundos'), `${slug}: veredito acima da dobra`);
+      assert.ok(html.indexOf('Veredito em 10 segundos') < html.indexOf('<figure class="ach-cover-figure">'), `${slug}: veredito antes da capa`);
+    }
     const leaderFixture = (slug, id) => ({ ...reviewFixture(slug), id, editorialTitleH1: slug, category: 'Eletrônicos' });
     const foneHtml = renderReviewPage({
       post: leaderFixture(LEADER_REVIEW_SLUGS[0], 1),

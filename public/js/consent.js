@@ -61,6 +61,18 @@
     });
   }
 
+  // Referral spam (serpcraft.online): neutraliza o referrer antes de qualquer
+  // config do gtag/GTM para a sessão não nascer atribuída ao spam no GA4.
+  // O filtro definitivo (Admin GA4 > Fluxos de dados > Referências indesejadas)
+  // continua sendo configuração da conta, feita pelo dono logado.
+  try {
+    var refHost = document.referrer ? new URL(document.referrer).hostname : '';
+    if (refHost === 'serpcraft.online' || refHost.endsWith('.serpcraft.online')) {
+      gtag('set', { page_referrer: window.location.origin + '/' });
+      window.dataLayer.push({ event: 'pyxie_referral_spam_filtered', spam_host: refHost });
+    }
+  } catch (_) {}
+
   var choice = readChoice();
   var initial = signals(choice === 'granted' ? 'granted' : 'denied');
   initial.functionality_storage = 'granted';

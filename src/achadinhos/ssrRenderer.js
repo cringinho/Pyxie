@@ -34,14 +34,27 @@ const REVIEW_SEO_OVERRIDES = {
     title: 'Vela LED Efeito Chama da Shopee Vale a Pena? Review | Pyxie',
     description: 'A vela LED eletrônica com efeito chama da Shopee parece real? Veja duração da bateria, segurança, prós, contras e oferta verificada na Pyxie.',
   },
+  // Pulso SEO 23/12/2026: Tech estreou no Top 5 (smartwatch pos. 5,0; controle pos. 4,25).
+  'smartwatch-x9-pro-45mm-vale-a-pena': {
+    title: 'Smartwatch X9 Pro 45mm É Bom? Review na Shopee | Pyxie',
+    description: 'O smartwatch X9 Pro 45mm é bom mesmo? Nota 4,8 e 50 mil+ vendidos na Shopee: veja bateria, queixas reais e o GPS e NFC que faltam na descrição.',
+  },
+  'controle-bluetooth-ipega-pg-9021-vale-a-pena': {
+    title: 'Controle Ipega PG-9021 É Bom? Review Bluetooth | Pyxie',
+    description: 'O controle Bluetooth Ipega PG-9021 é bom para celular e PC? Nota 4,8 em loja oficial na Shopee: ficha, queixas, comparativo e oferta verificada.',
+  },
 };
 
-// Malha cruzada dos 3 reviews líderes de impressões (Pulso SEO 20/12/2026):
-// cada um linka os outros dois no card "Veja também nos Achadinhos".
+// Malha cruzada dos reviews líderes de impressões (Pulso SEO 20/12/2026, ampliada
+// em 23/12/2026 com os Tech que estrearam no Top 5): cada um linka os demais no
+// card "Veja também nos Achadinhos" — smartwatch e controle interligados com
+// fone Inova e caixa de som Inova Go 4.
 const LEADER_REVIEW_SLUGS = [
   'fone-bluetooth-inova-fon-12967-vale-a-pena',
   'garrafa-termica-watersy-500ml-vale-a-pena',
   'caixa-de-som-inova-go-4-vale-a-pena',
+  'smartwatch-x9-pro-45mm-vale-a-pena',
+  'controle-bluetooth-ipega-pg-9021-vale-a-pena',
 ];
 
 function getBaseUrl() {
@@ -1205,6 +1218,16 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
         </div>
       </header>
 
+      ${
+        post.verdict
+          ? `<section class="ach-verdict-box" aria-label="Veredito em 10 segundos">
+              <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito em 10 segundos</strong>
+              <p style="color:#E2E8F0;font-size:0.94rem;">${escapeHtml(post.verdict)}</p>
+              <p style="color:#94A3B8;font-size:0.85rem;margin-top:0.35rem;">${escapeHtml(formatPriceBr(post.currentPrice))} na Shopee${post.pros?.[0] ? ` • Ponto forte: ${escapeHtml(post.pros[0])}` : ''}${post.cons?.[0] ? ` • Atenção: ${escapeHtml(post.cons[0])}` : ''}</p>
+            </section>`
+          : ''
+      }
+
       <div class="ach-share-toolbar" aria-label="Ações da comunidade e compartilhamento">
         <div class="ach-thermo" aria-label="Votar na promoção">
           <button type="button" class="ach-vote-btn" data-vote-post="${post.id}" data-vote-type="hot">Esquentar +1</button>
@@ -1246,15 +1269,6 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
         </div>
         <a href="${escapeHtml(goUrl)}" target="_blank" rel="sponsored nofollow noopener" ${trackAttrs(post, 'review')} class="ach-btn-primary">Conferir preço atual na Shopee</a>
       </section>
-
-      ${
-        post.verdict
-          ? `<section class="ach-verdict-box" aria-label="Veredito rápido">
-              <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito rápido</strong>
-              <p style="color:#E2E8F0;font-size:0.94rem;">${escapeHtml(post.verdict)}</p>
-            </section>`
-          : ''
-      }
 
       <section class="ach-pros-cons">
         <div class="ach-box-pro">
