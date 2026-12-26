@@ -70,7 +70,13 @@ function editorialScore(post) {
   const pros = (post.pros || []).length;
   const cons = (post.cons || []).length;
   if (!pros && !cons) return null;
-  const raw = 3.6 + 0.25 * (pros - cons);
+  // Balanço ponderado: proporção de prós no total publicado (não só a
+  // diferença) + custo-benefício pelo desconto real, com teto de 60% para
+  // desconto inflado de vitrine não virar nota. Sinais só do que a própria
+  // página publica; nota de compradores nunca entra na nossa nota.
+  const ratio = pros / (pros + cons);
+  const discount = Math.min(60, Math.max(0, Number(post.discountPercent || 0)));
+  const raw = 3.5 + 0.6 * ratio + 0.3 * (discount / 60);
   return Math.round(Math.min(4.9, Math.max(3.0, raw)) * 10) / 10;
 }
 
@@ -85,10 +91,21 @@ function enrichDescription(post, description) {
   const price = Number(post.currentPrice || 0);
   if (!desc || price <= 0 || /R\$\s?\d/.test(desc)) return desc;
   const discount = Math.round(Number(post.discountPercent || 0));
-  const hook = ` Por ${formatPriceBr(price)} na Shopee${discount >= 20 ? ` (-${discount}%)` : ''}: pros, contras e veredito.`;
+  // Desconto acima de 60% vem do preço "de" da vitrine e pode parecer
+  // inflado: omite o % (nunca exibe % limitado/falso), mantém só o preço.
+  const showDiscount = discount >= 20 && discount <= 60;
+  const hook = ` Por ${formatPriceBr(price)} na Shopee${showDiscount ? ` (-${discount}%)` : ''}: prós, contras e veredito.`;
   if (desc.length + hook.length <= 165) return desc.replace(/[.\s]+$/, '.') + hook;
   const room = 165 - hook.length;
-  const cut = desc.slice(0, room).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
+  // Corta na última frase completa que couber; sem frase completa, corta
+  // em palavra inteira sem deixar conector pendurado ("queixas reais e.").
+  const sentences = desc.slice(0, room).match(/[^.!?]+[.!?]+/g) || [];
+  const whole = sentences.join('').trim();
+  if (whole.length >= 60) return whole.replace(/[.\s]+$/, '.') + hook;
+  const cut = desc.slice(0, room)
+    .replace(/\s+\S*$/, '')
+    .replace(/\s+(e|ou|de|da|do|com|para|que|em|no|na)$/i, '')
+    .replace(/[.,;:\s]+$/, '');
   return `${cut}.${hook}`;
 }
 
@@ -1270,7 +1287,7 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
               <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito em 10 segundos${score ? ` — Nota da Pyxie: ${String(score.toFixed(1)).replace('.', ',')}/5` : ''}</strong>
               <p style="color:#E2E8F0;font-size:0.94rem;">${escapeHtml(post.verdict)}</p>
               <p style="color:#94A3B8;font-size:0.85rem;margin-top:0.35rem;">${escapeHtml(formatPriceBr(post.currentPrice))} na Shopee${post.pros?.[0] ? ` • Ponto forte: ${escapeHtml(post.pros[0])}` : ''}${post.cons?.[0] ? ` • Atenção: ${escapeHtml(post.cons[0])}` : ''}</p>
-              ${score ? '<p style="color:#94A3B8;font-size:0.8rem;margin-top:0.35rem;">Nota editorial da Pyxie a partir do balanço de prós e contras desta análise — não é a nota dos compradores na Shopee.</p>' : ''}
+              ${score ? '<p style="color:#94A3B8;font-size:0.8rem;margin-top:0.35rem;">Nota editorial da Pyxie a partir do balanço de prós e contras e do custo-benefício desta análise — não é a nota dos compradores na Shopee.</p>' : ''}
             </section>`
           : ''
       }
@@ -1420,6 +1437,8 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
 
 module.exports = {
   LEADER_REVIEW_SLUGS,
+  editorialScore,
+  enrichDescription,
   renderVitrinePage,
   renderCategoryPage,
   renderReviewPage,

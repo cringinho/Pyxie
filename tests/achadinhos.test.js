@@ -300,6 +300,30 @@ let server = null;
     assert.ok(html1.includes('"positiveNotes"') && html1.includes('"negativeNotes"'), 'Schema Review oficial com positiveNotes/negativeNotes');
     assert.ok(html1.includes('"reviewRating"') && html1.includes('Nota da Pyxie:'), 'Nota editorial visivel e reviewRating no schema (estrela no Google)');
     assert.ok(/<meta name="description" content="[^"]*R\$ \d/.test(html1), 'Meta description com gancho de preco do portal');
+
+    // Auditoria 25/12: acento no gancho, desconto >60% omitido (nunca % falso),
+    // preco entra mesmo com outro numero na meta, nota diferencia por sinais reais.
+    const { editorialScore, enrichDescription } = require('../src/achadinhos/ssrRenderer');
+    const hookInflado = enrichDescription(
+      { currentPrice: 29.89, discountPercent: 73 },
+      'A garrafa é boa e segura o gelo mesmo? Confira nossa avaliação sincera de vedação, prós, contras e link verificado na Shopee.'
+    );
+    assert.ok(hookInflado.includes('prós, contras e veredito'), 'Gancho da meta com acento');
+    assert.ok(!hookInflado.includes('-73%') && hookInflado.includes('R$ 29,89'), 'Desconto >60% omitido, preco mantido');
+    const hookOk = enrichDescription(
+      { currentPrice: 56.98, discountPercent: 48 },
+      'Quer saber se os fones são bons? Testamos som, bateria e conforto na Shopee.'
+    );
+    assert.ok(hookOk.includes('(-48%)'), 'Desconto ate 60% continua no gancho');
+    const hookComNumero = enrichDescription(
+      { currentPrice: 10.99, discountPercent: 30 },
+      'Capa impermeável com 40 mil+ vendidos e nota alta. Veja vedação, cor sortida e entrega rápida.'
+    );
+    assert.ok(hookComNumero.includes('R$ 10,99'), 'Preco entra mesmo com outro numero na meta');
+    assert.ok(hookComNumero.length <= 165 && hookInflado.length <= 165, 'Meta enriquecida respeita teto de 165');
+    const notaFraca = editorialScore({ pros: ['a', 'b'], cons: ['x', 'y', 'z'], discountPercent: 0 });
+    const notaForte = editorialScore({ pros: ['a', 'b', 'c', 'd'], cons: ['x'], discountPercent: 50 });
+    assert.ok(notaForte > notaFraca, 'Nota editorial diferencia balanco e custo-beneficio reais');
     assert.ok(html1.includes('rel="sponsored nofollow noopener"'), 'Links de afiliado com rel=sponsored nofollow');
     assert.ok(html1.includes('data-achadinho="1"') && html1.includes('data-origem="review"') && html1.includes('/js/achadinhos-track.js'), 'Clique de saída com evento GA4 click_achadinho_shopee');
 

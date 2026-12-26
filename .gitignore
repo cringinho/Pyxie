@@ -47,3 +47,18 @@ test-runs/
 data-test/
 data/achadinhos/
 public/media/achadinhos/
+
+# Backup de ambiente: segredo nunca entra na árvore do repo
+.env.bak*
+.env.*
+!.env.example
+
+# Dados vivos gerados em runtime na VPS (auto_deploy preserva/restaura;
+# rastrear só sujava a árvore e arriscava sobrescrever produção)
+src/data/shopee.json
+src/data/discordAppEmojis.json
+src/data/generated_work_minigames.json
+
+# Artefatos locais de teste/python
+__pycache__/
+tests/seasonal*.test.json
