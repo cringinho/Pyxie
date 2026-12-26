@@ -61,4 +61,5 @@ src/data/generated_work_minigames.json
 
 # Artefatos locais de teste/python
 __pycache__/
-tests/seasonal*.test.json
+tests/*.test.json
+tests/*.test.json.bak
