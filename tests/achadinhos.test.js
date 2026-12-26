@@ -298,6 +298,8 @@ let server = null;
     assert.ok(html1.includes('Canal Setup Lab'), 'Crédito ao criador exibido');
     assert.ok(html1.includes('"@type":"Product"') && html1.includes('"@type":"FAQPage"'), 'JSON-LD Product e FAQPage presentes');
     assert.ok(html1.includes('"positiveNotes"') && html1.includes('"negativeNotes"'), 'Schema Review oficial com positiveNotes/negativeNotes');
+    assert.ok(html1.includes('"reviewRating"') && html1.includes('Nota da Pyxie:'), 'Nota editorial visivel e reviewRating no schema (estrela no Google)');
+    assert.ok(/<meta name="description" content="[^"]*R\$ \d/.test(html1), 'Meta description com gancho de preco do portal');
     assert.ok(html1.includes('rel="sponsored nofollow noopener"'), 'Links de afiliado com rel=sponsored nofollow');
     assert.ok(html1.includes('data-achadinho="1"') && html1.includes('data-origem="review"') && html1.includes('/js/achadinhos-track.js'), 'Clique de saída com evento GA4 click_achadinho_shopee');
 

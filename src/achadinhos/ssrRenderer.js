@@ -57,6 +57,41 @@ const LEADER_REVIEW_SLUGS = [
   'controle-bluetooth-ipega-pg-9021-vale-a-pena',
 ];
 
+
+/**
+ * Nota editorial da Pyxie (0-5), derivada de forma transparente do balanco
+ * pros x contras publicado na propria pagina. NAO e a nota da Shopee:
+ * agregar avaliacao de outro site no schema viola a diretriz do Google
+ * ("Don't aggregate reviews or ratings from other websites"). A nota e
+ * exibida visivelmente no veredito e espelhada em reviewRating - sem ela,
+ * o Review nao e elegivel a estrela no resultado (reviewRating e obrigatorio).
+ */
+function editorialScore(post) {
+  const pros = (post.pros || []).length;
+  const cons = (post.cons || []).length;
+  if (!pros && !cons) return null;
+  const raw = 3.6 + 0.25 * (pros - cons);
+  return Math.round(Math.min(4.9, Math.max(3.0, raw)) * 10) / 10;
+}
+
+/**
+ * Gancho de preco na meta description quando ela ainda nao tem numero:
+ * paginas lideres em posicao 4-8 com meta generica tiveram CTR 0 no pulso
+ * de 17-23/12, enquanto a unica com preco+nota na meta foi a que clicou.
+ * Preco vem do cadastro do portal e so entra no snippet do proprio site.
+ */
+function enrichDescription(post, description) {
+  const desc = String(description || '').trim();
+  const price = Number(post.currentPrice || 0);
+  if (!desc || price <= 0 || /R\$\s?\d/.test(desc)) return desc;
+  const discount = Math.round(Number(post.discountPercent || 0));
+  const hook = ` Por ${formatPriceBr(price)} na Shopee${discount >= 20 ? ` (-${discount}%)` : ''}: pros, contras e veredito.`;
+  if (desc.length + hook.length <= 165) return desc.replace(/[.\s]+$/, '.') + hook;
+  const room = 165 - hook.length;
+  const cut = desc.slice(0, room).replace(/\s+\S*$/, '').replace(/[.,;:\s]+$/, '');
+  return `${cut}.${hook}`;
+}
+
 function getBaseUrl() {
   return String(process.env.PUBLIC_BASE_URL || BASE_URL_DEFAULT).replace(/\/+$/, '');
 }
@@ -1061,7 +1096,8 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
   const canonicalUrl = `${baseUrl}/achadinhos/${post.slug}`;
   const seoOverride = REVIEW_SEO_OVERRIDES[post.slug];
   const title = seoOverride?.title || `${post.seoTitle} | Achadinhos da Pyxie`;
-  const description = seoOverride?.description || post.metaDescription;
+  const description = enrichDescription(post, seoOverride?.description || post.metaDescription);
+  const score = editorialScore(post);
   const goUrl = `/go/achado/${post.id}?post=${encodeURIComponent(post.slug)}`;
   const ogImg = post.ogPath
     ? `${baseUrl}${withMediaVersion(post.ogPath, post.updatedAt)}`
@@ -1088,6 +1124,16 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       name: post.editorialTitleH1,
       author: { '@type': 'Person', name: 'Redação Achadinhos da Pyxie', url: `${baseUrl}/achadinhos` },
       datePublished: post.publishedAt,
+      ...(score
+        ? {
+            reviewRating: {
+              '@type': 'Rating',
+              ratingValue: score,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {}),
       reviewBody: post.verdict || post.hookIntro,
       positiveNotes: {
         '@type': 'ItemList',
@@ -1221,9 +1267,10 @@ function renderReviewPage({ post, comparisons = [], relatedPosts = [], microImpu
       ${
         post.verdict
           ? `<section class="ach-verdict-box" aria-label="Veredito em 10 segundos">
-              <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito em 10 segundos</strong>
+              <strong style="color:#6EE7B7;display:block;margin-bottom:0.3rem;">Veredito em 10 segundos${score ? ` — Nota da Pyxie: ${String(score.toFixed(1)).replace('.', ',')}/5` : ''}</strong>
               <p style="color:#E2E8F0;font-size:0.94rem;">${escapeHtml(post.verdict)}</p>
               <p style="color:#94A3B8;font-size:0.85rem;margin-top:0.35rem;">${escapeHtml(formatPriceBr(post.currentPrice))} na Shopee${post.pros?.[0] ? ` • Ponto forte: ${escapeHtml(post.pros[0])}` : ''}${post.cons?.[0] ? ` • Atenção: ${escapeHtml(post.cons[0])}` : ''}</p>
+              ${score ? '<p style="color:#94A3B8;font-size:0.8rem;margin-top:0.35rem;">Nota editorial da Pyxie a partir do balanço de prós e contras desta análise — não é a nota dos compradores na Shopee.</p>' : ''}
             </section>`
           : ''
       }
